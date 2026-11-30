@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 分野参考様式第１－２号　介護分野における業務を行わせる事業所の概要書</div>
-    <div class="ver">ver.20261130.01</div>
+    <div class="ver">ver.20261130.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -226,7 +226,7 @@ async function loadFromDB(passedInfo){
     }
     if(got){
       const d=_k12Days(dt);
-      _k12Src('✅ '+src+' から入れました'+(dt?'<br>確認日：'+dt+(d!=null?'（'+d+'日前）':''):'')+(d!=null&&d>30?'<br>⚠️ 確認から30日を超えています。人数が変わっていないか確認してください。':''), !(d!=null&&d>30));
+      _k12Src('✅ '+src+' から入れました'+(dt?'<br>確認日：'+dt+(d!=null?'（'+d+'日前）':''):''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
     }else{
       _k12Src('⚠️ 人数のデータがありません。介護のヒアリングフォーム（【分野別】介護タブ）で就業場所ごとに聞くか、左の欄に直接入力してください。', false);
     }
