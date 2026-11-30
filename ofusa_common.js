@@ -1,5 +1,7 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261130.01
+ * - fix: 所属機関が無い案件（家族滞在など）でDB保存・印刷（PDF化）ができなかったのを修正。案件ごとに保存する
  * ver.20261120.05
  * - feat: 書類名の一覧に「雇用契約書の付録（タイ大使館）」（thai_furoku）を追加
  * ver.20261120.04
@@ -3695,8 +3697,18 @@ async function saveFormGeneric(docKey, opts){
     } catch(e){}
   }
   if(!companyId){
-    if(typeof showToast==='function') showToast('⚠️ 会社情報が取得できません');
-    else alert('会社情報が取得できません');
+    // ver.20261130.01: 家族滞在など、所属機関が無い案件は会社に保存できず「会社情報が取得できません」で止まり、
+    //   印刷（PDF化）もできなかった。所属機関が無いときは案件ごと（saysay_form_state）に保存する
+    try{
+      var _by = (typeof _slogUserName==='function' && _slogUserName()) || (typeof _slogUser==='function' && _slogUser()) || '';
+      await sb('saysay_form_state', {method:'POST', headers:{'Prefer':'return=minimal'},
+        body: JSON.stringify({ case_id: info.caseId, doc_file: 'generic:'+String(docKey||''), state: { v:1, side: collectAllFormValues() }, saved_by: _by||null })});
+      try{ window._markSaved && window._markSaved({edited:false}); }catch(_ms){}
+      if(typeof showToast==='function') showToast('💾 保存しました（所属機関が無い案件なので、案件に保存）');
+    }catch(_ce){
+      console.error('[save case-only]', _ce);
+      if(typeof showToast==='function') showToast('⚠️ 保存に失敗しました: '+(_ce&&_ce.message||_ce)); else alert('保存に失敗しました');
+    }
     return;
   }
 
@@ -3917,7 +3929,25 @@ async function loadFormGenericFromDB(docKey, info){
       }
     } catch(e){}
   }
-  if(!companyId) return;
+  if(!companyId){
+    // ver.20261130.01: 所属機関が無い案件は、案件ごとに保存した分（saysay_form_state）を読む
+    try{
+      const _rows = await sb('saysay_form_state?select=state,saved_at&case_id=eq.'+encodeURIComponent(info.caseId)+'&doc_file=eq.'+encodeURIComponent('generic:'+String(docKey||''))+'&order=saved_at.desc&limit=1');
+      const _sd = _rows && _rows[0] && _rows[0].state && _rows[0].state.side;
+      if(_sd && typeof _sd==='object'){
+        Object.keys(_sd).forEach(id => {
+          if(id.startsWith('_')) return;
+          const el = document.getElementById(id); if(!el) return;
+          if(el.type==='checkbox' || el.type==='radio'){ el.checked = !!_sd[id]; return; }
+          if(id==='f_agentName' && _sd[id] && el.tagName==='SELECT' && typeof _shKeepOption==='function') _shKeepOption(el, String(_sd[id]));
+          el.value = _sd[id] == null ? '' : _sd[id];
+        });
+        if(typeof p === 'function') p();
+        if(typeof applyMoneyFormatting === 'function') applyMoneyFormatting();
+      }
+    }catch(_le){ console.warn('[load case-only]', _le); }
+    return;
+  }
   try {
     const cos = await sb('companies?select=extra&id=eq.'+companyId);
     const co = cos && cos[0];
