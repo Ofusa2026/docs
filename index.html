@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261130.01</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261130.02</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -399,6 +399,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
     <div id="fldDocs">
     <div class="fld-head" data-fld="介護">🤝 介護</div>
     <div class="item" id="nav-1_1" onclick="open_doc('1_1')" data-fld="介護"><span class="item-icon">📄</span><div>介護分野における特定技能外国人の受入れに関する誓約書<span class="item-sub"><span class="who who-co">所属機関</span>参考様式第１－１号</span></div></div>
+    <div class="item" id="nav-1_2" onclick="open_doc('1_2')" data-fld="介護"><span class="item-icon">📄</span><div>介護分野における業務を行わせる事業所の概要書<span class="item-sub"><span class="who who-co">所属機関</span>分野参考様式第１－２号</span></div></div>
     <div class="fld-head" data-fld="ビルクリーニング">🧹 ビルクリーニング</div>
     <div class="item" id="nav-2_1" onclick="open_doc('2_1')" data-fld="ビルクリーニング"><span class="item-icon">📄</span><div>ビルクリーニング分野における特定技能外国人の受入れに関する誓約書<span class="item-sub"><span class="who who-co">所属機関</span>分野参考様式第２－１号</span></div></div>
     <div class="fld-head" data-fld="工業製品製造業">🏭 工業製品製造業</div>
@@ -549,6 +550,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
       <div id="ssBody" style="flex:1;overflow:auto;position:relative;background:#e2e8f0;padding:10px;"></div>
     </div>
     <iframe id="frame-1_1"></iframe>
+    <iframe id="frame-1_2"></iframe>
     <iframe id="frame-2_1"></iframe>
     <iframe id="frame-3_1"></iframe>
     <iframe id="frame-6_1"></iframe>
@@ -646,6 +648,7 @@ const docs={
   'shinsei_henkou_org3':{navId:'nav-shinsei_henkou_org3',frameId:'frame-shinsei_henkou_org3',file:'shinsei_henkou_org3.html?v=1794393342'},
   'shinsei_henkou_org4':{navId:'nav-shinsei_henkou_org4',frameId:'frame-shinsei_henkou_org4',file:'shinsei_henkou_org4.html?v=1794393342'},
   '1_1':{navId:'nav-1_1',frameId:'frame-1_1',file:'1_1.html?v=1794393342'},
+  '1_2':{navId:'nav-1_2',frameId:'frame-1_2',file:'1_2.html?v=1794900001'},
   '2_1':{navId:'nav-2_1',frameId:'frame-2_1',file:'2_1.html?v=1794393342'},
   '3_1':{navId:'nav-3_1',frameId:'frame-3_1',file:'3_1.html?v=1794393342'},
   '6_1':{navId:'nav-6_1',frameId:'frame-6_1',file:'6_1.html?v=1794393342'},
@@ -716,6 +719,7 @@ const docs={
   'shinsei_henkou_org3':{navId:'nav-shinsei_henkou_org3',frameId:'frame-shinsei_henkou_org3',file:'shinsei_henkou_org3.html?v=1794393342'},
   'shinsei_henkou_org4':{navId:'nav-shinsei_henkou_org4',frameId:'frame-shinsei_henkou_org4',file:'shinsei_henkou_org4.html?v=1794393342'},
   '1_1':{navId:'nav-1_1',frameId:'frame-1_1',file:'1_1.html?v=1794393342'},
+  '1_2':{navId:'nav-1_2',frameId:'frame-1_2',file:'1_2.html?v=1794900001'},
   '2_1':{navId:'nav-2_1',frameId:'frame-2_1',file:'2_1.html?v=1794393342'},
   '3_1':{navId:'nav-3_1',frameId:'frame-3_1',file:'3_1.html?v=1794393342'},
   '6_1':{navId:'nav-6_1',frameId:'frame-6_1',file:'6_1.html?v=1794393342'},
@@ -1987,7 +1991,7 @@ var DGJ_DOC_LABELS = {
   '6_3':'6-3号 2号実務経験申告書＋別紙',
   '1_11':'1-11号','1_16':'1-16号 雇用の経緯に係る説明書',
   '1_23':'1-23号','1_25':'1-25号','1_27':'1-27号','1_29':'1-29号','1_30':'1-30号','1_31':'1-31号','1_32':'1-32号',
-  '1_1':'1-1号','iko':'移行準備説明書','tk2go':'移行準備説明書(2号)','myanmar':'理由書(ミャンマー)','irai':'依頼書','ininjou':'委任状','henkou':'変更申出書',
+  '1_1':'1-1号','1_2':'1-2号(介護)','iko':'移行準備説明書','tk2go':'移行準備説明書(2号)','myanmar':'理由書(ミャンマー)','irai':'依頼書','ininjou':'委任状','henkou':'変更申出書',
   'juuyou':'重要事項説明書','madoguchi':'窓口','suisenhyo':'推薦票','torisage':'取り下げ書','tesuryo':'手数料納付書','tsuika_shiryo':'追加資料提出','riyu_sho':'理由書','soufujou':'書類送付状','meibo':'名簿（複数人）','shashin_teishutsu':'写真提出用紙','zairyu_teisei':'在留カード記載事項訂正願出書（参考様式５）',
   'shinsei_henkou':'申請書(変更)','shinsei_henkou2':'申請書(変更)②','shinsei_henkou3':'申請書(変更)③',
   'shinsei_henkou_org1':'申請書(所属機関)①','shinsei_henkou_org2':'申請書(所属機関)②',
@@ -2244,6 +2248,16 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261130.02',
+    date: '2026-11-30',
+    notify: true,
+    items: [
+      '🧓 介護：分野参考様式第1-2号「介護分野における業務を行わせる事業所の概要書」を追加しました（左のメニューの「分野別の書類」→ 介護）。',
+      '🧓 1-2号：事業所の名称・ふりがな・1号特定技能外国人の数・日本人等の常勤の介護職員の数（計と内訳4つ）は、案件で選んだ雇用条件セットの就業場所から入ります。まだ雇用条件セットに無いときは、企業ヒアリングフォームの【分野別】介護タブの回答（同じ就業場所）から入ります。',
+      '🧓 1-2号：確認日から30日を超えているときは、左上に注意が出ます。'
+    ]
+  },
   {
     version: 'ver.20261130.01',
     date: '2026-11-30',
@@ -4827,7 +4841,7 @@ function _pmDocLabel(dk){
 var _PM_FIELD_DOCS=[
   // go2: 特定技能2号の分野があるか（入管「提出書類一覧」第3表の2号分野）／go2docs: 2号で使う分野様式
   // hints: Saysayでは作れないがスキャンに要る分野の書類（案内のみ）
-  {kw:'介護',          ukeire:['1_1'],  shien:[],       go2:false, hints:['介護分野における業務を行わせる事業所の概要書（分野参考様式第1-2号）','協議会の構成員であることの証明書']},
+  {kw:'介護',          ukeire:['1_1','1_2'],  shien:[],       go2:false, hints:['協議会の構成員であることの証明書']},
   {kw:'ビルクリーニング', ukeire:['2_1'],  shien:[],       go2:true,  hints:['協議会の構成員であることの証明書']},
   {kw:'工業製品',       ukeire:['3_1'],  shien:[],       go2:true,  go2note:'2号は機械金属加工・電気電子機器組立て・金属表面処理の業務区分のみ', hints:['協議会（JAIM等）の構成員であることが分かる資料']},
   {kw:'建設',          ukeire:['6_1'],  shien:[],       go2:true,  go2docs:['6_2','6_3'], hints:[]},

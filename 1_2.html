@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分野参考様式第１－２号（介護）</title>
+<style>.fp-case{display:none!important;}</style>
+<link rel="stylesheet" href="ofusa_common.css?v=1784720412">
+<style>
+/* ver.20261130.01: 介護分野における業務を行わせる事業所の概要書（分野参考様式第1-2号）
+   データ：案件で選んだ雇用条件セットの kaigo*（事業所名・ふりがな・人数・確認日）。
+   セットにまだ無いときは、ヒアリングフォーム（企業・特定技能1号）の【分野別】介護タブの回答から、同じ就業場所のものを使う */
+.doc{padding:18mm 18mm!important;line-height:1.45!important;min-height:auto!important}
+.k12 td,.k12 th{border:1px solid #000;padding:2mm 2mm;vertical-align:middle;}
+.k12{width:100%;border-collapse:collapse;font-size:10.5pt;}
+.k12 .lbl{width:30%;}
+.k12 .num{text-align:right;white-space:nowrap;}
+@media print{
+  .app-bar,.fp{display:none!important}
+  .main{display:block!important}
+  .doc{box-shadow:none!important;margin:0!important;padding:18mm!important}
+  @page{margin:0}
+  .f[style*="color:#aaa"]{visibility:hidden}
+  .doc{zoom:1!important}
+}
+</style>
+</head>
+<body>
+<div class="app-bar">
+  <div>
+    <div class="app-bar-title">📄 分野参考様式第１－２号　介護分野における業務を行わせる事業所の概要書</div>
+    <div class="ver">ver.20261130.01</div>
+  </div>
+  <div class="bar-btns">
+    <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
+    <button class="btn" id="styleModeBtn" onclick="toggleStyleMode()" style="background:#0f766e;color:white;">🎨 スタイル編集</button>
+    <button class="btn" onclick="saveFormGeneric('1_2')" style="background:#16a34a;color:white;">🛢 DB保存</button>
+    <button class="btn" onclick="saveEditedHTML()" style="background:#0369a1;color:white;">📥 編集保存</button>
+    <button class="btn" onclick="loadEditedHTML()" style="background:#0369a1;color:white;">📂 編集呼出</button>
+    <button class="btn btn-print" onclick="doPrint()">🖨️ 印刷・PDF</button>
+  </div>
+</div>
+<div class="main">
+<div class="fp">
+  <div class="fp-case">
+    <label>登録支援機関</label><select id="filterOrg" onchange="filterCases()"></select>
+    <label>所属機関</label><select id="filterCompany" onchange="filterCases()"></select>
+    <label>検索</label><input id="filterText" oninput="filterCases()" placeholder="名前で絞り込み">
+    <label>案件選択 <span id="caseCount" style="color:#888;font-weight:normal;font-size:9px;"></span></label>
+    <select id="caseSelect" onchange="loadFromDB()"></select>
+  </div>
+  <div class="fp-inner">
+    <div id="kgSrc" style="display:none;font-size:10.5px;line-height:1.5;border-radius:6px;padding:6px 8px;margin-bottom:8px;"></div>
+    <div class="fs"><div class="fs-title">基本情報</div>
+      <div class="fg"><label>書類作成日</label><input id="f_docDate" oninput="p()"></div>
+      <div class="fg"><label>作成責任者</label><input id="f_author" oninput="p()"></div>
+    </div>
+    <div class="fs"><div class="fs-title">１ 事業所の概要</div>
+      <div class="fg"><label>事業所の名称（ふりがな）</label><input id="f_officeKana" oninput="p()"></div>
+      <div class="fg"><label>①事業所の名称</label><input id="f_officeName" oninput="p()"></div>
+      <div class="fg"><label>②現在受け入れている１号特定技能外国人の数</label><input id="f_ssw1" oninput="p()"></div>
+      <div class="fg"><label>③日本人等の常勤の介護職員の数　計</label><input id="f_total" oninput="p()" placeholder="空なら内訳の合計"></div>
+      <div class="fg"><label>　うち日本人</label><input id="f_jp" oninput="p()"></div>
+      <div class="fg"><label>　うち介護福祉士国家試験に合格したEPA介護福祉士</label><input id="f_epa" oninput="p()"></div>
+      <div class="fg"><label>　うち在留資格「介護」により在留する者</label><input id="f_kaigo" oninput="p()"></div>
+      <div class="fg"><label>　うち永住者や日本人の配偶者など、身分・地位に基づく在留資格により在留する者</label><input id="f_mibun" oninput="p()"></div>
+    </div>
+    <div class="fs"><div class="fs-title">２ その他特記事項</div>
+      <div class="fg"><label>特記事項</label><textarea id="f_note" oninput="p()" rows="3"></textarea></div>
+    </div>
+  </div>
+</div>
+<div class="pp">
+  <div class="page-nav">
+    <span class="page-nav-label">ページ:</span>
+    <button class="pn-btn pn-btn-page active" onclick="scrollToPage(1)">P1</button>
+    <span style="margin-left:8px;font-size:10px;color:#aaa;font-family:sans-serif;">文字:</span>
+    <button class="pn-btn" onmousedown="event.preventDefault();changeFontSize(-0.5)" style="padding:2px 7px;">A-</button>
+    <button class="pn-btn" onmousedown="event.preventDefault();changeFontSize(0)" style="padding:2px 7px;" id="fontSizeLabel">10.5pt</button>
+    <button class="pn-btn" onmousedown="event.preventDefault();changeFontSize(0.5)" style="padding:2px 7px;">A+</button>
+  </div>
+  <div id="pageArea"></div>
+</div>
+</div>
+<script src="ofusa_common.js?v=2611301101"></script>
+<script>
+// 計：手で入れていなければ内訳の合計（内訳がすべて空なら空）
+function _k12Total(){
+  const t=v('f_total'); if(String(t).trim()!=='') return t;
+  const a=['f_jp','f_epa','f_kaigo','f_mibun'].map(id=>String(v(id)).trim());
+  if(a.every(x=>x==='')) return '';
+  return String(a.reduce((s,x)=>s+(parseInt(x.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)),10)||0),0));
+}
+function _k12n(id){ return f(id); }
+function p(){
+  if(_editMode) return;
+  const w=document.getElementById('pageArea'); if(!w) return;
+  const tot=_k12Total();
+  const totH = tot!=='' ? `<span class="f">${String(tot).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>` : f('f_total');
+  w.innerHTML=`
+<div class="doc">
+<div class="page-num-label">P1</div>
+<div style="text-align:left;font-size:10.5pt;margin-bottom:4px;">分野参考様式第１－２号</div>
+<div style="font-size:14pt;font-weight:bold;text-align:center;margin:6mm 0 8mm;">介護分野における業務を行わせる事業所の概要書</div>
+<div style="font-size:10.5pt;font-weight:bold;margin-bottom:2mm;">１　事業所の概要</div>
+<table class="k12">
+  <tr>
+    <td class="lbl"><div style="font-size:8.5pt;">（ふりがな）</div><div style="margin-top:1mm;">①事業所の名称</div></td>
+    <td colspan="4"><div style="font-size:8.5pt;">${f('f_officeKana')}</div><div style="margin-top:1mm;">${f('f_officeName')}</div></td>
+  </tr>
+  <tr>
+    <td class="lbl">②現在受け入れている１号特定技能外国人の数</td>
+    <td colspan="4" class="num" style="text-align:left;">${_k12n('f_ssw1')}　人</td>
+  </tr>
+  <tr>
+    <td class="lbl" rowspan="3">③日本人等の常勤の介護職員の数</td>
+    <td colspan="4" style="text-align:left;">計　${totH}　人</td>
+  </tr>
+  <tr style="font-size:9pt;">
+    <td style="width:17.5%;text-align:center;font-size:9pt;">日本人</td>
+    <td style="width:17.5%;text-align:center;font-size:9pt;">介護福祉士国家試験に合格したEPA介護福祉士</td>
+    <td style="width:17.5%;text-align:center;font-size:9pt;">在留資格「介護」により在留する者</td>
+    <td style="width:17.5%;text-align:center;font-size:9pt;">永住者や日本人の配偶者など，身分・地位に基づく在留資格により在留する者</td>
+  </tr>
+  <tr>
+    <td class="num">${_k12n('f_jp')}　人</td>
+    <td class="num">${_k12n('f_epa')}　人</td>
+    <td class="num">${_k12n('f_kaigo')}　人</td>
+    <td class="num">${_k12n('f_mibun')}　人</td>
+  </tr>
+</table>
+<div style="font-size:9pt;margin-top:2mm;line-height:1.5;">
+  <div>（注意）</div>
+  <div style="text-indent:-1.5em;padding-left:1.5em;">１　特定技能外国人が実際に業務に従事する事業所（施設・事業）について記載すること。</div>
+  <div style="text-indent:-1.5em;padding-left:1.5em;">２　１号特定技能外国人の人数枠の算定基準に含まれる介護職員とは、「介護等を主たる業務として行う常勤職員」を指し、介護施設の事務職員や就労支援を行う職員、看護業務を行う看護師及び准看護師はこれに含まれない。</div>
+  <div style="padding-left:1.5em;text-indent:1em;">一方、医療機関において、看護師や准看護師の指導の下に療養生活上の世話（食事、清潔、排泄、入浴、移動等）等を行う診療報酬上の看護補助者や、当該看護補助者の指導を同一病棟で行っている看護師及び准看護師は、算定基準に含まれる。</div>
+</div>
+<div style="font-size:10.5pt;font-weight:bold;margin:6mm 0 2mm;">２　その他特記事項</div>
+<div style="border:1px solid #000;min-height:28mm;padding:2mm 3mm;font-size:10.5pt;white-space:pre-wrap;">${f('f_note')}</div>
+<div style="font-size:10.5pt;margin-top:8mm;">上記の記載内容は，事実と相違ありません。</div>
+<div style="font-size:10.5pt;margin-top:4mm;text-align:right;">${f('f_docDate')}</div>
+<div style="font-size:10.5pt;margin-top:4mm;text-align:right;">作成責任者　${f('f_author')}</div>
+</div>`;
+  _fontSize = (_fontSize === 8.5) ? 10.5 : _fontSize;
+  _applyFontSize();
+  const lbl=document.getElementById('fontSizeLabel');if(lbl)lbl.textContent=_fontSize+'pt';
+  setupPageTracker();
+  fitDocToPreview();
+}
+// ---- データ読み込み ----
+const _K12_MAP={f_officeKana:'OfficeKana',f_ssw1:'Ssw1',f_total:'StaffTotal',f_jp:'StaffJp',f_epa:'StaffEpa',f_kaigo:'StaffKaigo',f_mibun:'StaffMibun'};
+function _k12Norm(x){ return String(x||'').replace(/株式会社|有限会社|合同会社|社会福祉法人|医療法人|一般社団法人|特定非営利活動法人/g,'').replace(/[\s　（）()・]/g,'').toLowerCase(); }
+// ヒアリングの回答から、就業場所ごとの {name, vals} を取り出す（1か所目＝kaigo…、2か所目以降＝office{n}Kaigo…）
+function _k12Offices(rs){
+  const out=[];
+  for(let n=1;n<=10;n++){
+    const pre = n===1 ? 'kaigo' : 'office'+n+'Kaigo';
+    const name = n===1 ? rs.officeName : rs['office'+n+'Name'];
+    const vals={}; let has=false;
+    Object.keys(_K12_MAP).forEach(id=>{ const x=rs[pre+_K12_MAP[id]]; if(x!=null && String(x)!==''){ vals[id]=String(x); has=true; } });
+    if(has) out.push({name:name||'', vals});
+  }
+  return out;
+}
+function _k12Src(html, ok){
+  const el=document.getElementById('kgSrc'); if(!el) return;
+  el.innerHTML=html; el.style.display=html?'':'none';
+  el.style.background = ok ? '#f0fdf4' : '#fff7ed'; el.style.border = '1px solid '+(ok?'#bbf7d0':'#fed7aa'); el.style.color = ok ? '#166534' : '#9a3412';
+}
+function _k12Days(d){ const t=Date.parse(d); return isNaN(t)?null:Math.floor((Date.now()-t)/86400000); }
+async function loadFromDB(passedInfo){
+  let info = passedInfo;
+  if(!info){
+    const sel=document.getElementById('caseSelect');
+    if(!sel.value) return;
+    try{info=JSON.parse(sel.value);}catch(e){return;}
+  }
+  if(!info || !info.caseId) return;
+  const {caseId}=info;
+  try{
+    const cases=await sb('cases?select=id,applicant,company,company_id,emp_set_idx&id=eq.'+caseId);
+    const cas=cases&&cases[0];
+    const coId=(cas&&cas.company_id)||info.companyId||'';
+    const coName=(cas&&cas.company)||info.companyName||'';
+    const cosel='companies?select=id,name,author_name,author_title,emp_sets';
+    const cos = coId ? await sb(cosel+'&id=eq.'+encodeURIComponent(coId)) : coName ? await sb(cosel+'&name=eq.'+encodeURIComponent(coName)) : [];
+    const co=cos&&cos[0];
+    const s=(id,val)=>{const e=document.getElementById(id);if(e)e.value=(val==null?'':val);};
+    Object.keys(_K12_MAP).forEach(id=>s(id,''));   // 前の案件の人数を残さない
+    s('f_officeName','');
+    if(co) s('f_author',(typeof _authorJoin==='function')?_authorJoin(co.author_title,co.author_name):[co.author_title,co.author_name].filter(Boolean).join('　'));
+    // ① 雇用条件セット（案件で選んだもの）
+    let es=null;
+    if(co && Array.isArray(co.emp_sets) && co.emp_sets.length){
+      const idx=(typeof resolveEmpSetIdx==='function') ? await resolveEmpSetIdx(co,cas,info) : parseInt((cas&&cas.emp_set_idx)||'0',10);
+      if(idx>=0) es=co.emp_sets[idx]||null;
+    }
+    const officeName = (es && es.officeName) || '';
+    s('f_officeName', officeName || (co&&co.name) || '');
+    let got=false, src='', dt='';
+    if(es){
+      Object.keys(_K12_MAP).forEach(id=>{ const x=es['kaigo'+_K12_MAP[id]]; if(x!=null && String(x)!==''){ s(id,x); got=true; } });
+      if(got){ src='雇用条件セット「'+(es.setName||'')+'」'; dt=es.kaigoCheckDate||''; }
+    }
+    // ② まだセットに無ければ、ヒアリングフォームの回答（この案件・この会社・同じ会社の他の案件）から同じ就業場所のもの
+    if(!got && (coId||caseId)){
+      try{
+        const ids=[]; if(coId) ids.push('co_'+coId); if(caseId) ids.push(caseId);
+        if(coId){ try{ const oc=await sb('cases?select=id&company_id=eq.'+encodeURIComponent(coId)+'&order=created_at.desc&limit=150')||[]; oc.forEach(x=>{ if(x&&x.id&&ids.indexOf(x.id)<0) ids.push(x.id); }); }catch(_e){} }
+        const q=ids.map(x=>`"${x}"`).join(',');
+        const r=await sb(`form_responses?select=case_id,response,submitted_at&form_type=eq.company&case_id=in.(${encodeURIComponent(q)})&deleted_at=is.null&response->>kaigoSsw1=not.is.null&order=submitted_at.desc.nullslast&limit=20`)||[];
+        const want=_k12Norm(officeName);
+        let hit=null, hitAt='';
+        for(const x of r){
+          const offs=_k12Offices((x&&x.response)||{});
+          const m = want ? offs.find(o=>_k12Norm(o.name)===want) : offs[0];
+          if(m){ hit=m; hitAt=(x.response&&x.response.kaigoCheckDate)||x.submitted_at||''; break; }
+        }
+        if(!hit && !want && r[0]){ const o=_k12Offices(r[0].response||{}); if(o[0]){ hit=o[0]; hitAt=r[0].submitted_at||''; } }
+        if(hit){
+          Object.keys(hit.vals).forEach(id=>s(id,hit.vals[id]));
+          if(!officeName && hit.name) s('f_officeName',hit.name);
+          got=true; src='ヒアリングフォームの回答（就業場所「'+(hit.name||'')+'」）'; dt=String(hitAt).slice(0,10);
+        }
+      }catch(e){ console.warn('[1-2 form]',e); }
+    }
+    if(got){
+      const d=_k12Days(dt);
+      _k12Src('✅ '+src+' から入れました'+(dt?'<br>確認日：'+dt+(d!=null?'（'+d+'日前）':''):'')+(d!=null&&d>30?'<br>⚠️ 確認から30日を超えています。人数が変わっていないか確認してください。':''), !(d!=null&&d>30));
+    }else{
+      _k12Src('⚠️ 人数のデータがありません。介護のヒアリングフォーム（【分野別】介護タブ）で就業場所ごとに聞くか、左の欄に直接入力してください。', false);
+    }
+    if(!v('f_docDate')){const n=new Date();document.getElementById('f_docDate').value=`令和${n.getFullYear()-2018}年${n.getMonth()+1}月${n.getDate()}日`;}
+    p(); showToast('✅ データを読み込みました');
+  }catch(e){showToast('⚠️ 読込エラー: '+e.message);console.error(e);}
+}
+initCaseSelect(); p();
+
+function fitDocToPreview(){
+  requestAnimationFrame(()=>{
+    const pp = document.querySelector('.pp');
+    const area = document.getElementById('pageArea');
+    if(!pp || !area) return;
+    const ppW = pp.clientWidth - 40;
+    const docW = 794;
+    const scale = ppW < docW ? ppW / docW : 1;
+    area.querySelectorAll('.doc').forEach(d=>{ d.style.zoom = scale; });
+  });
+}
+window.addEventListener('resize', fitDocToPreview);
+
+// index.htmlからの案件選択を受信
+window.addEventListener('message', async function(e){
+  if(!e.data||e.data.type!=='SELECT_CASE') return;
+  const info=e.data.info;
+  if(!info||!info.caseId) return;
+  const sel=document.getElementById('caseSelect');
+  if(sel){
+    let found=false;
+    for(let o of sel.options){
+      try{
+        const d=JSON.parse(o.value);
+        if(d.caseId===info.caseId){sel.value=o.value;found=true;break;}
+      }catch(e2){}
+    }
+    if(!found){
+      const opt=document.createElement('option');
+      opt.value=JSON.stringify(info);
+      opt.textContent='（indexから選択）';
+      sel.appendChild(opt);
+      sel.value=opt.value;
+    }
+  }
+  if(typeof loadCaseToForm==='function'){ await loadCaseToForm(info, '1_2'); }
+  if(typeof loadFromDB==='function') loadFromDB(info);
+});
+</script>
+</body>
+</html>
