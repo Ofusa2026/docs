@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 分野参考様式第１－２号　介護分野における業務を行わせる事業所の概要書</div>
-    <div class="ver">ver.20261130.04</div>
+    <div class="ver">ver.20261201.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -191,7 +191,7 @@ async function loadFromDB(passedInfo){
   }
   if(!info || !info.caseId) return;
   const {caseId}=info;
-  window._k12Cands=[];
+  window._k12Cands=[]; window._k12Upd='';
   try{
     const cases=await sb('cases?select=id,applicant,company,company_id,emp_set_idx&id=eq.'+caseId);
     const cas=cases&&cases[0];
@@ -215,7 +215,7 @@ async function loadFromDB(passedInfo){
     let got=false, src='', dt='';
     if(es){
       Object.keys(_K12_MAP).forEach(id=>{ const x=es['kaigo'+_K12_MAP[id]]; if(x!=null && String(x)!==''){ s(id,x); got=true; } });
-      if(got){ src='雇用条件セット「'+(es.setName||'')+'」'; dt=es.kaigoHearingDate||es.kaigoCheckDate||''; }
+      if(got){ src='雇用条件セット「'+(es.setName||'')+'」'+(es.kaigoSource?'（'+es.kaigoSource+'）':''); dt=es.kaigoHearingDate||es.kaigoCheckDate||''; window._k12Upd=es.kaigoUpdatedAt?('<br>最終更新：'+String(es.kaigoUpdatedAt).replace('T',' ').slice(0,16)+(es.kaigoUpdatedBy?' '+es.kaigoUpdatedBy:'')):''; }
     }
     // ② まだセットに無ければ、ヒアリングフォームの回答（この案件・この会社・同じ会社の他の案件）から同じ就業場所のもの
     if(!got && (coId||caseId)){
@@ -247,7 +247,7 @@ async function loadFromDB(passedInfo){
     }
     if(got){
       const d=_k12Days(dt);
-      _k12Src('✅ '+src+' から入れました'+(dt?'<br>直近ヒアリング日：'+dt+(d!=null?'（'+d+'日前）':''):'')+((window._k12Cands||[]).length>1?' <a href="javascript:void(0)" onclick="_k12ShowCands(v(\'f_officeName\'))">別の回答を選ぶ</a>':''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
+      _k12Src('✅ '+src+' から入れました'+(dt?'<br>直近ヒアリング日：'+dt+(d!=null?'（'+d+'日前）':''):'')+(window._k12Upd||'')+((window._k12Cands||[]).length>1?' <a href="javascript:void(0)" onclick="_k12ShowCands(v(\'f_officeName\'))">別の回答を選ぶ</a>':''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
     }else if((window._k12Cands||[]).length){
       _k12ShowCands(officeName);
     }else{
