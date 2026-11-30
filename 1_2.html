@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 分野参考様式第１－２号　介護分野における業務を行わせる事業所の概要書</div>
-    <div class="ver">ver.20261130.03</div>
+    <div class="ver">ver.20261130.04</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -167,6 +167,20 @@ function _k12Src(html, ok){
   el.innerHTML=html; el.style.display=html?'':'none';
   el.style.background = ok ? '#f0fdf4' : '#fff7ed'; el.style.border = '1px solid '+(ok?'#bbf7d0':'#fed7aa'); el.style.color = ok ? '#166534' : '#9a3412';
 }
+// ver.20261130.04: 雇用条件セットの事業所名とヒアリングの回答の事業所名が合わないとき、候補から選んで紐づける
+function _k12ShowCands(officeName){
+  const c=window._k12Cands||[]; const e=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let h='⚠️ 雇用条件セットの事業所名'+(officeName?'「'+e(officeName)+'」':'')+'と同じ名前の回答がありません。<br>同じ事業所の回答を選んでください（選ぶと人数が入ります）：';
+  c.slice(0,10).forEach((o,i)=>{ h+='<button type="button" onclick="_k12Pick('+i+')" style="display:block;width:100%;text-align:left;margin-top:5px;padding:6px 8px;border:1px solid #fdba74;background:#fff;border-radius:6px;cursor:pointer;font-size:11px;">'+e(o.name||'（事業所名なし）')+(o.at?'　<span style="color:#888;">'+e(o.at)+'</span>':'')+'</button>'; });
+  _k12Src(h,false);
+}
+function _k12Pick(i){
+  const o=(window._k12Cands||[])[i]; if(!o) return;
+  Object.keys(_K12_MAP).forEach(id=>{ const el=document.getElementById(id); if(el) el.value=(o.vals[id]==null?'':o.vals[id]); });
+  const d=_k12Days(o.at);
+  _k12Src('✅ ヒアリングフォームの回答（就業場所「'+String(o.name||'').replace(/</g,'&lt;')+'」）を選んで入れました'+(o.at?'<br>直近ヒアリング日：'+o.at+(d!=null?'（'+d+'日前）':''):'')+'<br><span style="color:#888;">「🛢 DB保存」を押すと、この内容が残ります。</span> <a href="javascript:void(0)" onclick="_k12ShowCands(v(\'f_officeName\'))">選び直す</a>', true);
+  p();
+}
 function _k12Days(d){ const t=Date.parse(d); return isNaN(t)?null:Math.floor((Date.now()-t)/86400000); }
 async function loadFromDB(passedInfo){
   let info = passedInfo;
@@ -177,6 +191,7 @@ async function loadFromDB(passedInfo){
   }
   if(!info || !info.caseId) return;
   const {caseId}=info;
+  window._k12Cands=[];
   try{
     const cases=await sb('cases?select=id,applicant,company,company_id,emp_set_idx&id=eq.'+caseId);
     const cas=cases&&cases[0];
@@ -211,6 +226,12 @@ async function loadFromDB(passedInfo){
         const r=await sb(`form_responses?select=case_id,response,submitted_at&form_type=eq.company&case_id=in.(${encodeURIComponent(q)})&deleted_at=is.null&response->>kaigoSsw1=not.is.null&order=submitted_at.desc.nullslast&limit=20`)||[];
         const want=_k12Norm(officeName);
         let hit=null, hitAt='';
+        const cands=[], seen={};   // ver.20261130.04: 名前が合わないときに選べる候補（新しい回答から・同じ事業所名は1つ）
+        for(const x of r){
+          const at=String((x.response&&(x.response.kaigoHearingDate||x.response.kaigoCheckDate))||x.submitted_at||'').slice(0,10);
+          _k12Offices((x&&x.response)||{}).forEach(o=>{ const k=_k12Norm(o.name); if(!seen[k]){ seen[k]=1; cands.push(Object.assign({at},o)); } });
+        }
+        window._k12Cands=cands;
         for(const x of r){
           const offs=_k12Offices((x&&x.response)||{});
           const m = want ? offs.find(o=>_k12Norm(o.name)===want) : offs[0];
@@ -226,7 +247,9 @@ async function loadFromDB(passedInfo){
     }
     if(got){
       const d=_k12Days(dt);
-      _k12Src('✅ '+src+' から入れました'+(dt?'<br>直近ヒアリング日：'+dt+(d!=null?'（'+d+'日前）':''):''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
+      _k12Src('✅ '+src+' から入れました'+(dt?'<br>直近ヒアリング日：'+dt+(d!=null?'（'+d+'日前）':''):'')+((window._k12Cands||[]).length>1?' <a href="javascript:void(0)" onclick="_k12ShowCands(v(\'f_officeName\'))">別の回答を選ぶ</a>':''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
+    }else if((window._k12Cands||[]).length){
+      _k12ShowCands(officeName);
     }else{
       _k12Src('⚠️ 人数のデータがありません。介護のヒアリングフォーム（【分野別】介護タブ）で就業場所ごとに聞くか、左の欄に直接入力してください。', false);
     }
