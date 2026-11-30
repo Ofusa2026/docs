@@ -558,7 +558,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261126.02</div>
+    <div class="ver">ver.20261130.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -685,7 +685,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div id="pageArea"></div>
 </div>
 </div>
-<script src="ofusa_common.js?v=1795998789"></script>
+<script src="ofusa_common.js?v=2611301101"></script>
 <script>
 
 /* ver.20261020.06: 本文チェックボックスの既定値と、利用者が変えた状態の保持。
@@ -2605,8 +2605,8 @@ async function loadFromDB(passedInfo){
         _s('es_coMgrName',co.support_manager_name||co.rep_name); _s('es_coMgrNameEn',co.support_manager_name_en||co.rep_name_en);
         _s('es_coMgrTitle',co.support_manager_title||co.rep_title); _s('es_coMgrTitleEn',co.support_manager_title_en||co.rep_title_en);
         _s('es_coMgrKana',co.support_manager_kana);
-        _s('es_coAuthorName',_p17StripTitle(co.author_name||co.rep_name, co.author_title||co.rep_title));   // ver.20261109.01: 役職が名前に混ざっていたら外す
-        _s('es_coAuthorNameEn',co.author_name_en||((co.rep_title_en?co.rep_title_en+' ':'')+(co.rep_name_en||'')).trim());   // ver.20261104.01
+        var _auRep=!co.author_name || String(co.author_name).replace(/\s|\u3000/g,'')===String(co.rep_name||'').replace(/\s|\u3000/g,''), _auT=String((_auRep?(co.author_title||co.rep_title):co.author_title)||'').trim(), _auN=_p17StripTitle(co.author_name||co.rep_name, co.author_title||co.rep_title); _s('es_coAuthorName',(_auT&&_auN?_auT+'　':'')+(_auN||''));   // ver.20261130.01: 様式の記入例どおり「役職　氏名」にする（11/9 からは役職を外していたが、毎回手で付け直していたため）
+        var _auEn=String(co.author_name_en||'').trim(), _auTEn=String(_auRep?(co.rep_title_en||''):'').trim(); _s('es_coAuthorNameEn',_auEn?((_auTEn&&_auEn.toLowerCase().indexOf(_auTEn.toLowerCase())<0?_auTEn+' ':'')+_auEn):((co.rep_title_en?co.rep_title_en+' ':'')+(co.rep_name_en||'')).trim());   // ver.20261104.01 → 20261130.01: 英語も役職つき
 
         /* ver.20261013.02: 雇用条件セット(companies.emp_sets[])由来の項目。
            どのセットを使うかは cases.emp_set_idx で決まるが未設定の案件が多いため、

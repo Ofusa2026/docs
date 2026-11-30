@@ -9592,6 +9592,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   function fgOf(el){ return el && el.closest ? el.closest('.fg') : null; }
   function count(){ return Object.keys(dirty).length; }
   window._ofDirtyN=count;   // ver.20261126.03: 印刷の前に「保存してから印刷しますか」と聞くのに使う
+  window._ofMarkDirty=function(el){ try{ if(!el||!el.id) return; dirty[el.id]=true; var g=fgOf(el); if(g) g.classList.add('fo-dirty'); window._sDirty=true; if(typeof window._sDirtyNotify==='function') window._sDirtyNotify(); badge(); }catch(e){} };   // ver.20261130.01: 選ぶボタンで入れたときも「未保存」にする
   function badge(){
     var n=count(), d=!!(window._sDirty || window._editedDirty);
     [].slice.call(document.querySelectorAll('.app-bar .tb-save')).forEach(function(b){
@@ -9760,4 +9761,101 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
       +_sel.map(function(k){ return 'html body #pageArea span.f[data-bind="'+k+'"] > br:first-child'; }).join(',')+'{display:none !important;}';
     (document.head||document.documentElement).appendChild(st);
   }
+})();
+
+
+/* ============================================================
+   ver.20261130.01: 手入力が多い所を、選べる・自動に（直近30日のDB保存で手で直した回数が多かった所）
+   1-6号
+   ・定例休日：案シスの「毎週日・祝日」を「毎週日曜日、日本の国民の祝日」の形にそろえる（決まった形のときだけ。手で書いた文は触らない）
+   ・定例休日／定例日その他／非定例日その他／変形労働の単位／手当の名前・金額：欄の右の［▾］から選べる（手でも書ける）
+   ・1日の所定労働時間の「分」が0なら空欄に
+   ・食費・光熱費：欄の右の［▾］から「0」などを選べる（自動では入れない。実費は欄の下のチェック）
+   1-17号
+   ・同居人数が空なら「1」（黄色）。全角の数字は半角に
+   自動で入れた値は、案件を開いたときに入る。手で変えた欄は変えない
+   ============================================================ */
+(function(){
+  if(window.__ofPick01) return; window.__ofPick01=true;
+  var PATH=location.pathname, IS16=/(^|\/)1_6(_[a-z]+)?\.html/.test(PATH), IS17=/(^|\/)1_17(_[a-z]+)?\.html/.test(PATH);
+  if(!IS16 && !IS17) return;
+  var touched={};
+  document.addEventListener('input', function(e){ if(e.isTrusted && e.target && e.target.id) touched[e.target.id]=true; }, true);
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ touched={}; [2500,5000,9000].forEach(function(ms){ setTimeout(run, ms); }); } }catch(_e){} });
+  function $(id){ return document.getElementById(id); }
+  function rerender(){ try{ if(typeof p==='function') p(); }catch(e){} }
+  function setAuto(el, val, why){
+    el.value=val; el.dataset.autofill='1'; el.dataset.autoval=val; el.style.background='#fef9c3'; el.title=why||'自動で入れました';
+    try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){}
+  }
+  // 定例休日の書き方
+  function normHol(s){
+    var t=String(s||'').trim(); if(!t) return null;
+    var m=t.match(/^(毎週)?([月火水木金土日](?:・[月火水木金土日])*)?(?:・)?(祝日)?$/);
+    if(!m || (!m[2] && !m[3])) return null;
+    var parts=[]; if(m[2]) parts.push('毎週'+m[2].split('・').map(function(d){ return d+'曜日'; }).join('・')); if(m[3]) parts.push('日本の国民の祝日');
+    var r=parts.join('、'); return r===t?null:r;
+  }
+  function run(){
+    try{
+      var ch=false;
+      if(IS16){
+        var fd=$('es_fixedDay1'); if(fd && !touched.es_fixedDay1){ var n=normHol(fd.value); if(n){ fd.value=n; try{ fd.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} ch=true; } }
+        var dm=$('es_dailyMins'); if(dm && !touched.es_dailyMins && /^0+$/.test(String(dm.value||'').trim())){ dm.value=''; try{ dm.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} ch=true; }
+      }
+      if(IS17){
+        var co=$('es_cohabitants'); if(co && !touched.es_cohabitants){
+          var v=String(co.value||'').trim(), z=v.replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); });
+          if(!v){ setAuto(co,'1','空だったので「1」（本人1人）を入れました。同居する人がいれば直してください'); ch=true; }
+          else if(z!==v){ co.value=z; try{ co.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} ch=true; }
+        }
+      }
+      if(ch) rerender();
+      addPickers();
+    }catch(e){ console.warn('[pick01]', e); }
+  }
+  // ［▾］選ぶボタン
+  var OPTS16={
+    es_fixedDay1:['毎週日曜日、日本の国民の祝日','毎週日曜日','毎週土曜日・日曜日、日本の国民の祝日','毎週土曜日・日曜日','日本の国民の祝日'],
+    es_holidayOther:['会社カレンダーによる','シフト制による','GW・夏季・年末年始','夏季・年末年始','年末年始'],
+    es_otherHolidays:['会社カレンダーによる','シフト制による','GW・夏季・年末年始','夏季・年末年始','年末年始'],
+    es_flexUnit:['1ヶ月','1年','1週間']
+  };
+  var ALLOW_N=['通勤','住宅','家賃','処遇改善','資格','現場','地域','食事','皆勤','夜勤','役職','調整','出張'], ALLOW_A=['実費','3,000','5,000','10,000','20,000'];
+  for(var i=1;i<=6;i++){ OPTS16['es_a'+i+'Name']=ALLOW_N; OPTS16['es_a'+i+'Amt']=ALLOW_A; }
+  OPTS16.es_deductFood=['0','10,000','20,000']; OPTS16.es_deductUtility=['0','5,000','10,000'];   // 自動で0は入れない（引くのに金額が空のままだと気づけなくなるため）。選べるだけ。実費は欄の下のチェックで
+  var css=document.createElement('style'); css.id='_ofPickCss';
+  css.textContent='@media print{.of-pk,.of-pkpop{display:none!important}}'
+    +'.of-pkw{position:relative;display:flex;gap:3px;align-items:stretch;}'
+    +'.of-pkw > input{flex:1;min-width:0;}'
+    +'.of-pk{flex:none;width:24px;border:1px solid #cbd5e1;border-radius:5px;background:#f1f5f9;color:#334155;font-size:11px;cursor:pointer;padding:0;}'
+    +'.of-pk:hover{background:#e2e8f0;}'
+    +'.of-pkpop{position:absolute;right:0;top:100%;z-index:60;margin-top:3px;min-width:100%;max-width:300px;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px;font-family:sans-serif;}'
+    +'.of-pkpop button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;font-size:12px;color:#0f172a;border-radius:5px;cursor:pointer;white-space:normal;}'
+    +'.of-pkpop button:hover{background:#eff6ff;}'
+    +'.of-pkpop .of-pkh{font-size:10px;color:#64748b;padding:3px 8px 4px;}';
+  (document.head||document.documentElement).appendChild(css);
+  function closeAll(){ [].slice.call(document.querySelectorAll('.of-pkpop')).forEach(function(x){ x.remove(); }); }
+  document.addEventListener('click', function(e){ if(!(e.target.closest && e.target.closest('.of-pkpop,.of-pk'))) closeAll(); }, true);
+  function addPickers(){
+    if(!IS16) return;
+    Object.keys(OPTS16).forEach(function(id){
+      var el=$(id); if(!el || el.dataset.ofPick) return; el.dataset.ofPick='1';
+      var w=document.createElement('div'); w.className='of-pkw'; el.parentNode.insertBefore(w, el); w.appendChild(el);
+      var b=document.createElement('button'); b.type='button'; b.className='of-pk'; b.textContent='▾'; b.title='よく使う書き方から選ぶ（手で書いてもOK）'; w.appendChild(b);
+      b.addEventListener('click', function(e){
+        e.preventDefault(); var open=w.querySelector('.of-pkpop'); closeAll(); if(open) return;
+        var pop=document.createElement('div'); pop.className='of-pkpop';
+        pop.innerHTML='<div class="of-pkh">選ぶと欄に入ります（あとで手で直せます）</div>';
+        OPTS16[id].forEach(function(o){ var x=document.createElement('button'); x.type='button'; x.textContent=o;
+          x.addEventListener('click', function(ev){ ev.preventDefault(); el.value=o; touched[id]=true; el.style.background=''; delete el.dataset.autofill;
+            try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(_e){} if(typeof window._ofMarkDirty==='function') window._ofMarkDirty(el); rerender(); closeAll(); el.focus(); });
+          pop.appendChild(x); });
+        w.appendChild(pop);
+      });
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(addPickers, 800); }); else setTimeout(addPickers, 800);
+  window.addEventListener('load', function(){ setTimeout(addPickers, 1500); });
+  window._ofPickRun=run;   // 試験用
 })();
