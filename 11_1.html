@@ -27,7 +27,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 分野参考様式第１１－１号（農業 特定技能所属機関：直接雇用）　受入れに係る誓約書</div>
-    <div class="ver">ver.20261117.01</div>
+    <div class="ver">ver.20261201.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -62,6 +62,8 @@
       <div class="fg"><label>国籍・地域</label><input id="f_nationality" oninput="p()"></div>
       <div class="fg"><label>生年月日</label><input id="f_birthdate" oninput="p()"></div>
     </div>
+    <!-- ver.20261201.01: 誓約事項３は所属機関ごとに企業ヒアリング（【分野別】農業タブ／農業だけのリンク）で聞き、案シスの所属機関に残す。どこから入れたか・直近ヒアリング日・期間のチェックを出す -->
+    <div id="ngSrc" style="display:none;font-size:11.5px;border-radius:8px;padding:8px 10px;margin:6px 0 8px;line-height:1.6;"></div>
     <div class="fs"><div class="fs-title">誓約事項３ ①ア（法人の雇用経験６か月以上）</div>
       <div class="fg"><label>雇用した時期（開始）</label><input id="f_exp1aFrom" oninput="p()" placeholder="令和　年　月　日"></div>
       <div class="fg"><label>雇用した時期（終了）</label><input id="f_exp1aTo" oninput="p()" placeholder="令和　年　月　日"></div>
@@ -211,8 +213,8 @@ async function loadFromDB(passedInfo){
   try{
     const [cases,cos]=await Promise.all([
       caseId?sb('cases?select=applicant,org&id=eq.'+caseId):Promise.resolve([]),
-      companyId?sb(`companies?select=name,pref,city,address,detail_address,author_name,author_title,rep_name,rep_title,nogyo_exp_type,nogyo_exp_from,nogyo_exp_to,nogyo_exp_name,nogyo_exp_org&id=eq.${companyId}`)
-        :companyName?sb(`companies?select=name,pref,city,address,detail_address,author_name,author_title,rep_name,rep_title,nogyo_exp_type,nogyo_exp_from,nogyo_exp_to,nogyo_exp_name,nogyo_exp_org&name=eq.${encodeURIComponent(companyName)}&order=address.desc.nullslast,author_name.desc.nullslast&limit=5`):Promise.resolve([])
+      companyId?sb(`companies?select=name,pref,city,address,detail_address,author_name,author_title,rep_name,rep_title,nogyo_exp_type,nogyo_exp_from,nogyo_exp_to,nogyo_exp_name,nogyo_exp_org,nogyo_hearing_date&id=eq.${companyId}`)
+        :companyName?sb(`companies?select=name,pref,city,address,detail_address,author_name,author_title,rep_name,rep_title,nogyo_exp_type,nogyo_exp_from,nogyo_exp_to,nogyo_exp_name,nogyo_exp_org,nogyo_hearing_date&name=eq.${encodeURIComponent(companyName)}&order=address.desc.nullslast,author_name.desc.nullslast&limit=5`):Promise.resolve([])
     ]);
     const cas=cases&&cases[0]; 
     // ver.20260810.02: 同名会社が複数ある場合、空データを避けて実データが入ってる行を優先
@@ -234,6 +236,7 @@ async function loadFromDB(passedInfo){
       else if(t==='①イ'){ s('f_exp1bName',co.nogyo_exp_name||''); s('f_exp1bFrom',fr); s('f_exp1bTo',to); }
       else if(t==='②'){ s('f_exp2Name',co.nogyo_exp_name||''); s('f_exp2From',fr); s('f_exp2To',to); s('f_exp2Org',co.nogyo_exp_org||''); }
     }
+    _ngSrcShow(co);
     if(cas){
       s('f_applicant',cas.applicant||'');
     }
@@ -249,6 +252,32 @@ async function loadFromDB(passedInfo){
     if(!v('f_docDate')){const n=new Date();document.getElementById('f_docDate').value=`令和${n.getFullYear()-2018}年${n.getMonth()+1}月${n.getDate()}日`;}
     p(); showToast('✅ データを読み込みました');
   }catch(e){showToast('⚠️ 読込エラー: '+e.message);console.error(e);}
+}
+// ver.20261201.01: 誓約事項３をどこから入れたか・直近ヒアリング日・期間（過去5年以内・①は6か月以上）のチェック
+function _ngSrc(html, ok){
+  const el=document.getElementById('ngSrc'); if(!el) return;
+  el.innerHTML=html; el.style.display=html?'':'none';
+  el.style.background = ok ? '#f0fdf4' : '#fff7ed'; el.style.border = '1px solid '+(ok?'#bbf7d0':'#fed7aa'); el.style.color = ok ? '#166534' : '#9a3412';
+}
+function _ngSrcShow(co){
+  const e=x=>String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  if(!co){ _ngSrc('',true); return; }
+  if(!co.nogyo_exp_type){
+    _ngSrc('⚠️ この所属機関の雇用経験（誓約事項３）は、まだ企業ヒアリングで聞いていません。<br>案シスの［🏢 所属機関 ▾］→［🌾 農業 誓約書（11-1号）］で農業だけのリンクを送るか、左の欄に直接入力してください。',false);
+    return;
+  }
+  const ymd=d=>{const m=String(d||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);return m?new Date(+m[1],+m[2]-1,+m[3]):null;};
+  const today=new Date(); today.setHours(0,0,0,0);
+  const hd=ymd(co.nogyo_hearing_date), days=hd?Math.round((today-hd)/864e5):null;
+  const warn=[];
+  const fr=ymd(co.nogyo_exp_from), to=co.nogyo_exp_to==='現在'?today:ymd(co.nogyo_exp_to);
+  const lim=new Date(today.getFullYear()-5,today.getMonth(),today.getDate());
+  if(to && to<lim) warn.push('終了が5年より前です（誓約書は過去5年以内の経験）');
+  if(fr && to && co.nogyo_exp_type!=='②' && to<new Date(fr.getFullYear(),fr.getMonth()+6,fr.getDate())) warn.push('①は6か月以上続けて雇った経験ですが、期間が6か月に足りません');
+  if(!fr) warn.push('開始の日付が入っていません');
+  _ngSrc((warn.length?'⚠️ ':'✅ ')+'ヒアリングフォームの回答（所属機関「'+e(co.name)+'」・'+e(co.nogyo_exp_type)+'）から入れました'
+    +(hd?'<br>直近ヒアリング日：'+e(co.nogyo_hearing_date).replace(/-/g,'/')+'（'+days+'日前）':'<br>直近ヒアリング日：記録なし')
+    +(warn.length?'<br>'+warn.map(e).join('<br>'):''), !warn.length);
 }
 initCaseSelect(); p();
 
