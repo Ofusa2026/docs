@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="ofusa_common.css?v=1784720412">
 <style>
 /* ver.20261130.01: 介護分野における業務を行わせる事業所の概要書（分野参考様式第1-2号）
-   データ：案件で選んだ雇用条件セットの kaigo*（事業所名・ふりがな・人数・確認日）。
+   データ：案件で選んだ雇用条件セットの kaigo*（事業所名・ふりがな・人数・直近ヒアリング日 kaigoHearingDate）。
    セットにまだ無いときは、ヒアリングフォーム（企業・特定技能1号）の【分野別】介護タブの回答から、同じ就業場所のものを使う */
 .doc{padding:18mm 18mm!important;line-height:1.45!important;min-height:auto!important}
 .k12 td,.k12 th{border:1px solid #000;padding:2mm 2mm;vertical-align:middle;}
@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 分野参考様式第１－２号　介護分野における業務を行わせる事業所の概要書</div>
-    <div class="ver">ver.20261130.02</div>
+    <div class="ver">ver.20261130.03</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -200,7 +200,7 @@ async function loadFromDB(passedInfo){
     let got=false, src='', dt='';
     if(es){
       Object.keys(_K12_MAP).forEach(id=>{ const x=es['kaigo'+_K12_MAP[id]]; if(x!=null && String(x)!==''){ s(id,x); got=true; } });
-      if(got){ src='雇用条件セット「'+(es.setName||'')+'」'; dt=es.kaigoCheckDate||''; }
+      if(got){ src='雇用条件セット「'+(es.setName||'')+'」'; dt=es.kaigoHearingDate||es.kaigoCheckDate||''; }
     }
     // ② まだセットに無ければ、ヒアリングフォームの回答（この案件・この会社・同じ会社の他の案件）から同じ就業場所のもの
     if(!got && (coId||caseId)){
@@ -214,7 +214,7 @@ async function loadFromDB(passedInfo){
         for(const x of r){
           const offs=_k12Offices((x&&x.response)||{});
           const m = want ? offs.find(o=>_k12Norm(o.name)===want) : offs[0];
-          if(m){ hit=m; hitAt=(x.response&&x.response.kaigoCheckDate)||x.submitted_at||''; break; }
+          if(m){ hit=m; hitAt=(x.response&&(x.response.kaigoHearingDate||x.response.kaigoCheckDate))||x.submitted_at||''; break; }
         }
         if(!hit && !want && r[0]){ const o=_k12Offices(r[0].response||{}); if(o[0]){ hit=o[0]; hitAt=r[0].submitted_at||''; } }
         if(hit){
@@ -226,7 +226,7 @@ async function loadFromDB(passedInfo){
     }
     if(got){
       const d=_k12Days(dt);
-      _k12Src('✅ '+src+' から入れました'+(dt?'<br>確認日：'+dt+(d!=null?'（'+d+'日前）':''):''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
+      _k12Src('✅ '+src+' から入れました'+(dt?'<br>直近ヒアリング日：'+dt+(d!=null?'（'+d+'日前）':''):''), true);   // ver.20261130.02: 30日の判定はやめた（聞き直すかは案シスで依頼のたびに決める）
     }else{
       _k12Src('⚠️ 人数のデータがありません。介護のヒアリングフォーム（【分野別】介護タブ）で就業場所ごとに聞くか、左の欄に直接入力してください。', false);
     }
