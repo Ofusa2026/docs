@@ -149,7 +149,7 @@ function p(){
 }
 // ---- データ読み込み ----
 const _K12_MAP={f_officeKana:'OfficeKana',f_ssw1:'Ssw1',f_total:'StaffTotal',f_jp:'StaffJp',f_epa:'StaffEpa',f_kaigo:'StaffKaigo',f_mibun:'StaffMibun'};
-function _k12Norm(x){ return String(x||'').replace(/株式会社|有限会社|合同会社|社会福祉法人|医療法人|一般社団法人|特定非営利活動法人/g,'').replace(/[\s　（）()・]/g,'').toLowerCase(); }
+function _k12Norm(x){ return String(x||'').normalize('NFKC').replace(/株式会社|有限会社|合同会社|社会福祉法人|医療法人|一般社団法人|特定非営利活動法人/g,'').replace(/[\s　（）()・]/g,'').toLowerCase(); }
 // ヒアリングの回答から、就業場所ごとの {name, vals} を取り出す（1か所目＝kaigo…、2か所目以降＝office{n}Kaigo…）
 function _k12Offices(rs){
   const out=[];
