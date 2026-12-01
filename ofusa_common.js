@@ -5797,7 +5797,7 @@ function _p16ChangedFields(){
     out.push({id:el.id, label:lb, from:b, to:v});
   });
   // ver.20261124.02: 「変更の範囲」の□を押したときも、保存するか聞く（雇用条件セットに残せば、同じセットのほかの人にも入る）
-  try{ var cb0=window._p16CbBase, cs=window.cbState||{}; if(cb0) [['change_none_direct','Ⅱ 就業の場所の変更の範囲'],['change_none_disp','Ⅲ 業務の変更の範囲']].forEach(function(k){ var _b0=(cb0[k[0]]===undefined)?true:!!cb0[k[0]], _c0=(cs[k[0]]===undefined)?true:!!cs[k[0]]; if(_c0!==_b0 && document.querySelector('[data-cbid="'+k[0]+'"]')) out.push({id:'cb:'+k[0], label:k[1], from:_b0?'■ 変更の可能性なし':'□', to:_c0?'■ 変更の可能性なし':'□'}); }); }catch(_c){}
+  try{ var cb0=window._p16CbBase, cs=window.cbState||{}; if(cb0) [['change_none_direct','Ⅱ 就業の場所の変更の範囲'],['change_none_disp','Ⅲ 業務の変更の範囲']].forEach(function(k){ var _b0=!!cb0[k[0]], _c0=!!cs[k[0]];   /* ver.20261201.10: はじめから■にするのをやめたので、決まっていない＝□ */ if(_c0!==_b0 && document.querySelector('[data-cbid="'+k[0]+'"]')) out.push({id:'cb:'+k[0], label:k[1], from:_b0?'■ 変更の可能性なし':'□', to:_c0?'■ 変更の可能性なし':'□'}); }); }catch(_c){}
   if(window._p16SkipSig && window._p16SkipSig===JSON.stringify(out)) return [];   // 「保存しないで印刷」を選んだあと、さらに直していなければ聞かない
   return out;
 }
@@ -5846,8 +5846,9 @@ function _p16CbOn(id){
 function _p16Tsuikan(probs){
   try{
     var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; }, has=function(id){ return !!document.getElementById(id); };
+    /* ver.20261201.10: 「変更の範囲」は必要なときだけ手で■にする（現場の依頼）。外れていても知らせない */
     var cr=[]; if(_p16CbOn('change_none_direct')===false) cr.push('Ⅱ 就業の場所'); if(_p16CbOn('change_none_disp')===false) cr.push('Ⅲ 従事すべき業務の内容');
-    if(cr.length) probs.push('⚠ 「変更の範囲」の「変更の可能性なし」が外れています（'+cr.join('・')+'）。変更があるときは、その下に変更の範囲を書いてください（直接編集）。変更が無いなら、書類の□を押して■に戻し、💾保存してください。入管から追完が来ている所です');   // ver.20261124.03: はじめから■にしたので、外したときだけ知らせる
+    if(false && cr.length) probs.push('⚠ 「変更の範囲」の「変更の可能性なし」が外れています（'+cr.join('・')+'）。変更があるときは、その下に変更の範囲を書いてください（直接編集）。変更が無いなら、書類の□を押して■に戻し、💾保存してください。入管から追完が来ている所です');   // ver.20261124.03: はじめから■にしたので、外したときだけ知らせる
     var rn=['renewal_auto','renewal_pos','renewal_none'].filter(function(k){ return _p16CbOn(k)===true; });
     if(document.querySelector('#pageArea [data-cbid="renewal_auto"]')){
       if(rn.length>1) probs.push('⛔ 「契約の更新の有無」に■が '+rn.length+'つ付いています。1つだけにしてください（入管から「両方にチェックがある」と追完が来た所です）');
@@ -5855,9 +5856,9 @@ function _p16Tsuikan(probs){
     }
     if(has('es_healthCheckY2')){
       var hc=[];
-      if(!g('es_healthCheckY2') || !g('es_healthCheckM2')) hc.push('雇入れ時の健康診断');
+      // ver.20261201.10: 雇入れ時の健診は必要なときだけ手で入れるので、空でも知らせない
       if(!(g('es_healthCheckY')||g('es_healthCheckY2')) || !(g('es_healthCheckM')||g('es_healthCheckM2'))) hc.push('初回の定期健康診断');
-      if(hc.length) probs.push('⚠ '+hc.join('・')+'の年月が空欄です（左の「雇入時健診」「初回定期健診」）。入管から「年月を記載してください」と追完が来ている所です');
+      if(hc.length) probs.push('⚠ '+hc.join('・')+'の年月が空欄です（左の「初回定期健診」）。入管から「年月を記載してください」と追完が来ている所です');
     }
     var nc=[];
     for(var i=1;i<=6;i++){ if(!has('es_a'+i+'Calc')) continue; var nm=g('es_a'+i+'Name'), am=g('es_a'+i+'Amt'); if((nm||am) && !g('es_a'+i+'Calc')) nc.push(nm||('手当'+i)); }
@@ -5877,7 +5878,7 @@ function _p16Defaults(){
     var mk=function(e, why){ e.dataset.autofill='1'; e.dataset.autoval=e.value; e.style.background='#fef3c7'; e.title=why; };
     var ch=false;
     var y2=el('es_healthCheckY2'), m2=el('es_healthCheckM2');
-    if(y2 && m2 && !g('es_healthCheckY2') && !g('es_healthCheckM2')){
+    if(false && y2 && m2 && !g('es_healthCheckY2') && !g('es_healthCheckM2')){   // ver.20261201.10: 雇入れ時の健診は自動で入れない（見落としのもと。必要なときだけ手で入れる。現場の依頼）
       var cy=String(g('es_contractStartY')).normalize('NFKC').replace(/年$/,''), cm=String(g('es_contractStartM')).normalize('NFKC').replace(/月$/,'');
       if(/^\d{4}$/.test(cy) && /^\d{1,2}$/.test(cm)){ y2.value=cy; m2.value=String(parseInt(cm,10)); mk(y2,'契約開始（雇入れ）の年月を入れました'); mk(m2,'契約開始（雇入れ）の年月を入れました'); ch=true; }
     }
@@ -5961,6 +5962,7 @@ function _p16PrintCheck(){
   // ver.20261124.03: 「変更の範囲」の「変更の可能性なし」は、はじめから■にする（ほとんどの会社は変更なし。追完が来ていたため）。
   //   外して保存した雇用条件（cbState に false）はそのまま。描画（p）の前に、まだ決まっていない□だけ■にする
   (function(){
+    return;   // ver.20261201.10: はじめから■にするのはやめた（要らないことの方が多い・必要なときだけ手で■にする。現場の依頼）
     if(!/(^|\/)1_6(_[a-z]+)?\.html/.test(location.pathname)) return;
     var KEYS=['change_none_direct','change_none_direct_id','change_none_disp','cb_auto_001'];
     var def=function(){ try{ if(!window.cbState) return false; var ch=false; KEYS.forEach(function(k){ if(window.cbState[k]===undefined){ window.cbState[k]=true; ch=true; } }); return ch; }catch(e){ return false; } };
