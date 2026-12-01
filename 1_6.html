@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.04</div>
+    <div class="ver">ver.20261201.05</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2744,6 +2744,18 @@ if(!window._selectCaseListenerAdded){
     ['kojo','控除（食費・居住費・水道光熱費など）',/^es_deduct(Food|Housing|Utility|Other)/], ['taishoku','自己都合退職の申出',/^es_resignNoticeDays$/], ['daihyo','代表者',/^es_rep/],
     ['renraku','相談窓口・連絡先',/^es_(contact|diffContact)/], ['kenshin','健康診断',/^es_healthCheck/], ['shozoku','所属機関の所在地・電話',/^es_org(Address|Tel)/], ['paym','賃金支払方法',null]
   ];
+  /* ver.20261201.05: 🔒 企業に変更させない項目は案シスで固定（⚙️ 設定 → 📝 1-6案内文テンプレート ＝ settings.rv16_locks）。リンクごとには選ばない。
+     値＝ JSON {keys:[…], by, at}。まだ保存されていなければ LOCK_DEF。⚠️ キーは案シスの RV16_LOCKABLE と同じにすること */
+  var LOCK_DEF = ['gyomu'];
+  async function loadLockSet(){
+    try{
+      var r=await sb('settings?select=value,updated_at&key=eq.rv16_locks');
+      if(!r || !r[0]) return { keys:LOCK_DEF.slice(), set:false };
+      var o=JSON.parse(r[0].value), a=Array.isArray(o)?o:(o&&o.keys);
+      if(!Array.isArray(a)) return { keys:LOCK_DEF.slice(), set:false };
+      return { keys:a.filter(function(k){ return LOCKABLE.some(function(L){ return L[0]===k; }); }), by:(o&&o.by)||'', at:(o&&o.at)||r[0].updated_at||'', set:true };
+    }catch(e){ return { err:String((e&&e.message)||e) }; }   // 読めないときはリンクを作らない（固定の項目が抜けたまま送らないように）
+  }
   var REASON = {
     fixed: { tag:'確定情報', head:'申請の基本情報', why:'申請書や他の書類と同じ内容にそろえる必要があるため', col:'#8f1d12' },
     kikan: { tag:'担当者が決める', head:'担当者が決める項目', why:'申請の時期や在留期間に合わせて担当者が決めるため', col:'#8f1d12' },
@@ -2926,14 +2938,22 @@ if(!window._selectCaseListenerAdded){
     var tplSel='<label style="font-size:13px;">案内文のテンプレート <select id="rvTpl">'+tpls.map(function(t,i){ return '<option value="'+i+'"'+(t.is_default?' selected':'')+'>'+esc(t.name)+'</option>'; }).join('')+'</select></label>';
     var box=document.createElement('div'); box.id='rvIssue';
     box.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;';
-    var chips=LOCKABLE.map(function(L){ var def=(L[0]==='gyomu'); return '<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:999px;font-size:13px;cursor:pointer;"><input type="checkbox" data-lock="'+L[0]+'"'+(def?' checked':'')+'>🔒 '+esc(L[1])+'</label>'; }).join(' ');
+    var lockSet=await loadLockSet();   // ver.20261201.05: 🔒 は案シスで固定（ここでは選ばない）
+    var lockKeys=lockSet.err?[]:(lockSet.keys||[]);
+    var chips=lockSet.err
+      ? '<span style="font-size:13px;color:#b91c1c;">🔒 の設定を読めませんでした（'+esc(lockSet.err)+'）。画面を開き直してください。</span>'
+      : (lockKeys.length
+        ? LOCKABLE.filter(function(L){ return lockKeys.indexOf(L[0])>=0; }).map(function(L){ return '<span data-lock="'+L[0]+'" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;border-radius:999px;font-size:13px;font-weight:700;">🔒 '+esc(L[1])+'</span>'; }).join(' ')
+        : '<span style="font-size:13px;color:#64748b;">なし（上に書いた「いつも変更できない欄」のほかは、全部変更できます）</span>');
+    var lockNote='<div style="font-size:12px;color:#64748b;">案シスの ⚙️ 設定 → 📝 1-6案内文テンプレート で決めています。全部の確認リンクに同じ項目が付きます（リンクごとには変えられません）。'
+      +(lockSet.set?'（'+esc((function(t){ var d=new Date(t); if(!t||isNaN(d)) return ''; d=new Date(d.getTime()+9*36e5); return d.getUTCFullYear()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCDate(); })(lockSet.at))+(lockSet.by?' '+esc(lockSet.by):'')+'）':(lockSet.err?'':'まだ決められていないので、業務区分だけにしています。'))+'</div>';
     box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:12px;">'
       +'<h2 style="margin:0;font-size:18px;">'+(rev?'🔁 修正版の確認リンクを作る（第'+((rev.version||1)+1)+'版）':'🔗 1-5・1-6 確認リンクを作る')+'</h2>'
       +(rev?'<div style="font-size:13px;line-height:1.7;background:#f0fdf4;border-radius:8px;padding:8px 10px;">反映した変更：'+esc((rev._applied||[]).map(function(c){ return c.label+' → '+(c.afterLabel||c.after); }).join('、')||'なし')+'<br>企業の画面では、変わった欄を緑の枠で見せます。まだ回答していない前のリンクは使えなくなります。</div>'
         +refusedEditor(rev, refTpls)
         +'<label style="font-size:13px;">担当者からのご連絡（任意・企業の画面と案内文に出ます）<textarea id="rvStaffNote" rows="2" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" placeholder="ほかに伝えたいことがあれば"></textarea></label>':'')
       +'<p style="margin:0;font-size:13px;color:#475569;line-height:1.7;">今の1-5号・1-6号（この画面の内容）をそのまま企業に見せます。企業は「変更箇所」にチェックして、どう変わるかを入れて返します。<br>氏名・所属機関名・作成日・分野・雇用契約期間・自動計算の欄・法定の欄は、いつも変更できません。</p>'
-      +'<div style="font-size:14px;font-weight:700;">企業に変更させない項目（🔒にチェック）</div><div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'
+      +'<div style="font-size:14px;font-weight:700;">企業に変更させない項目（🔒 固定）</div><div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'+lockNote
       +peopleHtml
       +tplSel
       +'<label style="font-size:13px;">有効期限 <select id="rvDays"><option value="7">7日</option><option value="10" selected>10日</option><option value="14">14日</option><option value="30">30日</option></select></label>'
@@ -2941,10 +2961,12 @@ if(!window._selectCaseListenerAdded){
       +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCancel" style="background:#e2e8f0;">やめる</button><button class="btn" id="rvGo" style="background:#1e3a8a;color:#fff;">リンクを作る</button></div></div>';
     document.body.appendChild(box);
     box.querySelector('#rvCancel').onclick=function(){ box.remove(); };
+    if(lockSet.err){ var _gb=box.querySelector('#rvGo'); _gb.disabled=true; _gb.style.opacity='.5'; box.querySelector('#rvIssueMsg').textContent='🔒 の設定を読めなかったので、リンクは作れません。'; }
     box.querySelector('#rvGo').onclick=async function(){
+      if(lockSet.err) return;
       var btn=this; btn.disabled=true; btn.textContent='作っています…';
       try{
-        var locks={}; box.querySelectorAll('[data-lock]').forEach(function(c){ if(c.checked) locks[c.getAttribute('data-lock')]=true; });
+        var locks={}; lockKeys.forEach(function(k){ locks[k]=true; });   // ver.20261201.05: 案シスで決めた固定の項目
         var _co=_rvCoOf(info);   // ver.20261201.04: 念のため、同じ会社の人だけを入れる
         var others=[]; box.querySelectorAll('[data-person]').forEach(function(c){ if(c.checked){ var r=_rvAllCases().filter(function(x){ return String(x.id)===c.getAttribute('data-person'); })[0]; if(r && _co && String(r.company_id||'').trim()===_co) others.push(r); } });
         if(others.length) btn.textContent='ほかの'+others.length+'人の書類を読んでいます…';
