@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.26</div>
+    <div class="ver">ver.20261201.27</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3441,9 +3441,23 @@ if(!window._selectCaseListenerAdded){
     +'#rvRoot .rv-link{background:#f1f5f9;color:#334155}'
     +'#rvRoot .rv-docs .rv-conf{outline-color:#27408b!important;outline-style:solid}#rvRoot .rv-docs .rv-conf.ok{outline-color:#16a34a!important}#rvRoot .rv-docs .rv-conf.ng{outline-color:#b42318!important}'
     +'@keyframes rvFl3{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,0)}40%{box-shadow:0 0 0 4px rgba(217,119,6,.45)}}.rv-item.rv-flash3{animation:rvFl3 .9s ease 2}'
+    +'.rv-meta{display:block;margin-top:2px;font-size:12px!important;color:#c9d2e6}.rv-meta b{color:#fde68a;font-size:12px}'
+    +'.rv-ja{display:inline-flex;align-items:center;gap:6px;color:#fff;font-size:13px;cursor:pointer;white-space:nowrap}.rv-ja input{width:16px;height:16px}'
+    +'#rvRoot.rv-jaonly .rv-docs .id{display:none!important}'
+    +'.rv-modal{position:fixed;inset:0;z-index:2147480200;background:rgba(15,32,64,.5);display:flex;align-items:center;justify-content:center;padding:16px}'
+    +'.rv-mbox{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:86vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}.rv-mbox h2{margin:0;font-size:18px;color:#0f2040}'
+    +'.rv-mnote{margin:0;font-size:13px;color:#7a3e00;background:#fff7e6;border-radius:8px;padding:8px 10px;line-height:1.6}'
+    +'.rv-mbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}'
+    +'.rv-sum{font-size:14px;line-height:1.7;display:flex;flex-direction:column;gap:2px}.rv-sumh{margin-top:8px;font-weight:700;color:#1a2d66;border-bottom:1px solid #e2e8f0}'
+    +'.rv-tour{position:fixed;left:0;right:0;bottom:24px;z-index:2147480150;display:flex;justify-content:center;pointer-events:none}#rvRoot.rv-m .rv-tour{bottom:auto;top:70px}'
+    +'.rv-tbox{pointer-events:auto;background:#0f2040;color:#fff;border-radius:14px;padding:14px 16px;max-width:460px;width:calc(100% - 32px);box-shadow:0 12px 32px rgba(0,0,0,.35)}.rv-tbox h3{margin:2px 0 4px;font-size:16px}.rv-tbox p{margin:0 0 10px;font-size:14px;line-height:1.7;color:#dbe3f3}.rv-tstep{font-size:12px;color:#93a4c7}'
+    +'.rv-tbox .rv-btn{min-height:36px}.rv-tbox #rvTSkip{background:transparent;color:#cbd5e1;border-color:#475569}'
+    +'.rv-tourhl{outline:4px solid #f59e0b!important;outline-offset:3px;border-radius:8px;position:relative;z-index:3}'
+    +'@media print{body.rv-review>*:not(#rvRoot){display:none!important}#rvRoot{position:static!important;overflow:visible!important;background:#fff!important}#rvRoot .rv-head,#rvRoot .rv-band,#rvRoot .rv-nav,#rvRoot .rv-toast,#rvRoot .rv-tour,#rvRoot .rv-modal{display:none!important}#rvRoot:not(.rv-printsum) .rv-side{display:none!important}#rvRoot .rv-wrap{display:block!important;padding:0!important}#rvRoot .rv-docs{padding:0!important;overflow:visible!important}#rvRoot .rv-docs .doc{zoom:1!important;box-shadow:none!important;margin:0!important;page-break-after:always}#rvRoot .rv-pick,#rvRoot .rv-lock,#rvRoot .rv-conf,#rvRoot .rv-diff,#rvRoot .rv-chg,#rvRoot .rv-ref{outline:none!important;box-shadow:none!important;background:transparent!important}#rvRoot .rv-pill,#rvRoot .rv-tag,#rvRoot .rv-dtag,#rvRoot .rv-ctag,#rvRoot .rv-rtag{display:none!important}#rvRoot.rv-printsum .rv-docs{display:none!important}#rvRoot.rv-printsum .rv-side{position:static!important;max-height:none!important;overflow:visible!important;width:100%!important;max-width:none!important}#rvRoot.rv-printsum .rv-side button{display:none!important}}'
     +'.rv-sp{display:none}#rvRoot.rv-m .rv-sp{display:inline}#rvRoot.rv-m .rv-pc{display:none}'
-    +'#rvRoot.rv-m .rv-head{flex-wrap:nowrap}#rvRoot.rv-m .rv-head>div{min-width:0}#rvRoot.rv-m .rv-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rvRoot.rv-m #rvZo,#rvRoot.rv-m #rvZi{min-height:36px;min-width:40px;padding:0 10px;flex:0 0 auto}';
+    +'#rvRoot.rv-m .rv-head{flex-wrap:wrap;row-gap:6px}#rvRoot.rv-m .rv-head>div{min-width:0;flex:1 1 100%}#rvRoot.rv-m #rvPrint{font-size:0!important;padding:0 10px!important}#rvRoot.rv-m #rvPrint:before{content:"🖨";font-size:16px}#rvRoot.rv-m .rv-ja{font-size:12px;margin-right:auto}#rvRoot.rv-m .rv-meta{white-space:normal!important}#rvRoot.rv-m .rv-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rvRoot.rv-m #rvZo,#rvRoot.rv-m #rvZi{min-height:36px;min-width:40px;padding:0 10px;flex:0 0 auto}';
 
+  function jpDate(iso){ var d=new Date(iso); if(isNaN(d)) return ''; var j=new Date(d.getTime()+9*3600e3); return (j.getUTCMonth()+1)+'月'+j.getUTCDate()+'日（'+'日月火水木金土'[j.getUTCDay()]+'）'; }
   function toast(m){ var t=document.querySelector('.rv-toast'); if(t) t.remove(); t=document.createElement('div'); t.className='rv-toast'; t.setAttribute('role','alert'); t.innerHTML='<span style="flex:1">'+esc(m)+'</span><button class="rv-btn" style="min-height:34px;background:transparent;color:#fff">閉じる</button>'; t.querySelector('button').onclick=function(){ t.remove(); }; document.getElementById('rvRoot').appendChild(t); clearTimeout(window._rvToastT); window._rvToastT=setTimeout(function(){ if(t.parentNode) t.remove(); },8000); }
 
   async function rpc(fn,args){ var r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{ method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(args) }); var t=await r.text(); if(!r.ok) throw new Error(t||('HTTP '+r.status)); return t?JSON.parse(t):null; }
@@ -3463,7 +3477,11 @@ if(!window._selectCaseListenerAdded){
   function build(r){
     var M=SNAP.meta||{}, root=document.getElementById('rvRoot');
     var answered=r.status==='answered'||r.status==='applied';
-    root.innerHTML='<div class="rv-head"><div style="margin-right:auto"><b>雇用契約書・雇用条件書のご確認</b><small>'+esc(M.company)+' 御中　／　'+(PEOPLE.length>1?esc(PEOPLE.map(function(x){ return x.name; }).join('さん・'))+'さん（'+PEOPLE.length+'名。書類は'+esc(PEOPLE[0].name)+'さんのもの）':esc(M.applicant)+' さん')+'</small></div>'
+    root.innerHTML='<div class="rv-head"><div style="margin-right:auto"><b>雇用契約書・雇用条件書のご確認</b><small>'+esc(M.company)+' 御中　／　'+(PEOPLE.length>1?esc(PEOPLE.map(function(x){ return x.name; }).join('さん・'))+'さん（'+PEOPLE.length+'名。書類は'+esc(PEOPLE[0].name)+'さんのもの）':esc(M.applicant)+' さん')+'</small>'
+      +'<small class="rv-meta">'+(r.expires_at?'⏰ 回答期限：<b>'+esc(jpDate(r.expires_at))+'</b>　':'')+'💬 ご不明な点は 大房行政書士法人'+(r.staff?'（担当：'+esc(r.staff)+'）':'')+' まで</small></div>'
+      +'<label class="rv-ja" title="ベトナム語などの訳の行を隠して、日本語だけで読めます"><input type="checkbox" id="rvJa"> 日本語だけ表示</label>'
+      +'<button class="rv-btn" id="rvPrint" title="書類を印刷・PDFで保存できます" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">🖨 印刷・PDF</button>'
+      +'<button class="rv-btn" id="rvHelp" title="使い方" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">？</button>'
       +'<button class="rv-btn" id="rvZo" aria-label="小さくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">−</button><button class="rv-btn" id="rvZi" aria-label="大きくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">＋</button></div>'
       +'<div class="rv-band"><span class="rv-pc">変えたい欄（青い点線）を押して選び、左の欄に変更後の内容を入力してください（大房行政書士法人が確認します）。</span><span class="rv-sp">変えたい欄（青い点線）を押すと、下に入力欄が開きます（大房行政書士法人が確認します）。＋で書類を大きくできます。</span>🔒の欄は理由があって変更できません（押すと理由が出ます）。'+(PEOPLE.length>1?'<br><span style="background:#fde047;padding:0 6px;border-radius:3px;font-weight:700">黄色の枠</span>は人ごとに違う賃金・控除・就業先です（押すと、人ごとの内容が出ます）。氏名・期間の違いは左の表をご覧ください。':'')+(answered?'<br><b>回答は受け付け済みです（送れるのは1回だけです）。内容を変えたいときは担当者にご連絡ください。</b>':'')+'</div>'
       +'<div class="rv-wrap"><div class="rv-docs" id="rvDocs"></div><aside class="rv-side" id="rvSide" aria-label="確認と変更依頼"></aside></div>';
@@ -3474,6 +3492,11 @@ if(!window._selectCaseListenerAdded){
     root.querySelector('#rvZi').onclick=function(){ root._rvUserZ=1; z=Math.min(2.5,z+(MOB?0.1:0.15)); setZ(); }; root.querySelector('#rvZo').onclick=function(){ root._rvUserZ=1; z=Math.max(MOB?0.25:0.7,z-(MOB?0.1:0.15)); setZ(); };
     window.addEventListener('resize',function(){ clearTimeout(root._rvFit); root._rvFit=setTimeout(fit,150); });
     var docs=root.querySelector('#rvDocs');
+    var jaKey='rv_ja_'+TOKEN, jaCb=root.querySelector('#rvJa'); try{ jaCb.checked=localStorage.getItem(jaKey)==='1'; }catch(e){}
+    var applyJa=function(){ root.classList.toggle('rv-jaonly', jaCb.checked); try{ localStorage.setItem(jaKey, jaCb.checked?'1':'0'); }catch(e){} };
+    jaCb.onchange=applyJa; applyJa();
+    root.querySelector('#rvPrint').onclick=function(){ window.print(); };
+    root.querySelector('#rvHelp').onclick=function(){ tour(true); };
     docs.innerHTML='<style>'+(SNAP.styles15||'')+'\n'+(SNAP.styles16||'')+'</style>'
       +'<div class="rv-nav" id="rvNav"><button type="button" data-go="15">📄 1-5 雇用契約書</button><button type="button" data-go="16">📄 1-6 雇用条件書</button><button type="button" data-go="next">▶ 次の変更箇所</button></div>'
       +'<div id="rvAt15"></div>'+(SNAP.html15||'')+'<div id="rvAt16"></div>'+(SNAP.html16||'');
@@ -3484,8 +3507,11 @@ if(!window._selectCaseListenerAdded){
     decorate(docs);
     fit(); setTimeout(fit,300);
     if(r.answers) restore(r.answers);   // 再回答を許可したときも、前の回答を入れておく
+    else if(!answered){ try{ var dr=JSON.parse(localStorage.getItem('rv_draft_'+TOKEN)||'null'); if(dr&&dr.state){ restore(dr); setTimeout(function(){ toast('前回の入力の続きから表示しています（'+(dr.at||'')+' 保存）'); },800); } }catch(e){} }
+    if(answered&&r.answers) S.sent=r.answers;
     if(answered){ S.locked=true; S.done=(r.answers&&r.answers.no_change&&!String(r.answers.memo||'').trim())?'ok':'sent'; root.classList.add('rv-ro'); }
     renderSide(); refresh();
+    if(!answered) setTimeout(function(){ tour(false); },900);
   }
 
   /* 書類の欄に印を付ける */
@@ -3620,7 +3646,8 @@ if(!window._selectCaseListenerAdded){
   /* 右側 */
   function renderSide(){
     var side=document.getElementById('rvSide'); if(!side) return;
-    if(S.done){ side.innerHTML='<div class="rv-card rv-act" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'大房行政書士法人が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'; return; }
+    if(S.done){ side.innerHTML='<div class="rv-card rv-act" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'大房行政書士法人が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'
+      +(S.sent?'<div class="rv-card"><h2>送った内容（控え）</h2>'+summaryHtml(S.sent)+'<button class="rv-btn" id="rvPrintSum">🖨 控えを印刷・PDF</button></div>':''); var ps=side.querySelector('#rvPrintSum'); if(ps) ps.onclick=function(){ document.getElementById('rvRoot').classList.add('rv-printsum'); window.print(); setTimeout(function(){ document.getElementById('rvRoot').classList.remove('rv-printsum'); },500); }; return; }
     var picked=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).map(function(k){ return ITEMS[k]; });
     var h='<button type="button" class="rv-grip" id="rvGrip">'+(side.classList.contains('open')?'▼ 書類にもどる':'▲ 確認・変更の入力を開く（'+picked.length+'件）')+'</button><div class="rv-card rv-stepcard"><ol class="rv-steps" id="rvSteps"></ol></div><div class="rv-card rv-act"><div class="rv-actrow"><b id="rvProg"></b><span id="rvReady"></span></div><button class="rv-btn" id="rvSend"></button><div id="rvWarns" style="display:flex;flex-direction:column;gap:6px"></div></div>';
     h+='<div class="rv-card rv-c1"><h2>① 間違いがないか確認してください（必須）</h2>'+Object.keys(CONF).map(function(g){ var c=S.conf[g]||'';
@@ -3646,8 +3673,8 @@ if(!window._selectCaseListenerAdded){
     side.querySelectorAll('[data-cf]').forEach(function(b){ b.onclick=function(){ S.conf[b.dataset.cf]=b.dataset.v; renderSide(); refresh(); }; });
     side.querySelectorAll('[data-cfgo]').forEach(function(d){ d.onclick=function(){ goConf(d.dataset.cfgo); }; d.onkeydown=function(e){ if(e.key==='Enter') goConf(d.dataset.cfgo); }; });
     side.querySelectorAll('[data-cfn]').forEach(function(t){ t.oninput=function(){ S.confNote[t.dataset.cfn]=t.value; refresh(); }; });
-    side.querySelector('#rvMemo').oninput=function(){ S.memo=this.value; };
-    side.querySelector('#rvSend').onclick=send;
+    side.querySelector('#rvMemo').oninput=function(){ S.memo=this.value; saveDraft(); };
+    side.querySelector('#rvSend').onclick=function(){ send(false); };
     var gp=side.querySelector('#rvGrip'); if(gp) gp.onclick=function(){ side.classList.toggle('open'); renderSide(); refresh(); if(!side.classList.contains('open')) side.scrollTop=0; };
     side.querySelectorAll('[data-x]').forEach(function(b){ b.onclick=function(){ toggle(b.dataset.x,false); }; });
     side.querySelectorAll('[data-a]').forEach(function(t){ t.oninput=function(){ S.after[t.dataset.a]=t.value; var d=ITEMS[t.dataset.a].first.querySelector(':scope > .rv-inl input'); if(d) d.value=t.value; refresh(); }; });
@@ -3731,8 +3758,9 @@ if(!window._selectCaseListenerAdded){
     var LINK={ es_salaryMonthly:'1時間当たりの金額・支払概算額・税金・社会保険料・手取りを自動で計算し直します。', es_startTime:'所定労働時間（1日・週・月・年）を、入管の書き方にのっとって自動で計算し直します。', es_endTime:'所定労働時間（1日・週・月・年）を、入管の書き方にのっとって自動で計算し直します。', es_breakTime:'所定労働時間を自動で計算し直します。', es_annualHolidays:'所定労働日数・時間と1時間当たりの金額を自動で計算し直します。', es_deductHousing:'控除の合計と手取りを自動で計算し直します。', es_deductUtility:'控除の合計と手取りを自動で計算し直します。', es_deductFood:'控除の合計と手取りを自動で計算し直します。', es_officeAddress:'都道府県が変わると、最低賃金と協力確認書（市区町村）も変わります。', flex:'所定労働時間（月・年）と休日の書き方が、変形労働時間制の形に変わります（自動計算）。' };
     return { ERR:ERR, WARN:WARN, P:P, LINK:LINK, NIGHT:NIGHT };
   }
+  function saveDraft(){ if(S.done||S.locked) return; clearTimeout(window._rvDraftT); window._rvDraftT=setTimeout(function(){ try{ var d=new Date(); localStorage.setItem('rv_draft_'+TOKEN, JSON.stringify({ state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, at:(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+('0'+d.getMinutes()).slice(-2) })); }catch(e){} },400); }
   function refresh(){
-    if(S.done) return;
+    if(S.done) return; saveDraft();
     var c=check(), n=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).length, ready=c.P.length===0;
     Object.keys(ITEMS).forEach(function(k){ var it=ITEMS[k], e=c.ERR[k]||'';
       it.els.forEach(function(el){ el.classList.toggle('err',!!e&&!!S.on[k]); });
@@ -3766,11 +3794,38 @@ if(!window._selectCaseListenerAdded){
       if(S.conf[g]==='ng'&&g==='overtime'&&S.sub['cf.ot']){ cf[g].fix={ ot:S.sub['cf.ot'] }; cf[g].note=(S.sub['cf.ot']==='yes'?'有':'無')+(cf[g].note?'／'+cf[g].note:''); } });
     return { changes:ch, confirms:cf, memo:S.memo, no_change:ch.length===0, warnings:check().WARN, state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, sent_at:new Date().toISOString() };
   }
+  function summaryHtml(a){   // 回答の中身（確認画面・控えで使う）
+    var h='<div class="rv-sum"><div class="rv-sumh">① 確認</div>'+Object.keys(a.confirms||{}).map(function(g){ var x=a.confirms[g]; return '<div>・'+esc(x.title)+'：<b>'+(x.ok?'間違いありません':'間違いがある')+'</b>'+(!x.ok&&x.note?'（'+esc(x.note)+'）':'')+'</div>'; }).join('');
+    h+='<div class="rv-sumh">② 変更したい所'+((a.changes||[]).length?'（'+a.changes.length+'件）':'')+'</div>'+((a.changes||[]).length?a.changes.map(function(c){ return '<div>・'+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before||'（空欄）')+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(c.who&&c.who!=='all'?'（'+esc(c.whoLabel)+'さん）':'')+'</div>'; }).join(''):'<div>なし</div>');
+    h+='<div class="rv-sumh">③ 備考</div><div style="white-space:pre-wrap">'+(String(a.memo||'').trim()?esc(a.memo):'なし')+'</div></div>'; return h; }
+  function tour(force){
+    var key='rv_tour_done'; try{ if(!force&&localStorage.getItem(key)) return; }catch(e){}
+    var root=document.getElementById('rvRoot'), mob=root.classList.contains('rv-m');
+    var steps=[
+      { sel:'.rv-c1', t:'① まず確認', d:'「変形労働時間制」と「所定時間外労働の有無」に間違いがないか、2つとも答えてください。「📍 書類で見る」で書類のその場所へ移ります。' },
+      { sel:'#rvDocs .rv-pick', t:'② 変えたい所があれば', d:'書類の青い点線の欄を押して選びます。'+(mob?'下':'左')+'の「② 変更したい所」に、変更後の内容を入力してください。' },
+      { sel:'#rvSend', t:'③ 送る', d:'ボタンを押すと、送る前に内容を確認できます。送れるのは1回だけです。入力は途中で閉じても残ります。' } ];
+    var i=0, ov=document.createElement('div'); ov.className='rv-tour'; root.appendChild(ov);
+    var show=function(){ var st=steps[i], el=root.querySelector(st.sel); root.querySelectorAll('.rv-tourhl').forEach(function(x){ x.classList.remove('rv-tourhl'); });
+      if(el){ if(mob&&!/rvDocs/.test(st.sel)){ var sd=document.getElementById('rvSide'); if(sd&&!sd.classList.contains('open')&&st.sel!=='#rvSend'){ sd.classList.add('open'); renderSide(); refresh(); el=root.querySelector(st.sel); } } if(el){ el.classList.add('rv-tourhl'); el.scrollIntoView({block:'center',behavior:'smooth'}); } }
+      ov.innerHTML='<div class="rv-tbox"><div class="rv-tstep">'+(i+1)+' / '+steps.length+'</div><h3>'+st.t+'</h3><p>'+st.d+'</p><div class="rv-mbtns"><button class="rv-btn" id="rvTSkip">閉じる</button><button class="rv-btn pri" id="rvTNext">'+(i<steps.length-1?'次へ':'はじめる')+'</button></div></div>';
+      ov.querySelector('#rvTSkip').onclick=end; ov.querySelector('#rvTNext').onclick=function(){ if(i<steps.length-1){ i++; show(); } else end(); }; };
+    var end=function(){ root.querySelectorAll('.rv-tourhl').forEach(function(x){ x.classList.remove('rv-tourhl'); }); ov.remove(); try{ localStorage.setItem(key,'1'); }catch(e){} };
+    show(); }
+  function confirmSend(){
+    var a=answers(), ov=document.createElement('div'); ov.className='rv-modal';
+    ov.innerHTML='<div class="rv-mbox" role="dialog" aria-modal="true"><h2>この内容で送りますか？</h2><p class="rv-mnote">送れるのは<b>1回だけ</b>です。送ったあとに変えたいときは、大房行政書士法人にご連絡ください。</p>'+summaryHtml(a)
+      +'<div class="rv-mbtns"><button class="rv-btn" id="rvCsBack">戻って直す</button><button class="rv-btn pri" id="rvCsGo">📨 この内容で送る</button></div></div>';
+    document.getElementById('rvRoot').appendChild(ov);
+    ov.querySelector('#rvCsBack').onclick=function(){ ov.remove(); };
+    ov.querySelector('#rvCsGo').onclick=function(){ ov.remove(); send(true); }; }
   function restore(a){ var s=a&&a.state; if(!s) return; ['on','after','note','sub','conf','confNote','who'].forEach(function(k){ S[k]=s[k]||{}; }); S.memo=s.memo||''; Object.keys(S.on).forEach(syncDoc); }
-  async function send(){
+  async function send(ok){
     var c=check(); if(c.P.length){ var rt=document.getElementById('rvRoot'); if(rt&&rt.classList.contains('rv-m')){ var sd=document.getElementById('rvSide'); if(sd&&!sd.classList.contains('open')){ sd.classList.add('open'); renderSide(); refresh(); } } toast('まだ送れません：'+c.P.join('、')); return; }
+    if(!ok){ confirmSend(); return; }
     var btn=document.getElementById('rvSend'); btn.disabled=true; btn.textContent='送っています…';
     try{ var r=await rpc('review_submit',{ p_token:TOKEN, p_answers:answers() }); if(r&&r.error==='already_answered'){ S.done='sent'; S.locked=true; document.getElementById('rvRoot').classList.add('rv-ro'); renderSide(); toast('このリンクの回答はすでに受け付けています'); return; } if(!r||!r.ok) throw new Error((r&&r.error)||'送れませんでした');
+      try{ localStorage.removeItem('rv_draft_'+TOKEN); }catch(_e){} S.sent=answers();
       S.done=(Object.keys(S.on).some(function(k){ return S.on[k]; })||String(S.memo||'').trim())?'sent':'ok'; /* ver.20261201.08: 備考（メモ）だけでも担当者が確認 */ S.locked=true; document.getElementById('rvRoot').classList.add('rv-ro'); var ot=document.querySelector('.rv-toast'); if(ot) ot.remove(); renderSide(); }
     catch(e){ btn.disabled=false; refresh(); toast('送れませんでした。時間をおいてもう一度お試しください（'+(e.message||e)+'）'); }
   }
