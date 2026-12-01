@@ -558,7 +558,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261201.01</div>
+    <div class="ver">ver.20261201.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -1169,11 +1169,12 @@ function _p17ApplyOffice(so, off, _s){
     L[kind] = (Array.isArray(oa[kind]) ? oa[kind] : []).filter(function(o){ return o && typeof o==='object' && has(o.name); });
     if(L[kind].length) used.push(kind);
   });
-  /* 名簿は「全部か、なしか」：事業所の名簿が1つでもあれば、3つの名簿とも事業所のものだけを使う（空の名簿は空のまま。共通の名簿と混ぜない）。
-     1つも無ければ共通の名簿（O-Link の別紙情報の「共通」）を使う。 */
+  /* ver.20261201.02: 名簿は名簿ごとに「事業所の名簿があればその名簿、なければ本店（共通）の名簿」（ヒアリング・O-Link・案シスの「本店と同じ」と同じ決まり） */
+  window._p17OfficeKinds = [];
   if(used.length){
-    att.support_managers = L.support_managers; att.support_staff = L.support_staff; att.interpreters = L.interpreters;
-    window._p17ExInterp = [];   // 機関全体のヒアリングの通訳者も使わない
+    used.forEach(function(kind){ att[kind] = L[kind]; });
+    if(used.indexOf('interpreters')>=0) window._p17ExInterp = [];   // 事業所の通訳者名簿があるときは、機関全体のヒアリングの通訳者は使わない
+    window._p17OfficeKinds = used.slice();
     used.push('rosters');
     var _onm = String(off.officeName||'').trim(), _dup = (so.offices||[]).filter(function(x){ return String((x||{}).officeName||'').trim()===_onm; }).length>1;
     window._p17OfficeRoster = (_onm || '選んだ事業所') + (_dup && (off.officeCity||off.officePref) ? '（'+String(off.officeCity||off.officePref).trim()+'）' : '');   // 同じ名前の事業所（ダイブなど）は市区町村も
@@ -2567,6 +2568,7 @@ async function loadFromDB(passedInfo){
   if(!info||!info.caseId) return;
   window._p17DefUsed = []; window._p17HouseDef = []; window._p17Att = null; window._p17AttOrg = ''; window._p17ExInterp = []; window._p17MgrReal = null; window._p17OfficeNote = null;   // ver.20261105.11: 前の案件の名簿を持ち越さない
   window._p17OfficeRoster = null;   // ver.20261130.04: どの事業所の名簿で作ったか
+  window._p17OfficeKinds = [];
   window._p17OfficeContact = null;  // ver.20261201.01: 事業所の対応時間・相談方法
   var caseId=info.caseId, companyId=info.companyId, companyName=info.companyName;
   var _s=function(id,val){var e=document.getElementById(id); if(e&&val!=null&&val!=='') e.value=val;};
@@ -3647,8 +3649,10 @@ function _p17TodoItems(){
     var _OR=window._p17OfficeRoster;
     var _OC=window._p17OfficeContact;   // ver.20261201.01
     if(_OC) items.push({t:_OC.items.join('・')+'は、事業所「'+_OC.name+'」の値で作りました', go:"_p17GoField('es_cmTel')", info:1});
-    if(_OR) items.push({t:'別紙の名簿は、事業所「'+_OR+'」の名簿で作りました（O-Linkの別紙情報の事業所タブ）', go:'_p17GoBessi()', info:1});
-    [['mgrs','支援責任者'],['staff','支援担当者'],['interp','通訳者']].forEach(function(k){ if(!d[k[0]].length) items.push({t: _OR ? ('事業所「'+_OR+'」の'+k[1]+'名簿に'+(k[0]==='interp'?'この書類の言語の通訳者が':'')+'いません（手書き）。O-Linkの別紙情報の「'+_OR+'」タブで追加してください') : ('別紙の'+k[1]+'名簿が未登録（手書き）'), go:'_p17GoBessi()'}); });
+    var _OK=(window._p17OfficeKinds||[]).map(function(k){ return {support_managers:'支援責任者名簿',support_staff:'支援担当者名簿',interpreters:'通訳者名簿'}[k]; });
+    if(_OR) items.push({t:'別紙の'+_OK.join('・')+'は、事業所「'+_OR+'」の名簿で作りました（ほかは本店（共通）の名簿）', go:'_p17GoBessi()', info:1});
+    var _kk={mgrs:'support_managers',staff:'support_staff',interp:'interpreters'};
+    [['mgrs','支援責任者'],['staff','支援担当者'],['interp','通訳者']].forEach(function(k){ if(!d[k[0]].length){ var _own=_OR && (window._p17OfficeKinds||[]).indexOf(_kk[k[0]])>=0; items.push({t: _own ? ('事業所「'+_OR+'」の'+k[1]+'名簿に'+(k[0]==='interp'?'この書類の言語の通訳者が':'')+'いません（手書き）。O-Linkか案シスの別紙の「'+_OR+'」タブで追加してください') : ('別紙の'+k[1]+'名簿が未登録（手書き）'), go:'_p17GoBessi()'}); } });
     if(d.fb.mgr)    items.push({t:'別紙の支援責任者は案シスの支援責任者で代わりに記載', go:'_p17GoBessi()', info:1});
     if(d.fb.staff)  items.push({t:'別紙の支援担当者は支援責任者で代わりに記載', go:'_p17GoBessi()', info:1});
     if(d.fb.interp) items.push({t:'別紙の通訳者はO-Linkヒアリングから記載', go:'_p17GoBessi()', info:1});
