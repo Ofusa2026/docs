@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.21</div>
+    <div class="ver">ver.20261201.22</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3157,7 +3157,7 @@ if(!window._selectCaseListenerAdded){
   RV.lockGuard = function(r, ch){
     var sv=r&&r.snap_vars, sl=(r&&r.snap_locks)||{};
     if(!sv || typeof sv!=='object') return { ok:ch, bad:[] };   // 控えが読めないときは今までどおり（全部出す）
-    var free=/^es_a\d|^es_deductOther|^es_shift|^es_sub|^__ins$/;
+    var free=/^es_a\d|^es_deductOther|^es_shift|^es_sub|^__ins$|^es_otherHolidays$/;
     var okOf=function(c){ if(!c||!c.key) return false;
       if(c.type==='group') return !!GROUPS[c.key] && !sl[c.key];
       var v=sv[c.key]; return v ? v.kind==='text' : free.test(c.key); };
@@ -3477,10 +3477,16 @@ if(!window._selectCaseListenerAdded){
       if(/^es_flex(Flg|Unit|Type)/.test(b)){ if(b==='es_flexUnit') confEl(el,'flex'); return; }
       var v=VARS[b]; if(!v){ if(/^es_a\d|^es_deductOther|^es_shift|^es_sub/.test(b)){ v=VARS[b]={sec:'',label:b,val:(el.textContent||'').trim(),kind:'text'}; } else return; }
 
-      if(/En$/.test(b) && TRX()) return;   // ver.20261201.16: 現地語の訳は弊社で作るので、企業には選ばせない（英語版だけ見てもらう）
+      if(/En$/.test(b) && TRX() && !/^es_(org|office|subOffice|dispatchOffice)(Name|Address|Tel)En$|^es_rep(Title|Name)En$|^es_(contact|diffContact)(Dept|Person)En$/.test(b)) return;   // 会社情報（会社名・事業所名・住所・電話・役職・氏名・部署）は英語なので、弊社が入れたものを確認してもらう
+      if(/^es_(subOffice|dispatchOffice)/.test(b) && !String(v.val||'').trim()) return;   // ver.20261201.22: 変更の範囲・派遣先の欄は、記載がなければ枠を出さない   // ver.20261201.16: 現地語の訳は弊社で作るので、企業には選ばせない（英語版だけ見てもらう）
       if(v.kind!=='text'){ lockEl(el,v.kind,v.label,b); return; }
       pickEl(el,b,v);
     });
+    // ver.20261201.22: 非定例日は空でも選べるように（その他の欄として入れてもらう）
+    [].slice.call(docs.querySelectorAll('div')).forEach(function(d){ if(d.querySelector('div')) return; var t=String(d.textContent||'').replace(/\s/g,''); if(!/^[２2][．.]非定例日[：:]/.test(t)) return; if(d.querySelector('[data-bind]')) return;
+      VARS.es_otherHolidays=VARS.es_otherHolidays||{ sec:'休日', label:'非定例日', val:'', kind:'text' };
+      var sp=document.createElement('span'); sp.className='f'; sp.setAttribute('data-bind','es_otherHolidays'); sp.textContent='　　　　　　'; sp.style.cssText='display:inline-block;min-width:8em';
+      var br=d.querySelector('br'); if(br) d.insertBefore(sp,br); else d.appendChild(sp); pickEl(sp,'es_otherHolidays',VARS.es_otherHolidays); });
     // チェックボックス型（グループ）
     Object.keys(GROUPS).forEach(function(g){ if(SNAP.locks&&SNAP.locks[g]) return; if(CONFIRM_CB[g]) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(td.classList.contains('rv-pick')) return; pickEl(td,g,null); }); }); });
     Object.keys(GROUPS).forEach(function(g){ if(!(SNAP.locks&&SNAP.locks[g])) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(!td.classList.contains('rv-lock')) lockEl(td,'staff',GROUPS[g].label,g); }); }); });
