@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.06</div>
+    <div class="ver">ver.20261201.07</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3057,15 +3057,28 @@ if(!window._selectCaseListenerAdded){
   /* =====================================================================
      回答の反映（Saysay・案件を開いたとき）
      ===================================================================== */
+  /* ver.20261201.07: 回答の変更依頼のうち、企業の画面で選べる項目（ふつうの欄・🔒にしていないチェックの項目）だけを残す。
+     作ったときの書類の控え（snapshot の vars の kind ／ locks）で見るので、あとで🔒の設定を変えても、そのリンクを作ったときのきまりのまま */
+  RV.lockGuard = function(r, ch){
+    var sv=r&&r.snap_vars, sl=(r&&r.snap_locks)||{};
+    if(!sv || typeof sv!=='object') return { ok:ch, bad:[] };   // 控えが読めないときは今までどおり（全部出す）
+    var free=/^es_a\d|^es_deductOther|^es_shift|^es_sub/;
+    var okOf=function(c){ if(!c||!c.key) return false;
+      if(c.type==='group') return !!GROUPS[c.key] && !sl[c.key];
+      var v=sv[c.key]; return v ? v.kind==='text' : free.test(c.key); };
+    return { ok:ch.filter(okOf), bad:ch.filter(function(c){ return !okOf(c); }) };
+  };
   RV.checkAnswers = async function(){
     var info=window._lastCaseInfo; if(!info||!info.caseId||TOKEN) return;
     var old=document.getElementById('rvAnsBar'); if(old) old.remove();
-    var rows; try{ rows=await sb('doc_reviews?select=id,token,status,version,answers,answered_at,applied_cases,case_ids,people_map,ai_judge,refused&doc=eq.1_6&status=eq.answered&case_ids=cs.%7B'+encodeURIComponent(info.caseId)+'%7D&order=answered_at.desc&limit=1'); }catch(e){ return; }
+    var rows; try{ rows=await sb('doc_reviews?select=id,token,status,version,answers,answered_at,applied_cases,case_ids,people_map,ai_judge,refused,snap_locks:snapshot->locks,snap_vars:snapshot->vars&doc=eq.1_6&status=eq.answered&case_ids=cs.%7B'+encodeURIComponent(info.caseId)+'%7D&order=answered_at.desc&limit=1'); }catch(e){ return; }
     var r=rows&&rows[0]; if(!r||!r.answers) return;
     if((r.applied_cases||[]).indexOf(String(info.caseId))>=0) return;
     var me=String(info.caseId);
     var a=r.answers, cf=a.confirms||{}, pm=r.people_map||{}, toCase=function(w){ return pm[w]||w; },
       ch=(a.changes||[]).filter(function(c){ return !c.who || c.who==='all' || (Array.isArray(c.who)&&c.who.map(toCase).indexOf(me)>=0); });
+    // ver.20261201.07: 企業の画面で変えられない項目（🔒固定・確定情報・自動計算・法定）への依頼は、反映の対象から外す（画面を細工して送られても反映しない）
+    var guard=RV.lockGuard(r, ch); ch=guard.ok;
     var isKoshin=false;   // ver.20261201.06: 【更新】の「変更なし」は確認OKだけで終わらせず、電子署名URLへ
     if(!ch.length){ try{ var _cr=await sb('cases?select=app_type&id=eq.'+encodeURIComponent(me)); isKoshin=/更新/.test((_cr&&_cr[0]&&_cr[0].app_type)||''); }catch(_e){} }
     var bar=document.createElement('div'); bar.id='rvAnsBar';
@@ -3073,7 +3086,7 @@ if(!window._selectCaseListenerAdded){
     var lines=ch.map(function(c){ return '<li>'+ajBadge(r,c)+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(c.whoLabel&&c.who!=='all'?'（'+esc(c.whoLabel)+'）':'')+(c.note?'（備考：'+esc(c.note)+'）':'')+ajReason(r,c)+'</li>'; }).join('');
     var cfl=Object.keys(cf).map(function(k){ var x=cf[k]; return '<li>'+esc(x.title||k)+'：'+(x.ok?'間違いありません':'<b style="color:#b91c1c">間違いあり</b>（'+esc(x.note||'')+'）')+'</li>'; }).join('');
     bar.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b style="font-size:14px;">📝 確認リンクの回答あり（'+(a.no_change?'変更なし':'変更 '+ch.length+'件')+'・'+new Date(r.answered_at).toLocaleString('ja-JP')+'）</b><button class="btn" id="rvAnsX" style="background:#e2e8f0;">閉じる</button></div>'
-      +(lines?'<ul style="margin:6px 0;padding-left:18px;">'+lines+'</ul>':'')+(cfl?'<ul style="margin:6px 0;padding-left:18px;">'+cfl+'</ul>':'')+(a.memo?'<div>備考：'+esc(a.memo)+'</div>':'')
+      +(lines?'<ul style="margin:6px 0;padding-left:18px;">'+lines+'</ul>':'')+(guard.bad.length?'<div style="margin:6px 0;padding:6px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:12.5px;">⛔ 企業の画面では変えられない項目への依頼が'+guard.bad.length+'件ありました。反映の対象から外しています：'+guard.bad.map(function(c){ return esc((c.sec?c.sec+'｜':'')+(c.label||c.key)); }).join('、')+'</div>':'')+(cfl?'<ul style="margin:6px 0;padding-left:18px;">'+cfl+'</ul>':'')+(a.memo?'<div>備考：'+esc(a.memo)+'</div>':'')
       +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="btn" id="rvReopen" title="企業がもう一度回答を送れるようにします（同じリンクのまま）" style="background:#fff;border:1px solid #d97706;color:#92400e;margin-right:auto;">↩ 企業に再回答を許可</button>'+(ch.length?'<button class="btn" id="rvApply" style="background:#1e3a8a;color:#fff;">確認して反映する</button>'
         :(isKoshin?'<button class="btn" id="rvOkClose" data-koshin="1" title="電子署名URLをもう作ってあるときだけ" style="background:#fff;border:1px solid #16a34a;color:#15803d;">確認OKだけにする</button><button class="btn" id="rvEsign" title="【更新】はサイン書類作成の依頼をしません。案シスで電子署名URLを作ると、この回答は自動で確認OKになります" style="background:#059669;color:#fff;">🖊 案シスで電子署名URLを作る</button>'
           :'<button class="btn" id="rvOkClose" style="background:#16a34a;color:#fff;">確認OKにする</button>'))+'</div>'
