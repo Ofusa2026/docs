@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.16</div>
+    <div class="ver">ver.20261201.18</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2733,7 +2733,8 @@ if(!window._selectCaseListenerAdded){
     taisho:  { sec:'退職', label:'退職金の有無', cb:['taisho_yes','taisho_none'], opts:[['no','無'],['yes','有']] },
     paym:    { sec:'賃金', label:'賃金支払方法', cb:['pay_bank','pay_cash'], opts:[['bank','口座振込'],['cash','通貨払']] }
   };
-  var CONFIRM_CB = { overtime:['overtime_yes','overtime_no'] };
+  var CONFIRM_CB = { overtime:['overtime_yes','overtime_no'], flex:['flex_work'] };   // ver.20261201.17: ①で聞くのは「時間外労働の有無」と「変形労働時間制」（割増賃金率は聞かない）
+  var CONF_DEF = { overtime:{ title:'所定時間外労働の有無', what:'所定時間外労働の有無', vs:'36協定や実際の働き方' }, flex:{ title:'変形労働時間制（有無・単位）', what:'変形労働時間制の有無・単位', vs:'労使協定（年間カレンダーなど）や実際の働き方' } };
   var LEGAL_CB = ['ins_kousei','ins_kenko','ins_koyo','ins_rousai','ins_kokumin','ins_kokumin_kenko','ins_other'];
   /* 担当者がオフにできる項目（発行のときに選ぶ） */
   var LOCKABLE = [
@@ -3432,7 +3433,7 @@ if(!window._selectCaseListenerAdded){
     var answered=r.status==='answered'||r.status==='applied';
     root.innerHTML='<div class="rv-head"><div style="margin-right:auto"><b>雇用契約書・雇用条件書のご確認</b><small>'+esc(M.company)+' 御中　／　'+(PEOPLE.length>1?esc(PEOPLE.map(function(x){ return x.name; }).join('さん・'))+'さん（'+PEOPLE.length+'名。書類は'+esc(PEOPLE[0].name)+'さんのもの）':esc(M.applicant)+' さん')+'</small></div>'
       +'<button class="rv-btn" id="rvZo" aria-label="小さくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">−</button><button class="rv-btn" id="rvZi" aria-label="大きくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">＋</button></div>'
-      +'<div class="rv-band"><span class="rv-pc">変えたい欄（青い点線）を押すと、すぐ下に入力欄が開きます。どう変わるかを入力してください。</span><span class="rv-sp">変えたい欄（青い点線）を押すと、下に入力欄が開きます。＋で書類を大きくできます。</span>🔒の欄は理由があって変更できません（押すと理由が出ます）。'+(PEOPLE.length>1?'<br><span style="background:#fde047;padding:0 6px;border-radius:3px;font-weight:700">黄色の枠</span>は人ごとに違う賃金・控除・就業先です（押すと、人ごとの内容が出ます）。氏名・期間の違いは左の表をご覧ください。':'')+(answered?'<br><b>回答は受け付け済みです（送れるのは1回だけです）。内容を変えたいときは担当者にご連絡ください。</b>':'')+'</div>'
+      +'<div class="rv-band"><span class="rv-pc">変えたい欄（青い点線）を押すと、すぐ下に入力欄が開きます。どう変わるかを入力してください（大房行政書士法人が確認します）。</span><span class="rv-sp">変えたい欄（青い点線）を押すと、下に入力欄が開きます（大房行政書士法人が確認します）。＋で書類を大きくできます。</span>🔒の欄は理由があって変更できません（押すと理由が出ます）。'+(PEOPLE.length>1?'<br><span style="background:#fde047;padding:0 6px;border-radius:3px;font-weight:700">黄色の枠</span>は人ごとに違う賃金・控除・就業先です（押すと、人ごとの内容が出ます）。氏名・期間の違いは左の表をご覧ください。':'')+(answered?'<br><b>回答は受け付け済みです（送れるのは1回だけです）。内容を変えたいときは担当者にご連絡ください。</b>':'')+'</div>'
       +'<div class="rv-wrap"><div class="rv-docs" id="rvDocs"></div><aside class="rv-side" id="rvSide" aria-label="確認と変更依頼"></aside></div>';
     var z=1.15, MOB=false; var setZ=function(){ root.style.setProperty('--rvz', z); root.style.setProperty('--rvzi', (1/z).toFixed(3)); };
     var fit=function(){ var was=MOB; MOB=window.innerWidth<=760; root.classList.toggle('rv-m',MOB); var d=root.querySelector('#rvDocs .doc');
@@ -3461,7 +3462,8 @@ if(!window._selectCaseListenerAdded){
     docs.querySelectorAll('[data-bind]').forEach(function(el){
       var b=el.getAttribute('data-bind');
       if(/monospace/.test(el.getAttribute('style')||'') || /^es\./.test(String(el.textContent||'').trim())){ el.textContent='　　'; el.removeAttribute('style'); }
-      if(OTRATE.indexOf(b)>=0){ confEl(el,'overtime'); return; }
+      if(OTRATE.indexOf(b)>=0) return;   // 割増賃金率は聞かない（印を付けない）
+      if(/^es_flex(Flg|Unit|Type)/.test(b)){ if(b==='es_flexUnit') confEl(el,'flex'); return; }
       var v=VARS[b]; if(!v){ if(/^es_a\d|^es_deductOther|^es_shift|^es_sub/.test(b)){ v=VARS[b]={sec:'',label:b,val:(el.textContent||'').trim(),kind:'text'}; } else return; }
 
       if(/En$/.test(b) && TRX()) return;   // ver.20261201.16: 現地語の訳は弊社で作るので、企業には選ばせない（英語版だけ見てもらう）
@@ -3469,9 +3471,9 @@ if(!window._selectCaseListenerAdded){
       pickEl(el,b,v);
     });
     // チェックボックス型（グループ）
-    Object.keys(GROUPS).forEach(function(g){ if(SNAP.locks&&SNAP.locks[g]) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(td.classList.contains('rv-pick')) return; pickEl(td,g,null); }); }); });
+    Object.keys(GROUPS).forEach(function(g){ if(SNAP.locks&&SNAP.locks[g]) return; if(CONFIRM_CB[g]) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(td.classList.contains('rv-pick')) return; pickEl(td,g,null); }); }); });
     Object.keys(GROUPS).forEach(function(g){ if(!(SNAP.locks&&SNAP.locks[g])) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(!td.classList.contains('rv-lock')) lockEl(td,'staff',GROUPS[g].label,g); }); }); });
-    CONFIRM_CB.overtime.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(!td.classList.contains('rv-conf')) confEl(td,'overtime'); }); });
+    Object.keys(CONFIRM_CB).forEach(function(g){ CONFIRM_CB[g].forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=(g==='flex')?s:(s.closest('td')||s.parentElement); if(td.classList.contains('rv-pick')) return; if(!td.classList.contains('rv-conf')) confEl(td,g); }); }); });
     // ver.20261201.16: 社会保険・労働保険の加入状況も、念のため企業が「変更箇所」にできる（反映は担当者が手で）
     var INSN={ins_kousei:'厚生年金',ins_kenko:'健康保険',ins_koyo:'雇用保険',ins_rousai:'労災保険',ins_kokumin:'国民年金',ins_kokumin_kenko:'国民健康保険',ins_other:'その他'};
     var insVal=LEGAL_CB.filter(function(id){ return (SNAP.cb||{})[id]; }).map(function(id){ return INSN[id]; }).join('・')||'（なし）';
@@ -3486,7 +3488,7 @@ if(!window._selectCaseListenerAdded){
       el.addEventListener('click',function(ev){ if(ev.target.closest('.rv-pill,.rv-inl')) return; setTimeout(function(){ toast('「'+REF[b].after+'」へのご依頼は反映できませんでした。理由：'+(REF[b].reason||'対応できない内容のため')); },0); }); });
     var PREV={}; (SNAP.prevChanges||[]).forEach(function(c){ if(c.type==='var') PREV[c.key]=c; }); var cseen={};
     docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!PREV[b]) return; el.classList.add('rv-chg'); if(!cseen[b]){ cseen[b]=1; var t=document.createElement('span'); t.className='rv-ctag'; t.textContent='前回から変更'; el.appendChild(t); } });
-    function confEl(el,g){ el.classList.add('rv-conf'); el.dataset.conf=g; CONF[g]=CONF[g]||{ title:'所定時間外労働・割増賃金率' }; el.addEventListener('click',function(){ toast('「所定時間外労働・割増賃金率」は、変更ではなく間違いがないかの確認をお願いしています。左の①でお答えください。'); }); }
+    function confEl(el,g){ el.classList.add('rv-conf'); el.dataset.conf=g; CONF[g]=CONF[g]||CONF_DEF[g]||{ title:g, what:g, vs:'実際の働き方' }; el.addEventListener('click',function(ev){ ev.stopPropagation(); toast('「'+CONF[g].title+'」は、変更ではなく間違いがないかの確認をお願いしています。①でお答えください。'); }); }
     function pickEl(el,key,v){
       el.classList.add('rv-pick'); el.dataset.key=key;
       if(!ITEMS[key]){ ITEMS[key]= v ? { key:key, type:'var', sec:v.sec, label:v.label, val:v.val, els:[] } : { key:key, type:'group', sec:GROUPS[key].sec, label:GROUPS[key].label, val:groupVal(key), els:[] };
@@ -3552,11 +3554,11 @@ if(!window._selectCaseListenerAdded){
   /* 右側 */
   function renderSide(){
     var side=document.getElementById('rvSide'); if(!side) return;
-    if(S.done){ side.innerHTML='<div class="rv-card rv-act" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'担当者が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'; return; }
+    if(S.done){ side.innerHTML='<div class="rv-card rv-act" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'大房行政書士法人が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'; return; }
     var picked=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).map(function(k){ return ITEMS[k]; });
     var h='<button type="button" class="rv-grip" id="rvGrip">'+(side.classList.contains('open')?'▼ 書類にもどる':'▲ 確認・変更の入力を開く（'+picked.length+'件）')+'</button><div class="rv-card rv-act"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px"><b id="rvProg"></b><span id="rvReady"></span></div><button class="rv-btn" id="rvSend"></button><div id="rvWarns" style="display:flex;flex-direction:column;gap:6px"></div></div>';
     h+='<div class="rv-card" style="border:2px solid #7c3aed"><h2 style="color:#4c1d95">① 間違いがないか確認してください（必須）</h2>'+Object.keys(CONF).map(function(g){ var c=S.conf[g]||'';
-      return '<div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:15px">'+esc(CONF[g].title)+'</b><span style="font-size:14px;color:#3b3f4a;line-height:1.7">書類の紫の枠（時間外労働の有無・割増賃金率）が、36協定や実際の働き方と合っているかご確認ください。</span>'
+      return '<div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:15px">'+esc(CONF[g].title)+'</b><span style="font-size:14px;color:#3b3f4a;line-height:1.7">書類の紫の枠（'+esc(CONF[g].what||CONF[g].title)+'）が、'+esc(CONF[g].vs||'実際の働き方')+'と合っているかご確認ください。</span>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="rv-btn '+(c==='ok'?'ok':'')+'" data-cf="'+g+'" data-v="ok">間違いありません</button><button class="rv-btn '+(c==='ng'?'ng':'')+'" data-cf="'+g+'" data-v="ng">間違いがある</button></div>'
         +(c==='ng'?'<textarea rows="3" data-cfn="'+g+'" placeholder="正しい内容を書いてください">'+esc(S.confNote[g]||'')+'</textarea>':'')+'</div>'; }).join('')+'</div>';
     if((SNAP.refused||[]).length) h+='<div class="rv-card" style="border:2px solid #dc2626"><h2 style="color:#991b1b">反映できなかったご依頼（'+SNAP.refused.length+'件）</h2>'
