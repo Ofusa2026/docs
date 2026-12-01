@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.20</div>
+    <div class="ver">ver.20261201.21</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3413,6 +3413,7 @@ if(!window._selectCaseListenerAdded){
     +'#rvRoot .rv-band{display:none!important}'  /* ver.20261201.20: 使い方は左の3ステップにまとめる */
     +'.rv-steps{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}.rv-steps li{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;color:#3b3f4a}.rv-steps .n{flex:0 0 22px;height:22px;border-radius:50%;background:#e2e8f0;color:#334155;font:700 12px/22px sans-serif;text-align:center}.rv-steps li.ok .n{background:#16a34a;color:#fff}.rv-steps li.cur .n{background:#27408b;color:#fff}.rv-steps li.cur{color:#0f172a;font-weight:700}'
     +'.rv-nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px 0 10px}.rv-nav button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#1a2d66;font:700 13px "Noto Sans JP",sans-serif;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)}#rvRoot.rv-m .rv-nav{top:0;padding:4px 0 8px}'
+    +'#rvRoot:not(.rv-m) .rv-act{padding:8px 10px;gap:6px}#rvRoot:not(.rv-m) .rv-act .rv-actrow{display:none}#rvRoot:not(.rv-m) .rv-act #rvSend{min-height:40px;font-size:14px;line-height:1.35;padding:6px 12px}.rv-actrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}'  /* ver.20261201.21: 上に固定するのは送るボタンだけ（3ステップは固定しない） */
     +'#rvRoot.rv-m .rv-side:not(.open) .rv-steps{display:none}#rvRoot.rv-m .rv-nav{gap:4px;flex-wrap:nowrap}#rvRoot.rv-m .rv-nav button{min-height:30px;font-size:11px;padding:0 8px;white-space:nowrap}#rvRoot:not(.rv-m) #rvProg{display:none}'
     +'.rv-sp{display:none}#rvRoot.rv-m .rv-sp{display:inline}#rvRoot.rv-m .rv-pc{display:none}'
     +'#rvRoot.rv-m .rv-head{flex-wrap:nowrap}#rvRoot.rv-m .rv-head>div{min-width:0}#rvRoot.rv-m .rv-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rvRoot.rv-m #rvZo,#rvRoot.rv-m #rvZi{min-height:36px;min-width:40px;padding:0 10px;flex:0 0 auto}';
@@ -3572,7 +3573,7 @@ if(!window._selectCaseListenerAdded){
     var side=document.getElementById('rvSide'); if(!side) return;
     if(S.done){ side.innerHTML='<div class="rv-card rv-act" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'大房行政書士法人が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'; return; }
     var picked=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).map(function(k){ return ITEMS[k]; });
-    var h='<button type="button" class="rv-grip" id="rvGrip">'+(side.classList.contains('open')?'▼ 書類にもどる':'▲ 確認・変更の入力を開く（'+picked.length+'件）')+'</button><div class="rv-card rv-act"><ol class="rv-steps" id="rvSteps"></ol><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px"><b id="rvProg"></b><span id="rvReady"></span></div><button class="rv-btn" id="rvSend"></button><div id="rvWarns" style="display:flex;flex-direction:column;gap:6px"></div></div>';
+    var h='<button type="button" class="rv-grip" id="rvGrip">'+(side.classList.contains('open')?'▼ 書類にもどる':'▲ 確認・変更の入力を開く（'+picked.length+'件）')+'</button><div class="rv-card rv-stepcard"><ol class="rv-steps" id="rvSteps"></ol></div><div class="rv-card rv-act"><div class="rv-actrow"><b id="rvProg"></b><span id="rvReady"></span></div><button class="rv-btn" id="rvSend"></button><div id="rvWarns" style="display:flex;flex-direction:column;gap:6px"></div></div>';
     h+='<div class="rv-card" style="border:2px solid #7c3aed"><h2 style="color:#4c1d95">① 間違いがないか確認してください（必須）</h2>'+Object.keys(CONF).map(function(g){ var c=S.conf[g]||'';
       return '<div style="display:flex;flex-direction:column;gap:8px"><div data-cfgo="'+g+'" role="button" tabindex="0" title="書類のその場所へ移動" style="cursor:pointer;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">'+esc(CONF[g].title)+' <span style="font-size:12px;font-weight:700;color:#6d28d9;white-space:nowrap">📍 書類で見る</span></b>'+(c==='ok'?'':'<span style="font-size:14px;color:#3b3f4a;line-height:1.7">書類の紫の枠（'+esc(CONF[g].what||CONF[g].title)+'）が、'+esc(CONF[g].vs||'実際の働き方')+'と合っているかご確認ください。</span>')+'</div>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="rv-btn '+(c==='ok'?'ok':'')+'" data-cf="'+g+'" data-v="ok">間違いありません</button><button class="rv-btn '+(c==='ng'?'ng':'')+'" data-cf="'+g+'" data-v="ng">間違いがある</button></div>'
@@ -3687,7 +3688,7 @@ if(!window._selectCaseListenerAdded){
     document.querySelectorAll('#rvDocs .rv-conf').forEach(function(el){ var v=S.conf[el.dataset.conf]||''; el.classList.toggle('ok',v==='ok'); el.classList.toggle('ng',v==='ng'); });
     var pg=document.getElementById('rvProg'); if(pg) pg.textContent='確認 '+nc+'/'+conf.length+'　変更 '+n+'件';
     var rd=document.getElementById('rvReady'); if(rd){ rd.textContent=ready?'送れます':'まだ送れません'; rd.style.cssText='font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;'+(ready?'background:#e2f3e8;color:#14522f':'background:#fde8e6;color:#8f1d12'); }
-    var sb2=document.getElementById('rvSend'); if(sb2){ sb2.textContent=ready?(n?'📨 変更依頼を送る（変更 '+n+'件）':'📨 確認しました・変更はありません'):('あと '+c.P.length+'つ：'+c.P[0]+(c.P.length>1?' ほか':'')); sb2.className='rv-btn '+(ready?'pri':'dis'); sb2.dataset.missing=c.P.join('、'); }
+    var sb2=document.getElementById('rvSend'); if(sb2){ sb2.textContent=ready?(n?'📨 変更依頼を送る（変更 '+n+'件）':'📨 確認しました・変更はありません'):('まだ送れません（あと'+c.P.length+'つ）'); sb2.className='rv-btn '+(ready?'pri':'dis'); sb2.dataset.missing=c.P.join('、'); sb2.title=ready?'':'残り：'+c.P.join('、'); }
     var st=document.getElementById('rvSteps'); if(st){ var s1=nc===conf.length, s2=c.P.filter(function(x){ return !/の確認$|の正しい内容$/.test(x); }).length===0;
       st.innerHTML='<li class="'+(s1?'ok':'cur')+'"><span class="n">'+(s1?'✓':'1')+'</span><span>①の'+conf.length+'つを確認（'+nc+'/'+conf.length+'）</span></li>'
         +'<li class="'+(n&&s2?'ok':(s1?'cur':''))+'"><span class="n">'+(n&&s2?'✓':'2')+'</span><span>変えたい所があれば、書類の青い点線の欄を押して入力'+(n?'（'+n+'件）':'')+'</span></li>'
