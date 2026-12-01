@@ -79,12 +79,12 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 (function(){ function wrap(){ if(typeof window.p==='function' && !window.p.__hm){ var _p=window.p; window.p=function(){ try{ _hmNormAll(); }catch(_e){} return _p.apply(this, arguments); }; window.p.__hm=true; } }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', wrap); else wrap(); })();
 </script>
-<style id="rvBtnStyle">/* ver.20261201.25: 確認リンク（担当者側）のボタンを統一（大きさ・色・角丸・押したときの動き） */button.btn[id^="rv"]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:40px!important;padding:0 18px!important;border-radius:10px!important;font:700 14px/1.3 "Noto Sans JP",system-ui,sans-serif!important;letter-spacing:.02em;cursor:pointer;white-space:nowrap;border:1px solid #cbd5e1!important;background:#fff!important;color:#1e293b!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important;transition:background .15s,box-shadow .15s,transform .05s;margin:0!important}button.btn[id^="rv"]:hover{background:#f1f5f9!important;box-shadow:0 2px 6px rgba(15,23,42,.12)!important}button.btn[id^="rv"]:active{transform:translateY(1px)}button.btn[id^="rv"]:disabled{opacity:.55;cursor:not-allowed}#rvYes,#rvGo,#rvCopyMsg,#rvDnYes,#rvStYes,#rvMgOk,#rvApply,#rvEsign,#rvRev,#rvFwRev{background:#1e3a8a!important;border-color:#1e3a8a!important;color:#fff!important}#rvYes:hover,#rvGo:hover,#rvCopyMsg:hover,#rvDnYes:hover,#rvStYes:hover,#rvMgOk:hover,#rvApply:hover,#rvEsign:hover,#rvRev:hover,#rvFwRev:hover{background:#172f70!important}#rvNextP,#rvFwGo,#rvNoRev,#rvFwNoRev,#rvMemoFix,#rvCopyUrl,#rvOkClose{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}#rvBackA,#rvBackA2{background:#fff!important;border-color:#0f766e!important;color:#0f766e!important}#rvReopen{background:#fff!important;border-color:#d97706!important;color:#92400e!important}#rvLater,#rvCancel,#rvClose,#rvNo,#rvDnNo,#rvStNo,#rvMgNo,#rvEgClose,#rvAnsX,#rvFwMin{background:transparent!important;border-color:transparent!important;color:#475569!important;box-shadow:none!important}#rvLater:hover,#rvCancel:hover,#rvClose:hover,#rvNo:hover,#rvDnNo:hover,#rvStNo:hover,#rvMgNo:hover,#rvEgClose:hover,#rvAnsX:hover,#rvFwMin:hover{background:#f1f5f9!important}[role="dialog"] div:has(> button.btn[id^="rv"]){flex-wrap:wrap;gap:8px!important;align-items:center}[role="dialog"] div:has(> #rvLater){display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}[role="dialog"] div:has(> #rvLater)>button{width:100%;white-space:normal!important;margin:0!important}#rvRev,#rvNextP{grid-column:1/-1;order:-3;min-height:46px!important;font-size:15px!important}#rvNoRev,#rvFwGo{order:-2}#rvBackA2{order:5}#rvLater{order:6}[role="dialog"]{border-radius:16px!important;box-shadow:0 20px 50px rgba(15,23,42,.35)!important}</style></head>
+<style id="rvBtnStyle">/* ver.20261201.25: 確認リンク（担当者側）のボタンを統一（大きさ・色・角丸・押したときの動き） */button.btn[id^="rv"]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:40px!important;padding:0 18px!important;border-radius:10px!important;font:700 14px/1.3 "Noto Sans JP",system-ui,sans-serif!important;letter-spacing:.02em;cursor:pointer;white-space:nowrap;border:1px solid #cbd5e1!important;background:#fff!important;color:#1e293b!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important;transition:background .15s,box-shadow .15s,transform .05s;margin:0!important}button.btn[id^="rv"]:hover{background:#f1f5f9!important;box-shadow:0 2px 6px rgba(15,23,42,.12)!important}button.btn[id^="rv"]:active{transform:translateY(1px)}button.btn[id^="rv"]:disabled{opacity:.55;cursor:not-allowed}#rvYes,#rvGo,#rvCopyMsg,#rvDnYes,#rvStYes,#rvMgOk,#rvApply,#rvEsign,#rvRev,#rvFwRev{background:#1e3a8a!important;border-color:#1e3a8a!important;color:#fff!important}#rvYes:hover,#rvGo:hover,#rvCopyMsg:hover,#rvDnYes:hover,#rvStYes:hover,#rvMgOk:hover,#rvApply:hover,#rvEsign:hover,#rvRev:hover,#rvFwRev:hover{background:#172f70!important}#rvNextP,#rvFwGo,#rvNoRev,#rvFwNoRev,#rvMemoFix,#rvCopyUrl,#rvOkClose{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}#rvBackA,#rvBackA2{background:#fff!important;border-color:#0f766e!important;color:#0f766e!important}#rvReopen{background:#fff!important;border-color:#d97706!important;color:#92400e!important}#rvLater,#rvCancel,#rvClose,#rvNo,#rvDnNo,#rvStNo,#rvMgNo,#rvEgClose,#rvAnsX,#rvFwMin{background:transparent!important;border-color:transparent!important;color:#475569!important;box-shadow:none!important}#rvLater:hover,#rvCancel:hover,#rvClose:hover,#rvNo:hover,#rvDnNo:hover,#rvStNo:hover,#rvMgNo:hover,#rvEgClose:hover,#rvAnsX:hover,#rvFwMin:hover{background:#f1f5f9!important}[role="dialog"] div:has(> button.btn[id^="rv"]){flex-wrap:wrap;gap:8px!important;align-items:center}[role="dialog"] div:has(> #rvLater){display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}[role="dialog"] div:has(> #rvLater)>button{width:100%;white-space:normal!important;margin:0!important}#rvRev,#rvNextP{grid-column:1/-1;order:-3;min-height:46px!important;font-size:15px!important}#rvNoRev,#rvFwGo{order:-2}#rvBackA2{order:5}#rvLater{order:6}#rvPrev{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}.rv-chgmark{outline:3px solid #16a34a!important;outline-offset:1px;background:rgba(22,163,74,.12)!important}.rv-chgcur{outline:4px solid #f59e0b!important;background:rgba(245,158,11,.22)!important}#rvChgNav{position:fixed;right:16px;bottom:16px;z-index:2147482100;background:#0f2040;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:6px;max-width:380px;font:14px/1.5 "Noto Sans JP",sans-serif}#rvChgNav span{color:#dbe3f3;font-size:13px}#rvChgNav div{display:flex;gap:6px;flex-wrap:wrap}#rvChgNav .btn{min-height:32px!important;padding:0 12px!important;border-radius:8px;border:1px solid #475569;background:#1e3a8a;color:#fff;font:700 13px sans-serif;cursor:pointer}#rvChgNav #rvCnX{background:transparent}[role="dialog"]{border-radius:16px!important;box-shadow:0 20px 50px rgba(15,23,42,.35)!important}</style></head>
 <body>
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.28</div>
+    <div class="ver">ver.20261201.30</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2709,6 +2709,7 @@ if(!window._selectCaseListenerAdded){
   'use strict';
   var Q; try{ Q=new URLSearchParams(location.search); }catch(e){ Q=null; }
   var TOKEN = Q && Q.get('review');
+  var PREVIEW=/[?&]preview=1/.test(location.search);   // ver.20261201.29: 担当者が「企業の画面を見る」で開いたとき（送れない）
   var RV = window._RV = {};
   // ver.20261201.04: 企業の画面（?review=）では、ほかのサイトへ行く通信にこのページのアドレス（リンクのしるし）を付けない
   if(TOKEN){ try{ var _rf=document.createElement('meta'); _rf.name='referrer'; _rf.content='no-referrer'; (document.head||document.documentElement).appendChild(_rf); }catch(e){} }
@@ -3011,16 +3012,31 @@ if(!window._selectCaseListenerAdded){
       +(rev?'<div style="font-size:13px;line-height:1.7;background:#f0fdf4;border-radius:8px;padding:8px 10px;">反映した変更：'+esc((rev._applied||[]).map(function(c){ return c.label+' → '+(c.afterLabel||c.after); }).join('、')||'なし')+(rev._memo?'<br>📝 企業のメモ：'+esc(rev._memo):'')+'<br>手で直した欄も、前回のリンクの書類とくらべて自動で「前回から変更」に入れます。<br>企業の画面では、変わった欄を緑の枠で見せます。まだ回答していない前のリンクは使えなくなります。</div>'
         +refusedEditor(rev, refTpls)
         +'<label style="font-size:13px;">担当者からのご連絡（任意・企業の画面と案内文に出ます）<textarea id="rvStaffNote" rows="2" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" placeholder="ほかに伝えたいことがあれば"></textarea></label>':'')
-      +'<p style="margin:0;font-size:13px;color:#475569;line-height:1.7;">今の1-5号・1-6号（この画面の内容）をそのまま企業に見せます。企業は「変更箇所」にチェックして、どう変わるかを入れて返します。<br>氏名・所属機関名・作成日・分野・業務区分・雇用契約期間・自動計算の欄・法定の欄は、いつも変更できません。</p>'
-      +'<div style="font-size:14px;font-weight:700;">企業に変更させない項目（🔒 固定）</div><div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'+lockNote
       +peopleHtml
-      +tplSel
-      +'<label style="font-size:13px;">有効期限 <select id="rvDays"><option value="7">7日</option><option value="10" selected>10日</option><option value="14">14日</option><option value="30">30日</option></select></label>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;">'+tplSel
+      +'<label style="font-size:13px;">有効期限 <select id="rvDays"><option value="7">7日</option><option value="10" selected>10日</option><option value="14">14日</option><option value="30">30日</option></select></label></div>'
+      +'<details style="font-size:13px;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;"><summary style="cursor:pointer;font-weight:700;color:#334155;">🔒 企業に変更させない項目・説明（ふだんは見なくて大丈夫）</summary>'
+      +'<p style="margin:6px 0;color:#475569;line-height:1.7;">今の1-5号・1-6号（この画面の内容）をそのまま企業に見せます。企業は変えたい欄を選んで、変更後の内容を入れて返します。<br>氏名・所属機関名・作成日・分野・業務区分・雇用契約期間・自動計算の欄・法定の欄は、いつも変更できません。</p>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'+lockNote+'</details>'
+      +'<div id="rvDupWarn"></div>'
       +'<div id="rvIssueMsg" style="font-size:13px;color:#b91c1c;"></div>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCancel" style="background:#e2e8f0;">やめる</button><button class="btn" id="rvGo" style="background:#1e3a8a;color:#fff;">リンクを作る</button></div></div>';
     document.body.appendChild(box);
     box.querySelector('#rvCancel').onclick=function(){ box.remove(); };
     if(lockSet.err){ var _gb=box.querySelector('#rvGo'); _gb.disabled=true; _gb.style.opacity='.5'; box.querySelector('#rvIssueMsg').textContent='🔒 の設定を読めなかったので、リンクは作れません。'; }
+    // ver.20261201.30: 同じ人にまだ使えるリンクがあれば知らせる（企業が古いリンクを開いて混乱しないように）
+    var openLinks=[], dupIds=[];
+    var checkDup=async function(){ var ids=[String(info.caseId)]; box.querySelectorAll('[data-person]').forEach(function(c){ if(c.checked) ids.push(c.getAttribute('data-person')); });
+      try{ openLinks=await sb('doc_reviews?select=id,version,case_ids,created_at,expires_at&doc=eq.1_6&status=eq.sent&case_ids=ov.%7B'+ids.map(function(x){ return encodeURIComponent('"'+x+'"'); }).join(',')+'%7D&order=created_at.desc')||[]; }catch(e){ openLinks=[]; }
+      if(rev) openLinks=openLinks.filter(function(x){ return x.id!==rev.id; });
+      var w=box.querySelector('#rvDupWarn'); if(!w) return; if(!openLinks.length){ w.innerHTML=''; return; }
+      dupIds=ids;
+      var nm=function(id){ var c=_rvAllCases().filter(function(x){ return String(x.id)===String(id); })[0]; return c?(c.applicant||c.id):id; };
+      w.innerHTML='<div style="background:#fff7e6;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.7;">⚠ この人たちには、まだ使える確認リンクが'+openLinks.length+'本あります：<br>'
+        +openLinks.map(function(x){ var d=new Date(x.created_at); var full=(x.case_ids||[]).every(function(c){ return ids.indexOf(String(c))>=0; });
+            return '・第'+(x.version||1)+'版（'+(d.getMonth()+1)+'/'+d.getDate()+' 作成）'+esc((x.case_ids||[]).map(nm).join('・'))+(full?' → <b>新しいリンクを作ると使えなくなります</b>':' → <b style="color:#b45309">ほかの人も入っているので残ります（同じ人に2本届くので、企業に「新しい方で」と伝えてください）</b>'); }).join('<br>')
+        +'</div>'; };
+    box.querySelectorAll('[data-person]').forEach(function(c){ c.addEventListener('change', checkDup); }); checkDup();
     box.querySelector('#rvGo').onclick=async function(){
       if(lockSet.err) return;
       var btn=this; btn.disabled=true; btn.textContent='作っています…';
@@ -3037,7 +3053,8 @@ if(!window._selectCaseListenerAdded){
         var days=+box.querySelector('#rvDays').value||10;
         var row=await sb('doc_reviews', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ version: snap.version||1, parent_id: rev?rev.id:null, case_ids: Object.keys(pmap).map(function(k){ return pmap[k]; }), people_map: pmap, case_id:String(info.caseId), company_id:String(info.companyId||''), doc:'1_6', lang:lang, snapshot:snap, expires_at:new Date(Date.now()+days*864e5).toISOString() }) });
         var tok=row&&row[0]&&row[0].token; if(!tok) throw new Error('リンクを作れませんでした');
-        try{ await sb('doc_reviews?case_id=eq.'+encodeURIComponent(info.caseId)+'&status=eq.sent&id=neq.'+row[0].id, { method:'PATCH', body: JSON.stringify({ status:'closed' }) }); }catch(_c){ console.warn('[確認リンク] 前のリンクを閉じられませんでした',_c); }
+        // 前のリンクを閉じる：新しいリンクに全員が入っているものだけ（ほかの人も入っているリンクは残す）
+        try{ await checkDup(); var _cl=openLinks.filter(function(x){ return x.id!==row[0].id && (x.case_ids||[]).every(function(c){ return dupIds.indexOf(String(c))>=0; }); }).map(function(x){ return x.id; }); if(_cl.length) await sb('doc_reviews?id=in.('+_cl.join(',')+')&status=eq.sent', { method:'PATCH', body: JSON.stringify({ status:'closed' }) }); }catch(_c2){ console.warn('[確認リンク] 同じ人のリンクを閉じられませんでした',_c2); try{ await sb('doc_reviews?case_id=eq.'+encodeURIComponent(info.caseId)+'&case_ids=cd.%7B'+dupIds.map(function(x){ return encodeURIComponent('"'+x+'"'); }).join(',')+'%7D&status=eq.sent&id=neq.'+row[0].id, { method:'PATCH', body: JSON.stringify({ status:'closed' }) }); }catch(_c){} }
         var url=location.origin+location.pathname+'?review='+tok;
         var nm=snap.people.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||snap.meta.applicant||'';
         var due=(new Date(Date.now()+days*864e5).getMonth()+1)+'月'+new Date(Date.now()+days*864e5).getDate()+'日';
@@ -3052,11 +3069,12 @@ if(!window._selectCaseListenerAdded){
         if((snap.refused||[]).length && !/\{反映できなかったところ\}/.test(tp.body)){ var blk=refusedBlock(snap.refused); msg=msg.indexOf('【担当者からのご連絡】')>=0 ? msg.replace('【担当者からのご連絡】', blk.trim()+'\n\n【担当者からのご連絡】') : msg.replace(url, blk.trim()+'\n\n'+url); }
         box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">✅ 確認リンクを作りました</h2>'
           +'<input readonly value="'+esc(url)+'" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;">'
-          +'<textarea readonly rows="9" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;">'+esc(msg)+'</textarea>'
-          +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCopyUrl" style="background:#e2e8f0;">URLをコピー</button><button class="btn" id="rvCopyMsg" style="background:#1e3a8a;color:#fff;">送付文ごとコピー</button><button class="btn" id="rvClose" style="background:#e2e8f0;">閉じる</button><button class="btn" id="rvBackA" title="送付文をコピーしたら、案件管理システムのタブに戻ります" style="background:#0f766e;color:#fff;">↩ 案件管理システムに戻る</button></div>';
+          +'<div style="font-size:12px;color:#64748b;">送付文はここで直せます（直した内容がコピーされます）。</div><textarea id="rvMsgEd" rows="10" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;line-height:1.6;">'+esc(msg)+'</textarea>'
+          +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvPrev" title="企業が開く画面を、新しいタブで見ます（送ったことにはなりません）">👀 企業の画面を見る</button><button class="btn" id="rvCopyUrl" style="background:#e2e8f0;">URLをコピー</button><button class="btn" id="rvCopyMsg" style="background:#1e3a8a;color:#fff;">送付文ごとコピー</button><button class="btn" id="rvClose" style="background:#e2e8f0;">閉じる</button><button class="btn" id="rvBackA" title="送付文をコピーしたら、案件管理システムのタブに戻ります" style="background:#0f766e;color:#fff;">↩ 案件管理システムに戻る</button></div>';
         box.querySelector('#rvBackA').onclick=function(){ RV.backToAnken(); };
         box.querySelector('#rvCopyUrl').onclick=function(){ navigator.clipboard.writeText(url).catch(function(){}); showToast('URLをコピーしました'); };
-        box.querySelector('#rvCopyMsg').onclick=function(){ navigator.clipboard.writeText(msg).catch(function(){}); showToast('送付文をコピーしました'); };
+        box.querySelector('#rvCopyMsg').onclick=function(){ var v=(box.querySelector('#rvMsgEd')||{}).value||msg; navigator.clipboard.writeText(v).catch(function(){}); showToast('送付文をコピーしました'); };
+        box.querySelector('#rvPrev').onclick=function(){ window.open(url+'&preview=1','_blank'); };
         box.querySelector('#rvClose').onclick=function(){ box.remove(); };
         try{ navigator.clipboard.writeText(msg).catch(function(){}); }catch(e){}
         var _ids=Object.keys(pmap).map(function(k){ return pmap[k]; });
@@ -3172,6 +3190,23 @@ if(!window._selectCaseListenerAdded){
   RV.pageLang = function(){ return ((location.pathname.split('/').pop()||'').match(/^1_6_([a-z]+)\.html$/)||[])[1]||'id'; };
   RV.pageFor = function(l){ return location.pathname.replace(/1_6(_[a-z]+)?\.html$/, '1_6'+((l&&l!=='id')?'_'+l:'')+'.html'); };
   RV.langName = function(l){ return ({id:'インドネシア語',vi:'ベトナム語',my:'ミャンマー語',ne:'ネパール語',km:'クメール語',zh:'中国語',ko:'韓国語',th:'タイ語',mn:'モンゴル語',si:'シンハラ語',tl:'タガログ語',en:'英語'})[l]||l; };
+  /* ver.20261201.29: 反映した欄を書類で光らせて、1つずつ見て回る */
+  RV.showChanged = function(ch){
+    document.querySelectorAll('.rv-chgmark').forEach(function(e){ e.classList.remove('rv-chgmark'); }); var old=document.getElementById('rvChgNav'); if(old) old.remove();
+    var GCB={ saltype:['sal_monthly','sal_daily','sal_hourly'], ins:LEGAL_CB, overtime:['overtime_yes','overtime_no'], flex:['flex_work'] };
+    var list=[];
+    (ch||[]).forEach(function(c){ var els=[];
+      if(c.type==='var') els=[].slice.call(document.querySelectorAll('.doc [data-bind="'+c.key+'"]'));
+      else { var ids=(GCB[c.key]||((GROUPS[c.key]||{}).cb)||[]); ids.forEach(function(id){ els=els.concat([].slice.call(document.querySelectorAll('.doc [data-cbid="'+id+'"]'))); }); if(c.key==='flex') els=els.concat([].slice.call(document.querySelectorAll('.doc [data-bind="es_flexUnit"]'))); }
+      els=els.filter(function(e){ return e.offsetParent; }); if(!els.length) return;
+      els.forEach(function(e){ e.classList.add('rv-chgmark'); }); list.push({ label:(c.sec?c.sec+'｜':'')+c.label, after:c.afterLabel||c.after, el:els[0] }); });
+    if(!list.length){ if(typeof showToast==='function') showToast('書類の上で見つけられる欄はありませんでした'); return; }
+    var nav=document.createElement('div'); nav.id='rvChgNav'; document.body.appendChild(nav); var i=0;
+    var go=function(){ var it=list[i]; it.el.scrollIntoView({behavior:'smooth',block:'center'}); list.forEach(function(x){ x.el.classList.remove('rv-chgcur'); }); it.el.classList.add('rv-chgcur');
+      nav.innerHTML='<b>🔍 反映した欄 '+(i+1)+' / '+list.length+'</b><span>'+esc(it.label)+' → '+esc(it.after)+'</span><div><button class="btn" id="rvCnPrev">◀ 前へ</button><button class="btn" id="rvCnNext">次へ ▶</button><button class="btn" id="rvCnX">✕ 終わる</button></div>';
+      nav.querySelector('#rvCnPrev').onclick=function(){ i=(i-1+list.length)%list.length; go(); }; nav.querySelector('#rvCnNext').onclick=function(){ i=(i+1)%list.length; go(); };
+      nav.querySelector('#rvCnX').onclick=function(){ nav.remove(); document.querySelectorAll('.rv-chgmark,.rv-chgcur').forEach(function(e){ e.classList.remove('rv-chgmark','rv-chgcur'); }); }; };
+    go(); };
   RV.lockGuard = function(r, ch){
     var sv=r&&r.snap_vars, sl=(r&&r.snap_locks)||{};
     if(!sv || typeof sv!=='object') return { ok:ch, bad:[] };   // 控えが読めないときは今までどおり（全部出す）
@@ -3237,7 +3272,7 @@ if(!window._selectCaseListenerAdded){
     var myName=((document.getElementById('applicantName')||document.getElementById('es_applicantName')||{}).value)||'';
     var box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.7 system-ui,sans-serif;';
     box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:10px;">'
-      +'<h2 style="margin:0;font-size:18px;">📝 1-6回答を反映しますか？</h2>'
+      +'<h2 style="margin:0;font-size:18px;">📝 1-6回答を反映しますか？'+(((r.case_ids||[]).length>1)?'<span style="font-size:13px;font-weight:700;color:#1e3a8a;background:#eef2ff;border-radius:999px;padding:2px 10px;margin-left:8px;white-space:nowrap">👤 '+esc(myName||'')+'さん（'+(r.case_ids||[]).length+'人中'+((r.applied_cases||[]).length+1)+'人目）</span>':'')+'</h2>'
       +(String((r.answers||{}).memo||'').trim()?RV.memoBox(String(r.answers.memo).trim())+'<div style="font-size:12px;color:#92400e;">メモの内容は自動では反映しません。反映したあと［✏️ メモ・ほかの所も直してから送る］で、書類を手で直してから進めます。</div>':'')
       +(ajOf(r)?'<div style="font-size:12px;color:#475569;">🤖 AI判定：✅反映してよい　⛔反映できない（最初からチェックを外しています）　⚠担当者が確認。チェックした依頼だけ反映します。</div>':(r.ai_judge&&r.ai_judge.error?'<div style="font-size:12px;color:#b91c1c;">🤖 AI判定ができませんでした。内容を見て判断してください。</div>':''))
       +'<div style="display:flex;flex-direction:column;gap:4px;">'+ch.map(function(c,i){ var j=ajItem(r,c); return '<label style="display:flex;gap:6px;align-items:flex-start;padding:4px 6px;border-radius:6px;background:'+(j&&j.v==='ng'?'#fef2f2':j&&j.v==='check'?'#fffbeb':'#f8fafc')+'"><input type="checkbox" data-ci="'+i+'"'+(j&&j.v==='ng'?'':' checked')+' style="margin-top:4px"><span>'+ajBadge(r,c)+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(Array.isArray(c.who)?'（'+esc(c.whoLabel||'')+'さんだけ）':'')+(c.note?'（備考：'+esc(c.note)+'）':'')+ajReason(r,c)+'</span></label>'; }).join('')+'</div>'
@@ -3269,6 +3304,7 @@ if(!window._selectCaseListenerAdded){
         +(left.length?'<div style="background:#fff7e6;border-radius:8px;padding:8px 10px;">まだ反映していない人：<b>'+esc((rest.length?rest:left).join('、'))+'</b><br>その人の案件をSaysayで開くと、同じように反映できます。全員の反映が終わると、修正版のリンクを送れます。</div>':'')
         +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvLater" style="background:#e2e8f0;">'+(left.length?'閉じる':'あとで')+'</button>'+(left.length?'<button class="btn" id="rvNextP" title="まだ反映していない人の案件をこの画面で開きます" style="background:#1d4ed8;color:#fff;">▶ 次の人を開く：'+esc(rest[0]||left[0])+'</button>':'<button class="btn" id="rvFwGo" title="メモの内容などを手で直してから、修正版を送るか、送らずにサインへ進みます" style="background:#fff;border:1px solid #b45309;color:#92400e;">✏️ メモ・ほかの所も直してから送る</button>')+(left.length?'<button class="btn" disabled title="全員反映してから送れます" style="background:#cbd5e1;color:#475569;cursor:not-allowed;">🔁 修正版は全員反映してから</button>':'<button class="btn" id="rvNoRev" title="企業にもう一度確認してもらわなくてよいとき。ステータスをサイン書類作成にして、認定・変更はサイン依頼、更新は電子署名URLへ進みます" style="background:#fff;border:1px solid #ea580c;color:#c2410c;">✍️ 修正版は送らずにサインへ</button><button class="btn" id="rvRev" style="background:#16a34a;color:#fff;">🔁 修正版のリンクを送る</button>')+'</div>';
       box.querySelector('#rvLater').onclick=function(){ box.remove(); };
+      (function(){ var row=box.querySelector('#rvLater').parentNode, sc=document.createElement('button'); sc.className='btn'; sc.id='rvSeeChg'; sc.textContent='🔍 変わった所を書類で見る'; sc.onclick=function(){ box.remove(); RV.showChanged(ch); }; row.appendChild(sc); })();
       (function(){ var row=box.querySelector('#rvLater').parentNode, bk=document.createElement('button'); bk.className='btn'; bk.id='rvBackA2'; bk.textContent='↩ 案件管理システムに戻る'; bk.style.cssText='background:#fff;border:1px solid #0f766e;color:#0f766e;margin-right:auto;'; bk.onclick=function(){ RV.backToAnken(); }; row.insertBefore(bk,row.firstChild); })();
       var _am=String((r.answers||{}).memo||'').trim();   // ver.20261201.09: メモがあれば、修正版／サインへ進む前に確認
       var rvb=box.querySelector('#rvRev'); if(rvb) rvb.onclick=async function(){ if(!(await RV.memoGate(_am, '修正版の確認リンクを送る前に'))) return; box.remove(); r._applied=ch; r.applied_cases=done; RV.openIssue({ revisionOf:r }); };
@@ -3466,6 +3502,7 @@ if(!window._selectCaseListenerAdded){
     +'.rv-tbox .rv-btn{min-height:36px}.rv-tbox #rvTSkip{background:transparent;color:#cbd5e1;border-color:#475569}'
     +'.rv-tourhl{outline:4px solid #f59e0b!important;outline-offset:3px;border-radius:8px;position:relative;z-index:3}'
     +'@media print{body.rv-review>*:not(#rvRoot){display:none!important}#rvRoot{position:static!important;overflow:visible!important;background:#fff!important}#rvRoot .rv-head,#rvRoot .rv-band,#rvRoot .rv-nav,#rvRoot .rv-toast,#rvRoot .rv-tour,#rvRoot .rv-modal{display:none!important}#rvRoot:not(.rv-printsum) .rv-side{display:none!important}#rvRoot .rv-wrap{display:block!important;padding:0!important}#rvRoot .rv-docs{padding:0!important;overflow:visible!important}#rvRoot .rv-docs .doc{zoom:1!important;box-shadow:none!important;margin:0!important;page-break-after:always}#rvRoot .rv-pick,#rvRoot .rv-lock,#rvRoot .rv-conf,#rvRoot .rv-diff,#rvRoot .rv-chg,#rvRoot .rv-ref{outline:none!important;box-shadow:none!important;background:transparent!important}#rvRoot .rv-pill,#rvRoot .rv-tag,#rvRoot .rv-dtag,#rvRoot .rv-ctag,#rvRoot .rv-rtag{display:none!important}#rvRoot.rv-printsum .rv-docs{display:none!important}#rvRoot.rv-printsum .rv-side{position:static!important;max-height:none!important;overflow:visible!important;width:100%!important;max-width:none!important}#rvRoot.rv-printsum .rv-side button{display:none!important}}'
+    +'.rv-prevbar{background:#fde68a;color:#78350f;font-weight:700;font-size:13px;text-align:center;padding:6px 10px}'
     +'.rv-sp{display:none}#rvRoot.rv-m .rv-sp{display:inline}#rvRoot.rv-m .rv-pc{display:none}'
     +'#rvRoot.rv-m .rv-head{flex-wrap:wrap;row-gap:6px}#rvRoot.rv-m .rv-head>div{min-width:0;flex:1 1 100%}#rvRoot.rv-m #rvPrint{font-size:0!important;padding:0 10px!important}#rvRoot.rv-m #rvPrint:before{content:"🖨";font-size:16px}#rvRoot.rv-m .rv-ja{font-size:12px;margin-right:auto}#rvRoot.rv-m .rv-meta{white-space:normal!important}#rvRoot.rv-m .rv-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rvRoot.rv-m #rvZo,#rvRoot.rv-m #rvZi{min-height:36px;min-width:40px;padding:0 10px;flex:0 0 auto}';
 
@@ -3523,7 +3560,8 @@ if(!window._selectCaseListenerAdded){
     if(answered&&r.answers) S.sent=r.answers;
     if(answered){ S.locked=true; S.done=(r.answers&&r.answers.no_change&&!String(r.answers.memo||'').trim())?'ok':'sent'; root.classList.add('rv-ro'); }
     renderSide(); refresh();
-    if(!answered) setTimeout(function(){ tour(false); },900);
+    if(!answered&&!PREVIEW) setTimeout(function(){ tour(false); },900);
+    if(PREVIEW){ var pb=document.createElement('div'); pb.className='rv-prevbar'; pb.textContent='👀 担当者用のプレビューです（企業にはこの画面が見えます。ここからは送れません）'; root.insertBefore(pb, root.children[1]||null); }
   }
 
   /* 書類の欄に印を付ける */
@@ -3770,7 +3808,7 @@ if(!window._selectCaseListenerAdded){
     var LINK={ es_salaryMonthly:'1時間当たりの金額・支払概算額・税金・社会保険料・手取りを自動で計算し直します。', es_startTime:'所定労働時間（1日・週・月・年）を、入管の書き方にのっとって自動で計算し直します。', es_endTime:'所定労働時間（1日・週・月・年）を、入管の書き方にのっとって自動で計算し直します。', es_breakTime:'所定労働時間を自動で計算し直します。', es_annualHolidays:'所定労働日数・時間と1時間当たりの金額を自動で計算し直します。', es_deductHousing:'控除の合計と手取りを自動で計算し直します。', es_deductUtility:'控除の合計と手取りを自動で計算し直します。', es_deductFood:'控除の合計と手取りを自動で計算し直します。', es_officeAddress:'都道府県が変わると、最低賃金と協力確認書（市区町村）も変わります。', flex:'所定労働時間（月・年）と休日の書き方が、変形労働時間制の形に変わります（自動計算）。' };
     return { ERR:ERR, WARN:WARN, P:P, LINK:LINK, NIGHT:NIGHT };
   }
-  function saveDraft(){ if(S.done||S.locked) return; clearTimeout(window._rvDraftT); window._rvDraftT=setTimeout(function(){ try{ var d=new Date(); localStorage.setItem('rv_draft_'+TOKEN, JSON.stringify({ state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, at:(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+('0'+d.getMinutes()).slice(-2) })); }catch(e){} },400); }
+  function saveDraft(){ if(S.done||S.locked||PREVIEW) return; clearTimeout(window._rvDraftT); window._rvDraftT=setTimeout(function(){ try{ var d=new Date(); localStorage.setItem('rv_draft_'+TOKEN, JSON.stringify({ state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, at:(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+('0'+d.getMinutes()).slice(-2) })); }catch(e){} },400); }
   function refresh(){
     if(S.done) return; saveDraft();
     var c=check(), n=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).length, ready=c.P.length===0;
@@ -3833,6 +3871,7 @@ if(!window._selectCaseListenerAdded){
     ov.querySelector('#rvCsGo').onclick=function(){ ov.remove(); send(true); }; }
   function restore(a){ var s=a&&a.state; if(!s) return; ['on','after','note','sub','conf','confNote','who'].forEach(function(k){ S[k]=s[k]||{}; }); S.memo=s.memo||''; Object.keys(S.on).forEach(syncDoc); }
   async function send(ok){
+    if(PREVIEW){ toast('担当者用のプレビューなので、送れません（企業の画面ではここで送ります）'); return; }
     var c=check(); if(c.P.length){ var rt=document.getElementById('rvRoot'); if(rt&&rt.classList.contains('rv-m')){ var sd=document.getElementById('rvSide'); if(sd&&!sd.classList.contains('open')){ sd.classList.add('open'); renderSide(); refresh(); } } toast('まだ送れません：'+c.P.join('、')); return; }
     if(!ok){ confirmSend(); return; }
     var btn=document.getElementById('rvSend'); btn.disabled=true; btn.textContent='送っています…';
