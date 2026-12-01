@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.05</div>
+    <div class="ver">ver.20261201.06</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2894,6 +2894,55 @@ if(!window._selectCaseListenerAdded){
         box.remove(); showToast(ok?'✅ 「'+tname+'」を'+ok+'件完了にしました':'完了にできませんでした'); done(); };
     });
   };
+  /* ver.20261201.06: 確認リンクを作ったら「1-6作成」（修正版なら「修正」）のタスクを聞かずに完了にする（依頼・着手中・確認のものだけ） */
+  RV.autoDoneTask = async function(caseIds, idx, tname){
+    var ids=(caseIds||[]).filter(Boolean); if(!ids.length) return 0;
+    var ts=[]; try{ ts=await sb('doc_tasks?select=case_id,status&task_index=eq.'+idx+'&case_id=in.('+ids.map(encodeURIComponent).join(',')+')')||[]; }catch(e){ return 0; }
+    var ok=0;
+    for(var t of ts){ if(!(t.status>=1 && t.status<=3)) continue;
+      try{ await sb('doc_tasks?case_id=eq.'+encodeURIComponent(t.case_id)+'&task_index=eq.'+idx, { method:'PATCH', body: JSON.stringify({ status:4, updated_at:new Date().toISOString(), updated_by:'Saysay（確認リンク）' }) }); ok++; }catch(e){ console.warn('[タスク完了]',e); } }
+    if(ok) showToast('✅ タスク「'+tname+'」を完了にしました（'+ok+'件）');
+    return ok;
+  };
+  /* ver.20261201.06: 【更新】はサイン書類作成の依頼をせず、案シスで電子署名URLを作る。案シスを開くのは RV.goEsign の1箇所
+       ① このページを開いた案シスのタブ（window.opener）があれば、そこで rv16EsignFor を呼ぶ ② 無ければ案シスを ?case=…&esign=1 で開く */
+  var RV_SIGN_PHASE=['未着手','ヒアリングフォーム回答待ち(送付済)','雇用条件待ち','1-6作成','★1-6企業送付','1-6企業確認待ち(送付済)','1-6修正','★1-6修正送付'];   // DBの doc_reviews_flow の phase と同じ
+  function _rvAnken(){
+    var ws=[]; try{ if(window.opener) ws.push(window.opener); }catch(e){} try{ if(window.top && window.top!==window && window.top.opener) ws.push(window.top.opener); }catch(e){}
+    for(var i=0;i<ws.length;i++){ try{ if(ws[i] && !ws[i].closed && typeof ws[i].rv16EsignFor==='function') return ws[i]; }catch(e){} }
+    return null;
+  }
+  RV.goEsign = function(caseId){
+    var w=_rvAnken();
+    if(w){ try{ w.rv16EsignFor(String(caseId)); try{ w.focus(); }catch(_f){} showToast('🖊 案シスのタブに「サイン書類作成」を開きました。案シスのタブに切り替えてください'); return; }catch(e){ console.warn('[電子署名]', e); } }
+    window.open(location.origin+'/anken/?case='+encodeURIComponent(caseId)+'&esign=1', '_blank');
+  };
+  RV.askEsign = function(rows, why){
+    rows=(rows||[]).filter(Boolean); if(!rows.length) return;
+    var box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;z-index:2147482500;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.7 system-ui,sans-serif;';
+    box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:520px;width:100%;padding:20px 22px;display:flex;flex-direction:column;gap:10px;">'
+      +'<h2 style="margin:0;font-size:18px;">🖊 【更新】は電子署名URLを作ります</h2>'
+      +'<div style="color:#475569;">'+esc(why||'')+'。更新の人は、サイン書類作成の依頼はしません。案シスで電子署名URLを作ってください（できたらステータスは「★サイン書類送付」になります）。</div>'
+      +rows.map(function(r){ return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;"><span>'+esc(r.applicant||r.id)+'　<span style="color:#64748b">'+esc(r.name||'')+'</span></span><button class="btn" data-eg="'+esc(r.id)+'" style="background:#059669;color:#fff;white-space:nowrap;">🖊 案シスで電子署名URLを作る</button></div>'; }).join('')
+      +'<div style="display:flex;justify-content:flex-end;"><button class="btn" id="rvEgClose" style="background:#e2e8f0;">閉じる</button></div></div>';
+    document.body.appendChild(box);
+    box.querySelector('#rvEgClose').onclick=function(){ box.remove(); };
+    box.querySelectorAll('[data-eg]').forEach(function(b){ b.onclick=function(){ RV.goEsign(b.getAttribute('data-eg')); b.disabled=true; b.textContent='✅ 案シスで開きました'; }; });
+  };
+  /* ver.20261201.06: 変更ありを反映したあと、修正版は送らずにサインへ進む（企業にもう一度見てもらわなくてよいとき）
+       ステータスは DB の doc_reviews_flow（FIXの回答）と同じ＝ phase の人だけ「サイン書類作成」に。認定・変更はサイン依頼を聞き、更新は電子署名URLへ */
+  RV.toSignNoRev = async function(caseIds){
+    var ids=(caseIds||[]).map(String).filter(Boolean); if(!ids.length) return;
+    if(!confirm('修正版の確認リンクは送らずに、サイン書類へ進みますか？\n\n企業にもう一度確認してもらわなくてよいときだけ使ってください。\nステータスを「サイン書類作成」にします（1-6企業確認待ちまでの人だけ）。')) return;
+    var q=ids.map(encodeURIComponent).join(','), rows=[];
+    try{ rows=await sb('cases?select=id,applicant,app_type,name,status&id=in.('+q+')')||[]; }catch(e){}
+    var now=new Date().toISOString(), moved=0;
+    try{ var u=await sb('cases?id=in.('+q+')&status=in.('+RV_SIGN_PHASE.map(function(x){ return encodeURIComponent('"'+x+'"'); }).join(',')+')', { method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ status:'サイン書類作成', status_changed_at:now, updated_at:now }) }); moved=(u||[]).length; }catch(e){ console.warn('[サインへ]', e); }
+    showToast(moved ? '✅ ステータスを「サイン書類作成」にしました（'+moved+'件）' : 'ステータスはそのままです（もう先に進んでいます）');
+    await RV.askSignTask(ids, '修正版は送らずに進めます');   // 認定・変更だけ聞く
+    var kos=rows.filter(function(r){ return /更新/.test(r.app_type||''); });
+    if(kos.length) RV.askEsign(kos, '修正版は送らずに進めます');
+  };
   /* サイン書類作成（タスク2）を依頼するか聞く。認定・変更の案件だけ */
   RV.askSignTask = async function(caseIds, why){
     var ids=(caseIds||[]).filter(Boolean); if(!ids.length) return;
@@ -2998,8 +3047,8 @@ if(!window._selectCaseListenerAdded){
         try{ navigator.clipboard.writeText(msg).catch(function(){}); }catch(e){}
         var _ids=Object.keys(pmap).map(function(k){ return pmap[k]; });
         setTimeout(async function(){
-          if(rev){ await RV.askDoneTask(_ids, 11, '修正', '修正版のリンクを作りました'); await RV.askSignTask(_ids,'修正版のリンクを作りました'); }
-          else await RV.askDoneTask(_ids, 1, '1-6作成', '確認リンクを作りました（ステータスは「1-6企業確認待ち(送付済)」になりました）');
+          if(rev){ await RV.autoDoneTask(_ids, 11, '修正'); await RV.askSignTask(_ids,'修正版のリンクを作りました'); }   // ver.20261201.06: 聞かずに完了
+          else await RV.autoDoneTask(_ids, 1, '1-6作成');
         },400);
       }catch(e){ console.error('[確認リンク]',e); box.querySelector('#rvIssueMsg').textContent='作れませんでした：'+(e&&e.message||e); btn.disabled=false; btn.textContent='リンクを作る'; }
     };
@@ -3017,22 +3066,29 @@ if(!window._selectCaseListenerAdded){
     var me=String(info.caseId);
     var a=r.answers, cf=a.confirms||{}, pm=r.people_map||{}, toCase=function(w){ return pm[w]||w; },
       ch=(a.changes||[]).filter(function(c){ return !c.who || c.who==='all' || (Array.isArray(c.who)&&c.who.map(toCase).indexOf(me)>=0); });
+    var isKoshin=false;   // ver.20261201.06: 【更新】の「変更なし」は確認OKだけで終わらせず、電子署名URLへ
+    if(!ch.length){ try{ var _cr=await sb('cases?select=app_type&id=eq.'+encodeURIComponent(me)); isKoshin=/更新/.test((_cr&&_cr[0]&&_cr[0].app_type)||''); }catch(_e){} }
     var bar=document.createElement('div'); bar.id='rvAnsBar';
     bar.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:2147481000;background:#fff7e6;border:2px solid #d97706;border-radius:10px;padding:10px 14px;max-width:760px;width:calc(100% - 32px);font:13px/1.6 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);';
     var lines=ch.map(function(c){ return '<li>'+ajBadge(r,c)+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(c.whoLabel&&c.who!=='all'?'（'+esc(c.whoLabel)+'）':'')+(c.note?'（備考：'+esc(c.note)+'）':'')+ajReason(r,c)+'</li>'; }).join('');
     var cfl=Object.keys(cf).map(function(k){ var x=cf[k]; return '<li>'+esc(x.title||k)+'：'+(x.ok?'間違いありません':'<b style="color:#b91c1c">間違いあり</b>（'+esc(x.note||'')+'）')+'</li>'; }).join('');
     bar.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b style="font-size:14px;">📝 確認リンクの回答あり（'+(a.no_change?'変更なし':'変更 '+ch.length+'件')+'・'+new Date(r.answered_at).toLocaleString('ja-JP')+'）</b><button class="btn" id="rvAnsX" style="background:#e2e8f0;">閉じる</button></div>'
       +(lines?'<ul style="margin:6px 0;padding-left:18px;">'+lines+'</ul>':'')+(cfl?'<ul style="margin:6px 0;padding-left:18px;">'+cfl+'</ul>':'')+(a.memo?'<div>備考：'+esc(a.memo)+'</div>':'')
-      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="btn" id="rvReopen" title="企業がもう一度回答を送れるようにします（同じリンクのまま）" style="background:#fff;border:1px solid #d97706;color:#92400e;margin-right:auto;">↩ 企業に再回答を許可</button>'+(ch.length?'<button class="btn" id="rvApply" style="background:#1e3a8a;color:#fff;">確認して反映する</button>':'<button class="btn" id="rvOkClose" style="background:#16a34a;color:#fff;">確認OKにする</button>')+'</div>';
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="btn" id="rvReopen" title="企業がもう一度回答を送れるようにします（同じリンクのまま）" style="background:#fff;border:1px solid #d97706;color:#92400e;margin-right:auto;">↩ 企業に再回答を許可</button>'+(ch.length?'<button class="btn" id="rvApply" style="background:#1e3a8a;color:#fff;">確認して反映する</button>'
+        :(isKoshin?'<button class="btn" id="rvOkClose" data-koshin="1" title="電子署名URLをもう作ってあるときだけ" style="background:#fff;border:1px solid #16a34a;color:#15803d;">確認OKだけにする</button><button class="btn" id="rvEsign" title="【更新】はサイン書類作成の依頼をしません。案シスで電子署名URLを作ると、この回答は自動で確認OKになります" style="background:#059669;color:#fff;">🖊 案シスで電子署名URLを作る</button>'
+          :'<button class="btn" id="rvOkClose" style="background:#16a34a;color:#fff;">確認OKにする</button>'))+'</div>'
+      +(isKoshin?'<div style="font-size:12px;color:#065f46;margin-top:4px;text-align:right;">【更新】は、サイン書類作成の依頼をせずに電子署名URLを作ります（できたら自動で確認OK・ステータスは「★サイン書類送付」）</div>':'');
     document.body.appendChild(bar);
     bar.querySelector('#rvAnsX').onclick=function(){ bar.remove(); };
-    var okc=bar.querySelector('#rvOkClose'); if(okc) okc.onclick=async function(){ var done=(r.applied_cases||[]).concat([me]); try{ await sb('doc_reviews?id=eq.'+r.id,{ method:'PATCH', body: JSON.stringify(Object.assign({ applied_cases:done },(r.case_ids||[me]).every(function(x){ return done.indexOf(x)>=0; })?{ status:'applied', applied_at:new Date().toISOString() }:{})) }); }catch(e){} bar.remove(); showToast('✅ 確認OKにしました'); RV.askSignTask([me],'企業の回答は「変更なし」でした'); };
+    var egb=bar.querySelector('#rvEsign'); if(egb) egb.onclick=function(){ RV.goEsign(me); egb.disabled=true; egb.textContent='✅ 案シスで開きました'; };
+    var okc=bar.querySelector('#rvOkClose'); if(okc) okc.onclick=async function(){ if(okc.getAttribute('data-koshin') && !confirm('電子署名URLはもう作ってありますか？\n\n確認OKにすると、案シスの［1-6回答］の一覧から消えます（ステータスは変わりません）。')) return; var done=(r.applied_cases||[]).concat([me]); try{ await sb('doc_reviews?id=eq.'+r.id,{ method:'PATCH', body: JSON.stringify(Object.assign({ applied_cases:done },(r.case_ids||[me]).every(function(x){ return done.indexOf(x)>=0; })?{ status:'applied', applied_at:new Date().toISOString() }:{})) }); }catch(e){} bar.remove(); showToast('✅ 確認OKにしました'); RV.askSignTask([me],'企業の回答は「変更なし」でした'); };
     bar.querySelector('#rvReopen').onclick=async function(){
       if(!confirm('企業がこのリンクからもう一度回答を送れるようにしますか？\n（前の回答は入った状態で開きます。送り直すまで、ここの「回答あり」は消えます）')) return;
       try{ await sb('doc_reviews?id=eq.'+r.id,{ method:'PATCH', body: JSON.stringify({ status:'sent' }) }); bar.remove(); showToast('↩ 再回答を許可しました。同じリンクを企業にお送りください'); }catch(e){ showToast('⚠️ できませんでした：'+(e.message||e)); }
     };
     var ap=bar.querySelector('#rvApply'); if(ap) ap.onclick=function(){ bar.remove(); RV.applyFlow(r, ch); };
-    if(Q && Q.get('rvApply')===String(r.id) && !RV._autoApply){ RV._autoApply=true; bar.remove(); RV.applyFlow(r, ch); }
+    if(ch.length && Q && Q.get('rvApply')===String(r.id) && !RV._autoApply){   // ver.20261201.06: 変更なし（FIX）は反映の画面を出さない（上の帯で確認OK／更新は電子署名URL）
+     RV._autoApply=true; bar.remove(); RV.applyFlow(r, ch); }
   };
   RV.applyFlow = function(r, ch){
     var info=window._lastCaseInfo||{}, me=String(info.caseId||'');
@@ -3068,9 +3124,10 @@ if(!window._selectCaseListenerAdded){
       box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">✅ 反映して保存しました</h2>'
         +(trNeed.length?'<div style="background:#fff3d6;border-radius:8px;padding:8px 10px;">🌐 <b>訳を確認してください</b>（自動で訳せなかったので前の訳のままです・オレンジの欄）：'+esc(trNeed.join('、'))+'</div>':'<div style="color:#166534;">🌐 変えた欄の訳も入れ直しました（AIの訳は念のため確認してください）。</div>')
         +(rest.length?'<div style="background:#fff7e6;border-radius:8px;padding:8px 10px;">まだ反映していない人：<b>'+esc(rest.join('、'))+'</b><br>その人の案件をSaysayで開くと、同じように反映できます。全員の反映が終わると、修正版のリンクを送れます。</div>':'')
-        +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvLater" style="background:#e2e8f0;">'+(rest.length?'閉じる':'あとで')+'</button>'+(rest.length?'<button class="btn" disabled title="全員反映してから送れます" style="background:#cbd5e1;color:#475569;cursor:not-allowed;">🔁 修正版は全員反映してから</button>':'<button class="btn" id="rvRev" style="background:#16a34a;color:#fff;">🔁 修正版のリンクを送る</button>')+'</div>';
+        +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvLater" style="background:#e2e8f0;">'+(rest.length?'閉じる':'あとで')+'</button>'+(rest.length?'<button class="btn" disabled title="全員反映してから送れます" style="background:#cbd5e1;color:#475569;cursor:not-allowed;">🔁 修正版は全員反映してから</button>':'<button class="btn" id="rvNoRev" title="企業にもう一度確認してもらわなくてよいとき。ステータスをサイン書類作成にして、認定・変更はサイン依頼、更新は電子署名URLへ進みます" style="background:#fff;border:1px solid #ea580c;color:#c2410c;">✍️ 修正版は送らずにサインへ</button><button class="btn" id="rvRev" style="background:#16a34a;color:#fff;">🔁 修正版のリンクを送る</button>')+'</div>';
       box.querySelector('#rvLater').onclick=function(){ box.remove(); };
       var rvb=box.querySelector('#rvRev'); if(rvb) rvb.onclick=function(){ box.remove(); r._applied=ch; r.applied_cases=done; RV.openIssue({ revisionOf:r }); };
+      var nrb=box.querySelector('#rvNoRev'); if(nrb) nrb.onclick=function(){ box.remove(); RV.toSignNoRev(r.case_ids||[me]); };   // ver.20261201.06
     };
   };
 
