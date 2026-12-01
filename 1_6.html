@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261117.27</div>
+    <div class="ver">ver.20261201.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2697,5 +2697,682 @@ if(!window._selectCaseListenerAdded){
 })();
 </script>
 
+<script>
+/* ver.20261201.01: 雇用条件書の確認リンク（企業に1-5号・1-6号を見てもらい、変更箇所にチェック→どう変わるかを入れてもらう）
+   ・発行：Saysayで案件を開いて「🔗 確認リンク」→ 1-5・1-6のページと変数の値をそのまま doc_reviews に保存 → URLと送付文
+   ・企業：1_6.html?review=トークン（言語版 1_6_vi.html?review=… も同じ）。ログイン不要（RPC review_get / review_submit）
+   ・案シスからは 1_6_xx.html?caseId=…&rvIssue=1 で開くと、読み込み後に発行画面が自動で開く
+   ・複数人：発行のときに同じ会社のほかの案件を選ぶと、1本のリンクで全員分を確認。人ごとに違う欄は黄色で囲み、変更は「全員／この人」を選べる
+   ・案シスの「1-6回答」から 1_6_xx.html?caseId=…&rvApply=<回答のid> で開くと、反映の確認（はい／いいえ）が自動で開く。はい→反映・保存（人ごとの変更は雇用条件セットを作り直す）→修正版のリンクと案内文
+   ・回答の反映：同じ案件をSaysayで開くと「確認リンクの回答あり」が出る →［反映する］で入力欄に入れる → 💾 DB保存で雇用条件セットも更新 */
+(function(){
+  'use strict';
+  var Q; try{ Q=new URLSearchParams(location.search); }catch(e){ Q=null; }
+  var TOKEN = Q && Q.get('review');
+  var RV = window._RV = {};
+
+  /* ---------- 変数の分け方（Saysayの変数名で決める） ---------- */
+  var FIXED = ['es_createY','es_createM','es_createD','applicantName','es_applicantName','es_applicantNameEn','es_orgName','es_orgNameEn','es_applicantField','es_applicantFieldEn'];
+  var KIKAN = ['es_contractStartY','es_contractStartM','es_contractStartD','es_contractEndY','es_contractEndM','es_contractEndD','es_entryY','es_entryM','es_entryD'];
+  var TCALC = /^es_(daily(Hours|Mins)|weekly(H|Min|Days)|monthly(H|Min|Days)|yearly(H|Min|Days)|shift\d+(H|Min))$/;
+  var MCALC = ['es_calcHourly','es_calcMonthly','es_salaryTotal','es_deductTax','es_deductSocialIns','es_deductEmpIns','es_deductTotal','es_netPay'];
+  var LEGAL = ['es_paidLeave'];
+  var OTRATE = ['es_ot60under','es_ot60over','es_otPrescribed','es_holidayLegal','es_holidayNonLegal','es_nightPremium'];
+  var GROUPS = {
+    renewal: { sec:'雇用契約期間', label:'契約の更新の有無（判断基準・更新上限）', cb:['renewal_auto','renewal_pos','renewal_none','kijun_1','kijun_2','kijun_3','kijun_4','kijun_5','kijun_6'], opts:[['auto','自動的に更新する'],['possible','更新する場合があり得る'],['none','契約の更新はしない']] },
+    flex:    { sec:'労働時間', label:'変形労働時間制', cb:['flex_work'], opts:[['no','適用なし'],['yes','適用あり']] },
+    shift:   { sec:'労働時間', label:'交代制（シフト）', cb:['shift_work'], opts:[['no','適用なし'],['yes','適用あり']] },
+    saltype: { sec:'賃金', label:'基本賃金の種類', cb:['sal_monthly','sal_daily','sal_hourly'], opts:[['monthly','月給'],['daily','日給'],['hourly','時間給']] },
+    bonus:   { sec:'賃金', label:'賞与の有無', cb:['bonus_yes','bonus_no'], opts:[['yes','有'],['no','無']] },
+    taisho:  { sec:'退職', label:'退職金の有無', cb:['taisho_yes','taisho_none'], opts:[['no','無'],['yes','有']] },
+    paym:    { sec:'賃金', label:'賃金支払方法', cb:['pay_bank','pay_cash'], opts:[['bank','口座振込'],['cash','通貨払']] }
+  };
+  var CONFIRM_CB = { overtime:['overtime_yes','overtime_no'] };
+  var LEGAL_CB = ['ins_kousei','ins_kenko','ins_koyo','ins_rousai','ins_kokumin','ins_kokumin_kenko','ins_other'];
+  /* 担当者がオフにできる項目（発行のときに選ぶ） */
+  var LOCKABLE = [
+    ['basho','就業の場所',/^es_(office|subOffice)/], ['gyomu','業務区分',/^es_category/], ['jikan','始業・終業・休憩',/^es_(startTime|endTime|breakTime)$/],
+    ['flex','変形労働時間制',null], ['shift','交代制（シフト）',null], ['kyujitsu','休日',/^es_(fixedDay|holidayOther|annualHolidays|nonReg|otherHolidays)/],
+    ['kyuka','その他の休暇',/^es_(otherPaid|unpaidLeave)/], ['renewal','契約の更新',null], ['saltype','基本賃金の種類',null], ['kihon','基本賃金の金額',/^es_salary(Monthly|Daily|Hourly)$/],
+    ['teate','諸手当',/^es_a\d/], ['shime','締切日・支払日',/^es_pay(Cutoff|Day)/], ['shokyu','昇給',/^es_raise/], ['bonus','賞与',/^es_bonus/], ['taisho','退職金',/^es_(retirement|severance)/],
+    ['kojo','控除（食費・居住費・水道光熱費など）',/^es_deduct(Food|Housing|Utility|Other)/], ['taishoku','自己都合退職の申出',/^es_resignNoticeDays$/], ['daihyo','代表者',/^es_rep/],
+    ['renraku','相談窓口・連絡先',/^es_(contact|diffContact)/], ['kenshin','健康診断',/^es_healthCheck/], ['shozoku','所属機関の所在地・電話',/^es_org(Address|Tel)/], ['paym','賃金支払方法',null]
+  ];
+  var REASON = {
+    fixed: { tag:'確定情報', head:'申請の基本情報', why:'申請書や他の書類と同じ内容にそろえる必要があるため', col:'#8f1d12' },
+    kikan: { tag:'担当者が決める', head:'担当者が決める項目', why:'申請の時期や在留期間に合わせて担当者が決めるため', col:'#8f1d12' },
+    staff: { tag:'変更不可', head:'担当者が変更不可にした項目', why:'今回は担当者が変更不可にしているため', col:'#8f1d12' },
+    legal: { tag:'法定', head:'法律で決まっている項目', why:'労働基準法や社会保険の法律で決まっているため', col:'#7a3e00' },
+    tcalc: { tag:'自動計算', head:'自動計算（労働時間・日数）', why:'始業・終業・休憩・休日から、入管の書き方にのっとって自動で計算するため', col:'#3b4352' },
+    mcalc: { tag:'自動計算', head:'自動計算（金額）', why:'月給・手当・控除から自動で計算するため', col:'#3b4352' }
+  };
+  function kindOf(b, locks){
+    if(KIKAN.indexOf(b)>=0) return 'kikan';
+    if(FIXED.indexOf(b)>=0) return 'fixed';
+    if(TCALC.test(b)) return 'tcalc';
+    if(MCALC.indexOf(b)>=0) return 'mcalc';
+    if(LEGAL.indexOf(b)>=0) return 'legal';
+    for(var i=0;i<LOCKABLE.length;i++){ var L=LOCKABLE[i]; if(L[2] && L[2].test(b) && locks && locks[L[0]]) return 'staff'; }
+    return 'text';
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  /* =====================================================================
+     発行（Saysay・ログインしている担当者）
+     ===================================================================== */
+  function labelMap(){
+    var m={}, sec='';
+    document.querySelectorAll('.fs-title, .fg label').forEach(function(el){
+      if(el.classList.contains('fs-title')){ sec=(el.textContent||'').replace(/[▼▶▽►✓✔☑]/g,'').replace(/空欄\s*\d+/g,'').trim().replace(/^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+[\s．.]*/,'').trim(); return; }
+      var fid=el.querySelector('.fid'); if(!fid) return;
+      var id=(fid.textContent||'').trim().replace(/^es\./,'es_');
+      var l=(el.childNodes[0]&&el.childNodes[0].textContent||'').trim();
+      var vi=/（(ID|VI|訳|翻訳|DB訳|[A-Z]{2})）$/.test(l)||/En$/.test(id);
+      l=l.replace(/（(ID|VI|訳|翻訳|DB訳|日|[A-Z]{2})）$/,'');
+      m[id]={ sec: sec.replace(/^別紙\s*/,'').replace(/（直接雇用）/,'').replace(/^手当[①-⑥]$/,'賃金').replace(/（最大.*$/,''), label: l + (vi?'（翻訳）':'') };
+    });
+    m.applicantName = { sec:'作成日・宛先', label:'宛先氏名' };
+    return m;
+  }
+  function pageStyles(doc){ var s=''; doc.querySelectorAll('style').forEach(function(st){ s+=st.textContent+'\n'; }); return s; }
+  function docsHtml(doc){ var h=[]; doc.querySelectorAll('.doc').forEach(function(d){ var c=d.cloneNode(true); c.querySelectorAll('.page-num-label').forEach(function(x){ x.remove(); }); h.push(c.outerHTML); }); return h.join('\n'); }
+  async function pairDocs(info){
+    var pair=(typeof _pairFile==='function')?_pairFile():null; if(!pair||pair.otherNo!=='5') return { html:'', styles:'' };
+    var ifr=document.createElement('iframe'); ifr.style.cssText='position:fixed;left:-9999px;top:0;width:1024px;height:1400px;border:0;';
+    ifr.src=pair.other+'?caseId='+encodeURIComponent(info.caseId); document.body.appendChild(ifr);
+    await new Promise(function(res){ ifr.onload=function(){ setTimeout(res,150); }; });
+    try{
+      var iwin=ifr.contentWindow, idoc=ifr.contentDocument;
+      try{ iwin.postMessage({type:'SELECT_CASE', info:info}, '*'); }catch(e){}
+      var t0=Date.now(), cid=String(info.caseId);
+      while(Date.now()-t0<15000){ await new Promise(function(r){ setTimeout(r,200); }); var dn=false; try{ dn=(iwin._caseLoadDone===cid); }catch(_e){} if(dn) break; }
+      await new Promise(function(r){ setTimeout(r,500); });
+      return { html: docsHtml(idoc), styles: pageStyles(idoc) };
+    } finally { if(ifr.parentNode) ifr.parentNode.removeChild(ifr); }
+  }
+  function collectVars(locks){
+    var lm=labelMap(), vars={};
+    document.querySelectorAll('input[id^="es_"], select[id^="es_"], textarea[id^="es_"], #applicantName').forEach(function(e){
+      if(e.type==='hidden'||e.type==='checkbox') return;
+      var id=e.id, L=lm[id]||{sec:'',label:id};
+      vars[id]={ sec:L.sec, label:L.label, val:String(e.value==null?'':e.value), kind:kindOf(id,locks) };
+    });
+    return vars;
+  }
+  /* 同じ会社のほかの案件（複数人を1本のリンクで確認する） */
+  function sameCompanyCases(info){
+    var all=window._allCases||[]; var me=all.filter(function(r){ return String(r.id)===String(info.caseId); })[0]||{};
+    return all.filter(function(r){ return String(r.id)!==String(info.caseId) && String(r.company_id||'')===String(info.companyId||me.company_id||''); })
+      .map(function(r){ return { r:r, same: !!me.name && r.name===me.name }; })
+      .sort(function(a,b){ return (b.same?1:0)-(a.same?1:0); }).slice(0,40);
+  }
+  function inputVals(doc){ var o={}; doc.querySelectorAll('input[id^="es_"], select[id^="es_"], textarea[id^="es_"], #applicantName').forEach(function(e){ if(e.type==='hidden'||e.type==='checkbox') return; o[e.id]=String(e.value==null?'':e.value); }); return o; }
+  async function otherPersonVals(r){
+    var ifr=document.createElement('iframe'); ifr.style.cssText='position:fixed;left:-9999px;top:0;width:1024px;height:1400px;border:0;';
+    ifr.src=(location.pathname.split('/').pop()||'1_6.html')+'?caseId='+encodeURIComponent(r.id); document.body.appendChild(ifr);
+    await new Promise(function(res){ ifr.onload=function(){ setTimeout(res,150); }; });
+    try{
+      var iwin=ifr.contentWindow; var info={caseId:r.id,companyId:r.company_id,companyName:r.company||'',orgName:r.org||'',empSetIdx:r.emp_set_idx,applicantField:r.applicant_field||'',applicantFieldEn:r.applicant_field_en||''};
+      try{ iwin.postMessage({type:'SELECT_CASE', info:info}, '*'); }catch(e){}
+      var t0=Date.now(), cid=String(r.id);
+      while(Date.now()-t0<15000){ await new Promise(function(x){ setTimeout(x,200); }); var dn=false; try{ dn=(iwin._caseLoadDone===cid); }catch(_e){} if(dn) break; }
+      await new Promise(function(x){ setTimeout(x,600); });
+      try{ if(typeof iwin.p==='function') iwin.p(); }catch(e){}
+      return inputVals(ifr.contentDocument);
+    } finally { if(ifr.parentNode) ifr.parentNode.removeChild(ifr); }
+  }
+  RV.buildSnapshot = async function(info, locks, others){
+    if(typeof p==='function') p();
+    var pr=info&&info.caseId ? await pairDocs(info) : { html:'', styles:'' };
+    var vars=collectVars(locks);
+    var addr=(vars.es_officeAddress&&vars.es_officeAddress.val)||(vars.es_orgAddress&&vars.es_orgAddress.val)||'';
+    var pref=''; Object.keys(window.OFUSA_MIN_WAGE||{}).forEach(function(k){ if(!pref && addr.indexOf(k)>=0) pref=k; });
+    var title=(document.getElementById('docTitle')||{}).textContent||'';
+    var lang=((location.pathname.split('/').pop()||'').match(/^1_6_([a-z]+)\.html$/)||[])[1]||'id';
+    info=info||{};
+    var base={ caseId:String(info.caseId||''), name:(vars.applicantName||vars.es_applicantName||{}).val||'', vals:{} };
+    Object.keys(vars).forEach(function(k){ base.vals[k]=vars[k].val; });
+    var people=[base];
+    for(var oi=0;oi<(others||[]).length;oi++){ var r=others[oi]; try{ var pv=await otherPersonVals(r); people.push({ caseId:String(r.id), name:pv.applicantName||pv.es_applicantName||r.applicant||'', caseName:r.name||'', vals:pv }); }catch(e){ console.warn('[確認リンク] 読み込めなかった人',r.id,e); } }
+    // 企業に渡す人の情報は p1,p2… のキーだけ（案件IDは people_map に分けて、企業には出さない）
+    var pmap={}; people.forEach(function(pp,i){ pp.key='p'+(i+1); pmap[pp.key]=pp.caseId; });
+    var diff=[]; if(people.length>1) Object.keys(base.vals).forEach(function(k){ if(people.some(function(pp){ return String(pp.vals[k]==null?'':pp.vals[k]).trim()!==String(base.vals[k]).trim(); })) diff.push(k); });
+    people.forEach(function(pp){ var v2={}; diff.forEach(function(k){ v2[k]=pp.vals[k]==null?'':pp.vals[k]; }); pp.vals=v2; delete pp.caseId; delete pp.caseName; });
+    // 変数は書類に出ているものと、チェック・反映に使うものだけ
+    var html16=docsHtml(document), shown={};
+    (pr.html+html16).replace(/data-bind="([^"]+)"/g,function(_,b){ shown[b]=1; return _; });
+    var NEED=/^(es_(renewal|renewLimitTimes|renewLimitYears|flexFlg|flexUnit|flexUnitEn|shiftFlg|bonus|retirement|salaryMonthly|salaryDaily|salaryHourly|startTime|endTime|breakTime|annualHolidays|officeAddress|orgAddress|orgName|a\dAmt)|applicantName|es_applicantName)$/;
+    var vars2={}; Object.keys(vars).forEach(function(k){ if(shown[k]||NEED.test(k)) vars2[k]=vars[k]; });
+    diff=diff.filter(function(k){ return !!vars2[k]; });
+    var cbUsed={}; (pr.html+html16).replace(/data-cbid="([^"]+)"/g,function(_,c){ if(window.cbState&&c in window.cbState) cbUsed[c]=window.cbState[c]; return _; });
+    return { v:2, people: people, diff: diff, _peopleMap: pmap, html15: pr.html, styles15: pr.styles, html16: html16, styles16: pageStyles(document), vars: vars2,
+      cb: cbUsed, locks: locks||{},
+      meta:{ company: (vars.es_orgName||{}).val||'', applicant: (vars.applicantName||vars.es_applicantName||{}).val||'',
+        pref: pref, minWage: pref ? window.OFUSA_MIN_WAGE[pref] : null, title: title.replace(/^📄\s*/,''), lang: lang } };
+  };
+  var TPL_DEF={ first:'{会社名} ご担当者様\n\n{対象者}さんの申請に向けて、雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）ができましたので、ご確認をお願いします。\n変更したいところがあれば「変更箇所」にチェックを付けて、どう変わるかをご入力ください。{複数人の一文}\n\n{URL}\n\n{期限}までにご回答をお願いいたします。',
+    revision:'{会社名} ご担当者様\n\nご確認ありがとうございました。\nいただいたご依頼をもとに、{対象者}さんの雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を直しました。\n\n【直したところ】\n{直したところ}{担当者からのご連絡}\n\n下記のリンクから、直した内容をもう一度ご確認ください。前回から変わった欄は緑の枠で表示しています。\n問題なければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n※前回お送りしたリンクは使えなくなりました。' };
+  async function loadTpls(kind){ try{ var r=await sb('doc_review_templates?select=id,name,body,is_default&active=eq.true&kind=eq.'+kind+'&order=sort'); if(r&&r.length) return r; }catch(e){} return [{ id:'def', name:'標準', body:TPL_DEF[kind], is_default:true }]; }
+  function fillTpl(body,o){ return String(body).replace(/\{([^{}]+)\}/g,function(m,k){ return (k in o)?o[k]:m; }); }
+  /* タスクを完了にするか聞く（1-6作成＝1、修正＝11）。依頼〜確認のものだけ */
+  RV.askDoneTask = async function(caseIds, idx, tname, why){
+    var ids=(caseIds||[]).filter(Boolean); if(!ids.length) return;
+    var q='case_id=in.('+ids.map(encodeURIComponent).join(',')+')';
+    var ts=[], cs={}; try{ ts=await sb('doc_tasks?select=case_id,status&task_index=eq.'+idx+'&'+q)||[]; (await sb('cases?select=id,applicant,name&id=in.('+ids.map(encodeURIComponent).join(',')+')')||[]).forEach(function(c){ cs[c.id]=c; }); }catch(e){ return; }
+    var tg=ts.filter(function(t){ return t.status>=1 && t.status<=3; }); if(!tg.length) return;
+    var LB=['未着手','依頼','着手中','確認','完了','不要'];
+    return new Promise(function(done){
+      var box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;z-index:2147482500;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.7 system-ui,sans-serif;';
+      box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:520px;width:100%;padding:20px 22px;display:flex;flex-direction:column;gap:10px;">'
+        +'<h2 style="margin:0;font-size:18px;">✅ タスク「'+esc(tname)+'」を完了にしますか？</h2><div style="color:#475569;">'+esc(why||'')+'</div>'
+        +tg.map(function(t){ var c=cs[t.case_id]||{}; return '<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" data-dc="'+esc(t.case_id)+'" checked>'+esc(c.applicant||t.case_id)+'　<span style="color:#64748b">今：'+LB[t.status]+'・'+esc(c.name||'')+'</span></label>'; }).join('')
+        +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvDnNo" style="background:#e2e8f0;">そのまま</button><button class="btn" id="rvDnYes" style="background:#16a34a;color:#fff;">完了にする</button></div></div>';
+      document.body.appendChild(box);
+      box.querySelector('#rvDnNo').onclick=function(){ box.remove(); done(); };
+      box.querySelector('#rvDnYes').onclick=async function(){ var ok=0;
+        for(var c of Array.from(box.querySelectorAll('[data-dc]'))){ if(!c.checked) continue;
+          try{ await sb('doc_tasks?case_id=eq.'+encodeURIComponent(c.getAttribute('data-dc'))+'&task_index=eq.'+idx, { method:'PATCH', body: JSON.stringify({ status:4, updated_at:new Date().toISOString(), updated_by:'Saysay（確認リンク）' }) }); ok++; }catch(e){ console.warn('[タスク完了]',e); } }
+        box.remove(); showToast(ok?'✅ 「'+tname+'」を'+ok+'件完了にしました':'完了にできませんでした'); done(); };
+    });
+  };
+  /* サイン書類作成（タスク2）を依頼するか聞く。認定・変更の案件だけ */
+  RV.askSignTask = async function(caseIds, why){
+    var ids=(caseIds||[]).filter(Boolean); if(!ids.length) return;
+    var rows=[]; try{ rows=await sb('cases?select=id,applicant,app_type,name&id=in.('+ids.map(encodeURIComponent).join(',')+')'); }catch(e){ return; }
+    var tasks={}; try{ (await sb('doc_tasks?select=case_id,status&task_index=eq.2&case_id=in.('+ids.map(encodeURIComponent).join(',')+')')||[]).forEach(function(t){ tasks[t.case_id]=t.status; }); }catch(e){}
+    var tg=(rows||[]).filter(function(r){ return /認定|変更/.test(r.app_type||'') && !(tasks[r.id]>=1 && tasks[r.id]<=4); });
+    if(!tg.length) return;
+    return new Promise(function(done){
+      var box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;z-index:2147482500;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.7 system-ui,sans-serif;';
+      box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:520px;width:100%;padding:20px 22px;display:flex;flex-direction:column;gap:10px;">'
+        +'<h2 style="margin:0;font-size:18px;">✍️ サイン書類作成のタスクを依頼しますか？</h2>'
+        +'<div style="color:#475569;">'+esc(why||'')+'（認定・変更の案件だけ出しています）</div>'
+        +tg.map(function(r){ return '<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" data-sc="'+esc(r.id)+'" checked>'+esc(r.applicant||r.id)+'　<span style="color:#64748b">'+esc(r.app_type||'')+'・'+esc(r.name||'')+'</span></label>'; }).join('')
+        +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvStNo" style="background:#e2e8f0;">依頼しない</button><button class="btn" id="rvStYes" style="background:#ea580c;color:#fff;">依頼する</button></div></div>';
+      document.body.appendChild(box);
+      box.querySelector('#rvStNo').onclick=function(){ box.remove(); done(); };
+      box.querySelector('#rvStYes').onclick=async function(){
+        var ok=0; var now=new Date().toISOString();
+        for(var c of Array.from(box.querySelectorAll('[data-sc]'))){ if(!c.checked) continue;
+          try{ await sb('doc_tasks?on_conflict=case_id,task_index', { method:'POST', headers:{ Prefer:'resolution=merge-duplicates' }, body: JSON.stringify([{ case_id:c.getAttribute('data-sc'), task_index:2, status:1, requested_at:now, updated_at:now, updated_by:'Saysay（確認リンク）' }]) }); ok++; }catch(e){ console.warn('[サイン書類の依頼]',e); } }
+        box.remove(); showToast(ok?'✍️ サイン書類作成を'+ok+'件依頼しました':'依頼できませんでした'); done();
+      };
+    });
+  };
+  RV.openIssue = async function(opt){
+    opt=(opt&&opt.revisionOf)?opt:{};
+    var rev=opt.revisionOf||null;
+    var info=window._lastCaseInfo;
+    if(!info||!info.caseId){ showToast('⚠️ 先に案件を選んでください'); return; }
+    if(rev && rev.id){ // 全員の反映が終わってから修正版を送る
+      try{ var fr=await sb('doc_reviews?select=case_ids,applied_cases,status&id=eq.'+rev.id); if(fr&&fr[0]){ rev.case_ids=fr[0].case_ids||rev.case_ids; rev.applied_cases=fr[0].applied_cases||[]; } }catch(e){}
+      var leftIds=(rev.case_ids||[]).filter(function(x){ return (rev.applied_cases||[]).indexOf(String(x))<0; });
+      if(leftIds.length){ var ln=(window._allCases||[]).filter(function(c){ return leftIds.indexOf(String(c.id))>=0; }).map(function(c){ return c.applicant||c.id; });
+        showToast('⚠️ まだ反映していない人がいます：'+(ln.join('、')||leftIds.join('、'))+'。全員反映してから修正版を送れます'); return; }
+    }
+    var cands=sameCompanyCases(info);
+    var peopleHtml=cands.length?'<div style="font-size:14px;font-weight:700;">一緒に確認してもらう人（同じ会社）</div><div style="display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">'
+      +cands.map(function(c){ var ck=rev?((rev.case_ids||[]).indexOf(String(c.r.id))>=0):c.same; return '<label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-person="'+esc(c.r.id)+'"'+(ck?' checked':'')+'>'+esc(c.r.applicant||'')+'　<span style="color:#64748b">'+esc(c.r.name||'')+'</span></label>'; }).join('')
+      +'</div><div style="font-size:12px;color:#64748b;">1人目（今開いている人）の書類を見てもらい、ほかの人と違う欄は黄色で囲みます。'+(rev?'前回のリンクと同じ人にチェックしています。':'同じ案件名の人に最初からチェックしています。')+'<b>言語（訳）が違う人は一緒にしないでください</b>（訳は1人目の言語で出ます）。</div>':'';
+    var tpls=await loadTpls((opt&&opt.revisionOf)?'revision':'first');
+    var tplSel='<label style="font-size:13px;">案内文のテンプレート <select id="rvTpl">'+tpls.map(function(t,i){ return '<option value="'+i+'"'+(t.is_default?' selected':'')+'>'+esc(t.name)+'</option>'; }).join('')+'</select></label>';
+    var box=document.createElement('div'); box.id='rvIssue';
+    box.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;';
+    var chips=LOCKABLE.map(function(L){ var def=(L[0]==='gyomu'); return '<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:999px;font-size:13px;cursor:pointer;"><input type="checkbox" data-lock="'+L[0]+'"'+(def?' checked':'')+'>🔒 '+esc(L[1])+'</label>'; }).join(' ');
+    box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:12px;">'
+      +'<h2 style="margin:0;font-size:18px;">'+(rev?'🔁 修正版の確認リンクを作る（第'+((rev.version||1)+1)+'版）':'🔗 1-5・1-6 確認リンクを作る')+'</h2>'
+      +(rev?'<div style="font-size:13px;line-height:1.7;background:#f0fdf4;border-radius:8px;padding:8px 10px;">反映した変更：'+esc((rev._applied||[]).map(function(c){ return c.label+' → '+(c.afterLabel||c.after); }).join('、')||'なし')+'<br>企業の画面では、変わった欄を緑の枠で見せます。まだ回答していない前のリンクは使えなくなります。</div>'
+        +'<label style="font-size:13px;">担当者からのご連絡（任意・企業の画面と案内文に出ます）<textarea id="rvStaffNote" rows="3" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" placeholder="例：月給18万円のご依頼は、愛知県の最低賃金を下回るため反映していません。"></textarea></label>':'')
+      +'<p style="margin:0;font-size:13px;color:#475569;line-height:1.7;">今の1-5号・1-6号（この画面の内容）をそのまま企業に見せます。企業は「変更箇所」にチェックして、どう変わるかを入れて返します。<br>氏名・所属機関名・作成日・分野・雇用契約期間・自動計算の欄・法定の欄は、いつも変更できません。</p>'
+      +'<div style="font-size:14px;font-weight:700;">企業に変更させない項目（🔒にチェック）</div><div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'
+      +peopleHtml
+      +tplSel
+      +'<label style="font-size:13px;">有効期限 <select id="rvDays"><option value="7">7日</option><option value="14" selected>14日</option><option value="30">30日</option></select></label>'
+      +'<div id="rvIssueMsg" style="font-size:13px;color:#b91c1c;"></div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCancel" style="background:#e2e8f0;">やめる</button><button class="btn" id="rvGo" style="background:#1e3a8a;color:#fff;">リンクを作る</button></div></div>';
+    document.body.appendChild(box);
+    box.querySelector('#rvCancel').onclick=function(){ box.remove(); };
+    box.querySelector('#rvGo').onclick=async function(){
+      var btn=this; btn.disabled=true; btn.textContent='作っています…';
+      try{
+        var locks={}; box.querySelectorAll('[data-lock]').forEach(function(c){ if(c.checked) locks[c.getAttribute('data-lock')]=true; });
+        var others=[]; box.querySelectorAll('[data-person]').forEach(function(c){ if(c.checked){ var r=(window._allCases||[]).filter(function(x){ return String(x.id)===c.getAttribute('data-person'); })[0]; if(r) others.push(r); } });
+        if(others.length) btn.textContent='ほかの'+others.length+'人の書類を読んでいます…';
+        var snap=await RV.buildSnapshot(info, locks, others);
+        if(rev){ snap.version=(rev.version||1)+1; snap.prevChanges=rev._applied||[]; var sn=box.querySelector('#rvStaffNote'); snap.staffNote=sn?sn.value.trim():''; }
+        var lang=snap.meta.lang;
+        var pmap=snap._peopleMap||{}; delete snap._peopleMap;
+        var days=+box.querySelector('#rvDays').value||14;
+        var row=await sb('doc_reviews', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ version: snap.version||1, parent_id: rev?rev.id:null, case_ids: Object.keys(pmap).map(function(k){ return pmap[k]; }), people_map: pmap, case_id:String(info.caseId), company_id:String(info.companyId||''), doc:'1_6', lang:lang, snapshot:snap, expires_at:new Date(Date.now()+days*864e5).toISOString() }) });
+        var tok=row&&row[0]&&row[0].token; if(!tok) throw new Error('リンクを作れませんでした');
+        try{ await sb('doc_reviews?case_id=eq.'+encodeURIComponent(info.caseId)+'&status=eq.sent&id=neq.'+row[0].id, { method:'PATCH', body: JSON.stringify({ status:'closed' }) }); }catch(_c){ console.warn('[確認リンク] 前のリンクを閉じられませんでした',_c); }
+        var url=location.origin+location.pathname+'?review='+tok;
+        var nm=snap.people.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||snap.meta.applicant||'';
+        var due=(new Date(Date.now()+days*864e5).getMonth()+1)+'月'+new Date(Date.now()+days*864e5).getDate()+'日';
+        var tp=tpls[+(box.querySelector('#rvTpl')||{}).value||0]||tpls[0];
+        var msg=fillTpl(tp.body,{ '会社名':snap.meta.company||'', '対象者':nm, 'URL':url, '期限':due,
+          '複数人の一文': snap.people.length>1?'\n人ごとに違う賃金・控除・就業先は黄色で囲んでいます。':'',
+          '直したところ': (snap.prevChanges||[]).map(function(c){ return '・'+c.label+'：'+c.before+' → '+(c.afterLabel||c.after)+(c.whoLabel&&c.who!=='all'?'（'+c.whoLabel+'さん）':''); }).join('\n')||'・なし',
+          '担当者からのご連絡': snap.staffNote?'\n\n【担当者からのご連絡】\n'+snap.staffNote:'' });
+        box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">✅ 確認リンクを作りました</h2>'
+          +'<input readonly value="'+esc(url)+'" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;">'
+          +'<textarea readonly rows="9" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;">'+esc(msg)+'</textarea>'
+          +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCopyUrl" style="background:#e2e8f0;">URLをコピー</button><button class="btn" id="rvCopyMsg" style="background:#1e3a8a;color:#fff;">送付文ごとコピー</button><button class="btn" id="rvClose" style="background:#e2e8f0;">閉じる</button></div>';
+        box.querySelector('#rvCopyUrl').onclick=function(){ navigator.clipboard.writeText(url).catch(function(){}); showToast('URLをコピーしました'); };
+        box.querySelector('#rvCopyMsg').onclick=function(){ navigator.clipboard.writeText(msg).catch(function(){}); showToast('送付文をコピーしました'); };
+        box.querySelector('#rvClose').onclick=function(){ box.remove(); };
+        try{ navigator.clipboard.writeText(msg).catch(function(){}); }catch(e){}
+        var _ids=Object.keys(pmap).map(function(k){ return pmap[k]; });
+        setTimeout(async function(){
+          if(rev){ await RV.askDoneTask(_ids, 11, '修正', '修正版のリンクを作りました'); await RV.askSignTask(_ids,'修正版のリンクを作りました'); }
+          else await RV.askDoneTask(_ids, 1, '1-6作成', '確認リンクを作りました（ステータスは「1-6企業確認待ち(送付済)」になりました）');
+        },400);
+      }catch(e){ console.error('[確認リンク]',e); box.querySelector('#rvIssueMsg').textContent='作れませんでした：'+(e&&e.message||e); btn.disabled=false; btn.textContent='リンクを作る'; }
+    };
+  };
+
+  /* =====================================================================
+     回答の反映（Saysay・案件を開いたとき）
+     ===================================================================== */
+  RV.checkAnswers = async function(){
+    var info=window._lastCaseInfo; if(!info||!info.caseId||TOKEN) return;
+    var old=document.getElementById('rvAnsBar'); if(old) old.remove();
+    var rows; try{ rows=await sb('doc_reviews?select=id,token,status,version,answers,answered_at,applied_cases,case_ids,people_map&doc=eq.1_6&status=eq.answered&case_ids=cs.%7B'+encodeURIComponent(info.caseId)+'%7D&order=answered_at.desc&limit=1'); }catch(e){ return; }
+    var r=rows&&rows[0]; if(!r||!r.answers) return;
+    if((r.applied_cases||[]).indexOf(String(info.caseId))>=0) return;
+    var me=String(info.caseId);
+    var a=r.answers, cf=a.confirms||{}, pm=r.people_map||{}, toCase=function(w){ return pm[w]||w; },
+      ch=(a.changes||[]).filter(function(c){ return !c.who || c.who==='all' || (Array.isArray(c.who)&&c.who.map(toCase).indexOf(me)>=0); });
+    var bar=document.createElement('div'); bar.id='rvAnsBar';
+    bar.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:2147481000;background:#fff7e6;border:2px solid #d97706;border-radius:10px;padding:10px 14px;max-width:760px;width:calc(100% - 32px);font:13px/1.6 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);';
+    var lines=ch.map(function(c){ return '<li>'+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(c.whoLabel&&c.who!=='all'?'（'+esc(c.whoLabel)+'）':'')+(c.note?'（備考：'+esc(c.note)+'）':'')+'</li>'; }).join('');
+    var cfl=Object.keys(cf).map(function(k){ var x=cf[k]; return '<li>'+esc(x.title||k)+'：'+(x.ok?'間違いありません':'<b style="color:#b91c1c">間違いあり</b>（'+esc(x.note||'')+'）')+'</li>'; }).join('');
+    bar.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b style="font-size:14px;">📝 確認リンクの回答あり（'+(a.no_change?'変更なし':'変更 '+ch.length+'件')+'・'+new Date(r.answered_at).toLocaleString('ja-JP')+'）</b><button class="btn" id="rvAnsX" style="background:#e2e8f0;">閉じる</button></div>'
+      +(lines?'<ul style="margin:6px 0;padding-left:18px;">'+lines+'</ul>':'')+(cfl?'<ul style="margin:6px 0;padding-left:18px;">'+cfl+'</ul>':'')+(a.memo?'<div>備考：'+esc(a.memo)+'</div>':'')
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="btn" id="rvReopen" title="企業がもう一度回答を送れるようにします（同じリンクのまま）" style="background:#fff;border:1px solid #d97706;color:#92400e;margin-right:auto;">↩ 企業に再回答を許可</button>'+(ch.length?'<button class="btn" id="rvApply" style="background:#1e3a8a;color:#fff;">確認して反映する</button>':'<button class="btn" id="rvOkClose" style="background:#16a34a;color:#fff;">確認OKにする</button>')+'</div>';
+    document.body.appendChild(bar);
+    bar.querySelector('#rvAnsX').onclick=function(){ bar.remove(); };
+    var okc=bar.querySelector('#rvOkClose'); if(okc) okc.onclick=async function(){ var done=(r.applied_cases||[]).concat([me]); try{ await sb('doc_reviews?id=eq.'+r.id,{ method:'PATCH', body: JSON.stringify(Object.assign({ applied_cases:done },(r.case_ids||[me]).every(function(x){ return done.indexOf(x)>=0; })?{ status:'applied', applied_at:new Date().toISOString() }:{})) }); }catch(e){} bar.remove(); showToast('✅ 確認OKにしました'); RV.askSignTask([me],'企業の回答は「変更なし」でした'); };
+    bar.querySelector('#rvReopen').onclick=async function(){
+      if(!confirm('企業がこのリンクからもう一度回答を送れるようにしますか？\n（前の回答は入った状態で開きます。送り直すまで、ここの「回答あり」は消えます）')) return;
+      try{ await sb('doc_reviews?id=eq.'+r.id,{ method:'PATCH', body: JSON.stringify({ status:'sent' }) }); bar.remove(); showToast('↩ 再回答を許可しました。同じリンクを企業にお送りください'); }catch(e){ showToast('⚠️ できませんでした：'+(e.message||e)); }
+    };
+    var ap=bar.querySelector('#rvApply'); if(ap) ap.onclick=function(){ bar.remove(); RV.applyFlow(r, ch); };
+    if(Q && Q.get('rvApply')===String(r.id) && !RV._autoApply){ RV._autoApply=true; bar.remove(); RV.applyFlow(r, ch); }
+  };
+  RV.applyFlow = function(r, ch){
+    var info=window._lastCaseInfo||{}, me=String(info.caseId||'');
+    var personal=ch.some(function(c){ return Array.isArray(c.who); }) && (r.case_ids||[]).length>1;
+    var setName=(window._empLoadedSet&&window._empLoadedSet.setName)||'雇用条件セット';
+    var myName=((document.getElementById('applicantName')||document.getElementById('es_applicantName')||{}).value)||'';
+    var box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.7 system-ui,sans-serif;';
+    box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:10px;">'
+      +'<h2 style="margin:0;font-size:18px;">📝 1-6回答を反映しますか？</h2>'
+      +'<ul style="margin:0;padding-left:18px;">'+ch.map(function(c){ return '<li>'+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(Array.isArray(c.who)?'（'+esc(c.whoLabel||'')+'さんだけ）':'')+(c.note?'（備考：'+esc(c.note)+'）':'')+'</li>'; }).join('')+'</ul>'
+      +'<div style="background:#fff7e6;border-radius:8px;padding:8px 10px;">'+(personal
+        ? 'この人だけの変更があるので、雇用条件セットを作り直します：<b>「'+esc(setName)+'／'+esc(myName)+'さん用」</b>を新しく作り、この案件につなぎ替えます。ほかの人のセットは変わりません。'
+        : '反映すると、雇用条件セット<b>「'+esc(setName)+'」</b>も更新します。同じセットを使っているほかの案件にも、この内容が入ります。')+'</div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvNo" style="background:#e2e8f0;">いいえ</button><button class="btn" id="rvYes" style="background:#1e3a8a;color:#fff;">はい（反映して保存）</button></div></div>';
+    document.body.appendChild(box);
+    box.querySelector('#rvNo').onclick=function(){ box.remove(); };
+    box.querySelector('#rvYes').onclick=async function(){
+      this.disabled=true; this.textContent='反映しています…';
+      applyChanges(ch); if(typeof p==='function') p();
+      this.textContent='訳を入れています…'; var trNeed=await trFix(ch);
+      this.textContent='保存しています…';
+      window._empSaveNew = personal ? { name: setName+'／'+myName+'さん用' } : null;
+      try{ await saveForm(); } finally { window._empSaveNew=null; }
+      var done=(r.applied_cases||[]).concat([me]); var allDone=(r.case_ids||[me]).every(function(x){ return done.indexOf(x)>=0; });
+      try{ await sb('doc_reviews?id=eq.'+r.id, { method:'PATCH', body: JSON.stringify(Object.assign({ applied_cases:done }, allDone?{ status:'applied', applied_at:new Date().toISOString() }:{})) }); }catch(e){}
+      var left=(r.case_ids||[]).filter(function(x){ return done.indexOf(x)<0; });
+      var rest=(window._allCases||[]).filter(function(c){ return left.indexOf(String(c.id))>=0; }).map(function(c){ return c.applicant||c.id; });
+      box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">✅ 反映して保存しました</h2>'
+        +(trNeed.length?'<div style="background:#fff3d6;border-radius:8px;padding:8px 10px;">🌐 <b>訳を確認してください</b>（自動で訳せなかったので前の訳のままです・オレンジの欄）：'+esc(trNeed.join('、'))+'</div>':'<div style="color:#166534;">🌐 変えた欄の訳も入れ直しました（AIの訳は念のため確認してください）。</div>')
+        +(rest.length?'<div style="background:#fff7e6;border-radius:8px;padding:8px 10px;">まだ反映していない人：<b>'+esc(rest.join('、'))+'</b><br>その人の案件をSaysayで開くと、同じように反映できます。全員の反映が終わると、修正版のリンクを送れます。</div>':'')
+        +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvLater" style="background:#e2e8f0;">'+(rest.length?'閉じる':'あとで')+'</button>'+(rest.length?'<button class="btn" disabled title="全員反映してから送れます" style="background:#cbd5e1;color:#475569;cursor:not-allowed;">🔁 修正版は全員反映してから</button>':'<button class="btn" id="rvRev" style="background:#16a34a;color:#fff;">🔁 修正版のリンクを送る</button>')+'</div>';
+      box.querySelector('#rvLater').onclick=function(){ box.remove(); };
+      var rvb=box.querySelector('#rvRev'); if(rvb) rvb.onclick=function(){ box.remove(); r._applied=ch; r.applied_cases=done; RV.openIssue({ revisionOf:r }); };
+    };
+  };
+
+  /* 反映した欄の訳を入れ直す：企業が訳を書いていない欄は訳を空けて、自動翻訳（共有の訳 → 用語集 → AI）で入れる。
+     名前・住所など自動で訳さない欄や、訳せなかった欄は前の訳に戻して「訳を確認」に出す */
+  async function trFix(ch){
+    var tg=[], has={}; ch.forEach(function(c){ if(c.type==='var') has[c.key]=1; });
+    var add=function(ja,en,given){ if(given) return; var je=document.getElementById(ja), ee=document.getElementById(en); if(!je||!ee) return; if(tg.some(function(t){ return t.en===en; })) return; tg.push({ ja:ja, en:en, el:ee, old:ee.value, je:je }); };
+    ch.forEach(function(c){ var s=c.sub||{};
+      if(c.type==='var'){ if(/En$/.test(c.key)) return; add(c.key, c.key+'En', has[c.key+'En']); return; }
+      if(c.key==='flex'&&c.after==='yes') add('es_flexUnit','es_flexUnitEn', s.unitEn);
+      if(c.key==='shift'&&c.after==='yes') (s.rows||[]).forEach(function(r,i){ add('es_shift'+(i+1)+'Days','es_shift'+(i+1)+'DaysEn', r.dEn); });
+      if(c.key==='bonus'&&c.after==='yes') add('es_bonusCondition','es_bonusConditionEn', s.detailEn);
+      if(c.key==='taisho'&&c.after==='yes') add('es_retirementDetail','es_retirementDetailEn', s.detailEn);
+    });
+    if(!tg.length) return [];
+    var num=function(v){ return /^[\d,.\s円¥％%]+$/.test(String(v||'').normalize('NFKC')); };
+    tg.forEach(function(t){ var j=String(t.je.value||'').trim(); t.el.value = (j&&num(j)) ? j : ''; });
+    if(typeof window._efAutoFill==='function'){ try{ await window._efAutoFill(); }catch(e){ console.warn('[確認リンク] 訳', e); } }
+    var need=[];
+    tg.forEach(function(t){ var j=String(t.je.value||'').trim(); if(!j || String(t.el.value||'').trim()) return;
+      t.el.value=t.old; t.el.style.background='#fff3d6'; need.push(labelOf(t.ja)); });
+    if(typeof p==='function') p();
+    return need;
+  }
+  function labelOf(id){ var it=(typeof ITEMS!=='undefined'&&ITEMS[id])||null; if(it&&it.label) return it.label;
+    try{ var e=document.getElementById(id), fg=e&&e.closest('.fg'), lb=fg&&fg.querySelector('label'); if(lb) return lb.textContent.replace(/\s*es\.[A-Za-z0-9_]+/g,'').replace(/\s+/g,' ').trim(); }catch(x){} return id; }
+  function setVal(id,v){ var e=document.getElementById(id); if(!e||v==null) return; e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }
+  function setCb(ids,on){ window.cbState=window.cbState||{}; ids.forEach(function(id){ window.cbState[id]=on; window.cbState[id+'_id']=on; }); }
+  function applyChanges(ch){
+    ch.forEach(function(c){
+      if(c.type==='var'){ setVal(c.key, c.after); return; }
+      var s=c.sub||{};
+      if(c.key==='renewal'){ setVal('es_renewal', c.after);
+        if(c.after==='possible'){ var KJ=['契約期間満了時の業務量','労働者の勤務成績、態度','従事している業務の進捗状況','労働者の業務を遂行する能力','会社の経営状況'];
+          var arr=(s.kijun||[]).map(function(i){ return i===6?(s.kother||'その他'):KJ[i-1]; }); window._empLoadedSet=window._empLoadedSet||{}; window._empLoadedSet.contractRenewalCond=arr.join('、');
+          if(s.limit==='yes'){ setVal('es_renewLimitTimes', s.times||''); setVal('es_renewLimitYears', s.years||''); if((window.cbState||{}).renewLimit!=='yes' && typeof toggleCir==='function') toggleCir('renewLimit','yes'); } } }
+      if(c.key==='flex'){ setVal('es_flexFlg', c.after==='yes'?'適用あり':'適用なし'); setCb(['flex_work'], c.after==='yes'); if(c.after==='yes'){ setVal('es_flexUnit', s.unit||''); if(s.unitEn) setVal('es_flexUnitEn', s.unitEn); } }
+      if(c.key==='shift'){ setVal('es_shiftFlg', c.after==='yes'?'適用あり':'適用なし'); setCb(['shift_work'], c.after==='yes');
+        (s.rows||[]).forEach(function(r,i){ var n=i+1; setVal('es_shift'+n+'Start', r.s||''); setVal('es_shift'+n+'End', r.e||''); setVal('es_shift'+n+'Days', r.d||''); if(r.dEn) setVal('es_shift'+n+'DaysEn', r.dEn); }); }
+      if(c.key==='saltype'){ setCb(['sal_monthly','sal_daily','sal_hourly'], false); setCb(['sal_'+c.after], true); setVal({monthly:'es_salaryMonthly',daily:'es_salaryDaily',hourly:'es_salaryHourly'}[c.after], s.amt||''); }
+      if(c.key==='bonus'){ setVal('es_bonus', c.after==='yes'?'有':'無'); setCb(['bonus_yes'], c.after==='yes'); setCb(['bonus_no'], c.after!=='yes'); if(c.after==='yes'){ setVal('es_bonusCondition', s.detail||''); if(s.detailEn) setVal('es_bonusConditionEn', s.detailEn); } }
+      if(c.key==='taisho'){ setVal('es_retirement', c.after==='yes'?'有':'無'); setCb(['taisho_yes'], c.after==='yes'); setCb(['taisho_none'], c.after!=='yes'); if(c.after==='yes'){ setVal('es_retirementDetail', s.detail||''); if(s.detailEn) setVal('es_retirementDetailEn', s.detailEn); } }
+      if(c.key==='paym'){ setCb(['pay_bank'], c.after==='bank'); setCb(['pay_cash'], c.after==='cash'); }
+    });
+  }
+
+  /* =====================================================================
+     企業が開く画面（?review=トークン・ログインなし）
+     ===================================================================== */
+  if(!TOKEN){
+    // 発行ボタンをバーに足す・案件を開いたら回答を確かめる
+    var addBtn=function(){ var bb=document.querySelector('.bar-btns'); if(!bb||document.getElementById('rvIssueBtn')) return;
+      var b=document.createElement('button'); b.className='btn'; b.id='rvIssueBtn'; b.textContent='🔗 確認リンク'; b.title='1-5・1-6を企業に確認してもらうリンクを作ります'; b.style.cssText='background:#d97706;color:#fff;'; b.onclick=RV.openIssue; bb.appendChild(b); };
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addBtn); else addBtn();
+    var lastCid='';
+    setInterval(function(){ var i=window._lastCaseInfo; var c=i&&i.caseId?String(i.caseId):''; if(c && c!==lastCid && window._caseLoadDone===c){ lastCid=c; RV.checkAnswers(); if(Q && Q.get('rvIssue')==='1' && !RV._autoOpened){ RV._autoOpened=true; setTimeout(RV.openIssue,800); } } }, 1500);
+    return;
+  }
+
+  // ---- ここから企業の画面 ----
+  try{ window._sbNeedLoginNotice=function(){}; }catch(e){}
+  setInterval(function(){ var nb=document.getElementById('_sbNeedLoginBar'); if(nb) nb.remove(); },500);
+  window._oaStandalone=true;
+  var S={ on:{}, after:{}, note:{}, sub:{}, conf:{}, confNote:{}, who:{}, memo:'', done:'' }, SNAP=null, VARS={}, ITEMS={}, CONF={}, PEOPLE=[], DIFF={};
+  var css='#rvRoot.rv-ro .rv-pick .rv-pill,#rvRoot.rv-ro .rv-inl{pointer-events:none;}#rvRoot.rv-ro .rv-inl input,#rvRoot.rv-ro .rv-inl select,#rvRoot.rv-ro .rv-inl textarea{background:#f1f5f9;}'+'#rvRoot{position:fixed;inset:0;z-index:2147480000;background:#5b6170;overflow:auto;font-family:"Noto Sans JP",system-ui,sans-serif;color:#1d2433;}'
+    +'#rvRoot *{box-sizing:border-box}'
+    +'.rv-head{position:sticky;top:0;z-index:20;background:#0f2040;color:#fff;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}'
+    +'.rv-head b{font-size:17px}.rv-head small{display:block;font-size:13px;color:#c9d2e6}'
+    +'.rv-band{position:sticky;top:58px;z-index:19;background:#e8edf8;color:#1a2d66;padding:9px 20px;font-size:15px;line-height:1.7;text-align:center}'
+    +'.rv-wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;justify-content:center;padding:28px 16px 120px}'
+    +'.rv-docs{flex:999 1 640px;min-width:0;overflow-x:auto;padding:16px 4px 8px 16px}'
+    +'.rv-docs .doc{background:#fff;margin:0 auto 28px!important;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none;zoom:var(--rvz,1.15)}'
+    +'.rv-docs .cb-click{cursor:default}.rv-docs [data-bind],.rv-docs .f,.rv-docs mark{background:transparent!important;background-color:transparent!important}.rv-docs .page-num-label{display:none!important}'
+    +'.rv-pick,.rv-lock,.rv-conf{position:relative;pointer-events:auto;border-radius:3px}'
+    +'.rv-pick{outline:1.5px dashed #27408b;outline-offset:1px}'
+    +'.rv-pick.on{outline:2px solid #d97706;background:rgba(251,191,36,.25)}.rv-pick.err{outline:2px solid #b42318;background:rgba(180,35,24,.12)}'
+    +'.rv-lock{outline:1.5px dotted var(--c);outline-offset:1px;cursor:not-allowed}'
+    +'.rv-conf{outline:2px solid #7c3aed;outline-offset:1px;cursor:pointer}.rv-conf.ok{outline-color:#1c6a3d}.rv-conf.ng{outline-color:#b42318}'
+    +'.rv-pill{position:absolute;left:-6px;bottom:100%;margin-bottom:2px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;padding:1px 6px 1px 3px;border-radius:4px;font:700 9px/1.3 "Noto Sans JP",sans-serif;cursor:pointer;z-index:5;background:#fff;color:#1a2d66;border:1px solid #27408b;pointer-events:auto;text-indent:0;letter-spacing:0}'
+    +'.rv-pill input{width:12px;height:12px;margin:0;accent-color:#d97706}.rv-pick.on>.rv-pill{background:#d97706;color:#fff;border-color:#d97706}'
+    +'.rv-tag{position:absolute;right:-6px;top:-9px;white-space:nowrap;background:#fff;color:var(--c);border:1px solid var(--c);font:700 8px/1.2 "Noto Sans JP",sans-serif;padding:0 3px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
+    +'.rv-inl{position:absolute;left:0;top:100%;margin-top:3px;min-width:200px;width:max-content;max-width:320px;z-index:6;pointer-events:auto;text-indent:0;letter-spacing:0;text-align:left}'
+    +'.rv-inl input{width:100%;min-height:28px;padding:3px 6px;font:13px "Noto Sans JP",sans-serif;border:2px solid #d97706;border-radius:5px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}'
+    +'.rv-inl .e[hidden],.rv-err[hidden],.rv-link[hidden]{display:none!important}.rv-inl .e{display:block;margin-top:2px;background:#b42318;color:#fff;font:11px/1.5 "Noto Sans JP",sans-serif;padding:2px 6px;border-radius:4px;white-space:normal}'
+    +'.rv-side{flex:1 1 380px;min-width:0;max-width:440px;position:sticky;top:110px;max-height:calc(100vh - 130px);overflow-y:auto;display:flex;flex-direction:column;gap:12px}'
+    +'.rv-card{background:#fff;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}'
+    +'.rv-card h2{margin:0;font-size:16px}.rv-act{position:sticky;top:0;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.18)}'
+    +'.rv-btn{min-height:44px;padding:0 16px;font:15px "Noto Sans JP",sans-serif;border-radius:8px;cursor:pointer;border:1px solid #b9bfcc;background:#fff;color:#1d2433}'
+    +'.rv-btn.pri{background:#27408b;color:#fff;border-color:#27408b}.rv-btn.dis{background:#c9cfdb;color:#3b3f4a;border-color:#c9cfdb}.rv-btn.sel{background:#27408b;color:#fff;border-color:#27408b}.rv-btn.ok{background:#1c6a3d;color:#fff;border-color:#1c6a3d}.rv-btn.ng{background:#b42318;color:#fff;border-color:#b42318}'
+    +'.rv-item{background:#fff9ea;border:1px solid #f0d58f;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}'
+    +'.rv-item input[type=text],.rv-card textarea{width:100%;padding:8px 10px;font:15px "Noto Sans JP",sans-serif;border:1px solid #b9bfcc;border-radius:6px;min-height:40px}'
+    +'.rv-sub{border-left:3px solid #27408b;padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:0 6px 6px 0}'
+    +'.rv-err{font-size:14px;color:#fff;background:#b42318;border-radius:6px;padding:8px 10px;line-height:1.6}.rv-link{font-size:14px;color:#1a2d66;background:#e8edf8;border-radius:6px;padding:8px 10px;line-height:1.6}'
+    +'.rv-warn{font-size:13px;color:#7a3e00;background:#fbe7cf;border-radius:6px;padding:6px 8px;line-height:1.6}'
+    +'.rv-diff{box-shadow:0 0 0 3px #facc15;background:rgba(253,224,71,.35)!important;pointer-events:auto;position:relative;border-radius:3px}'
+    +'.rv-dtag{position:absolute;left:100%;top:-9px;margin-left:2px;white-space:nowrap;background:#facc15;color:#422006;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
+    +'.rv-chg{box-shadow:0 0 0 3px #22c55e;background:rgba(34,197,94,.18)!important;position:relative;border-radius:3px}'
+    +'.rv-ctag{position:absolute;left:100%;bottom:100%;margin-left:2px;white-space:nowrap;background:#16a34a;color:#fff;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
+    +'.rv-ptab{width:100%;border-collapse:collapse;font-size:13px}.rv-ptab th,.rv-ptab td{border-bottom:1px solid #eef0f4;padding:5px 4px;text-align:left;vertical-align:top}.rv-ptab th{color:#566070;font-weight:500}'
+    +'.rv-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147480100;max-width:600px;width:calc(100% - 32px);background:#1d2433;color:#fff;border-radius:10px;padding:14px 16px;font:15px/1.7 "Noto Sans JP",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;gap:12px;align-items:flex-start}'
+    +'@media (max-width:900px){.rv-side{position:static;max-height:none;max-width:none}.rv-docs .doc{zoom:1}}';
+
+  function toast(m){ var t=document.querySelector('.rv-toast'); if(t) t.remove(); t=document.createElement('div'); t.className='rv-toast'; t.setAttribute('role','alert'); t.innerHTML='<span style="flex:1">'+esc(m)+'</span><button class="rv-btn" style="min-height:34px;background:transparent;color:#fff">閉じる</button>'; t.querySelector('button').onclick=function(){ t.remove(); }; document.getElementById('rvRoot').appendChild(t); }
+
+  async function rpc(fn,args){ var r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{ method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(args) }); var t=await r.text(); if(!r.ok) throw new Error(t||('HTTP '+r.status)); return t?JSON.parse(t):null; }
+
+  function mount(){
+    var st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
+    var root=document.createElement('div'); root.id='rvRoot'; root.innerHTML='<div style="padding:40px;color:#fff;font-size:16px">読み込んでいます…</div>'; document.body.appendChild(root);
+    document.body.style.overflow='hidden';
+    rpc('review_get',{ p_token: TOKEN }).then(function(r){
+      if(!r||r.error){ root.innerHTML='<div style="padding:40px;color:#fff;font-size:17px;line-height:1.8">'+({ not_found:'このリンクは見つかりません。', closed:'このリンクは使えなくなりました。新しいリンクをご確認ください。', expired:'このリンクの有効期限が切れています。担当者にご連絡ください。' }[r&&r.error]||'読み込めませんでした。')+'</div>'; return; }
+      SNAP=r.snapshot; VARS=SNAP.vars||{}; PEOPLE=SNAP.people||[]; DIFF={}; (SNAP.diff||[]).forEach(function(k){ DIFF[k]=true; }); build(r);
+    }).catch(function(e){ root.innerHTML='<div style="padding:40px;color:#fff">読み込めませんでした：'+esc(e.message)+'</div>'; });
+  }
+
+  function build(r){
+    var M=SNAP.meta||{}, root=document.getElementById('rvRoot');
+    var answered=r.status==='answered'||r.status==='applied';
+    root.innerHTML='<div class="rv-head"><div style="margin-right:auto"><b>雇用契約書・雇用条件書のご確認</b><small>'+esc(M.company)+' 御中　／　'+(PEOPLE.length>1?esc(PEOPLE.map(function(x){ return x.name; }).join('さん・'))+'さん（'+PEOPLE.length+'名。書類は'+esc(PEOPLE[0].name)+'さんのもの）':esc(M.applicant)+' さん')+'</small></div>'
+      +'<button class="rv-btn" id="rvZo" aria-label="小さくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">−</button><button class="rv-btn" id="rvZi" aria-label="大きくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">＋</button></div>'
+      +'<div class="rv-band">変える所は「☐ 変更箇所」にチェック → すぐ下の枠に、どう変わるかを入力してください。🔒の欄は理由があって変更できません（押すと理由が出ます）。'+(PEOPLE.length>1?'<br><span style="background:#fde047;padding:0 6px;border-radius:3px;font-weight:700">黄色の枠</span>は人ごとに違う賃金・控除・就業先です（押すと、人ごとの内容が出ます）。氏名・期間の違いは右の表をご覧ください。':'')+(answered?'<br><b>回答は受け付け済みです（送れるのは1回だけです）。内容を変えたいときは担当者にご連絡ください。</b>':'')+'</div>'
+      +'<div class="rv-wrap"><div class="rv-docs" id="rvDocs"></div><aside class="rv-side" id="rvSide" aria-label="確認と変更依頼"></aside></div>';
+    var z=1.15; var setZ=function(){ root.style.setProperty('--rvz', z); };
+    root.querySelector('#rvZi').onclick=function(){ z=Math.min(2.5,z+0.15); setZ(); }; root.querySelector('#rvZo').onclick=function(){ z=Math.max(0.7,z-0.15); setZ(); };
+    var docs=root.querySelector('#rvDocs');
+    docs.innerHTML='<style>'+(SNAP.styles15||'')+'\n'+(SNAP.styles16||'')+'</style>'+(SNAP.html15||'')+(SNAP.html16||'');
+    docs.querySelectorAll('[onclick]').forEach(function(e){ e.removeAttribute('onclick'); });
+    decorate(docs);
+    if(r.answers) restore(r.answers);   // 再回答を許可したときも、前の回答を入れておく
+    if(answered){ S.locked=true; S.done=(r.answers&&r.answers.no_change)?'ok':'sent'; root.classList.add('rv-ro'); }
+    renderSide(); refresh();
+  }
+
+  /* 書類の欄に印を付ける */
+  function decorate(docs){
+    var seen={};
+    var lockEl=function(el,kind,label,key){ var R=REASON[kind]; el.classList.add('rv-lock'); el.style.setProperty('--c',R.col); el.title=R.tag+'のため変更できません';
+      if(!seen['L'+label]){ seen['L'+label]=1; var t=document.createElement('span'); t.className='rv-tag'; t.style.setProperty('--c',R.col); t.textContent='🔒'+R.tag; el.appendChild(t); }
+      el.addEventListener('click',function(){ toast(lockMsg(key,kind,label)); }); };
+    docs.querySelectorAll('[data-bind]').forEach(function(el){
+      var b=el.getAttribute('data-bind');
+      if(/monospace/.test(el.getAttribute('style')||'') || /^es\./.test(String(el.textContent||'').trim())){ el.textContent='　　'; el.removeAttribute('style'); }
+      if(OTRATE.indexOf(b)>=0){ confEl(el,'overtime'); return; }
+      var v=VARS[b]; if(!v){ if(/^es_a\d|^es_deductOther|^es_shift|^es_sub/.test(b)){ v=VARS[b]={sec:'',label:b,val:(el.textContent||'').trim(),kind:'text'}; } else return; }
+
+      if(v.kind!=='text'){ lockEl(el,v.kind,v.label,b); return; }
+      pickEl(el,b,v);
+    });
+    // チェックボックス型（グループ）
+    Object.keys(GROUPS).forEach(function(g){ if(SNAP.locks&&SNAP.locks[g]) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(td.classList.contains('rv-pick')) return; pickEl(td,g,null); }); }); });
+    Object.keys(GROUPS).forEach(function(g){ if(!(SNAP.locks&&SNAP.locks[g])) return; GROUPS[g].cb.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(!td.classList.contains('rv-lock')) lockEl(td,'staff',GROUPS[g].label,g); }); }); });
+    CONFIRM_CB.overtime.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(!td.classList.contains('rv-conf')) confEl(td,'overtime'); }); });
+    LEGAL_CB.forEach(function(id){ docs.querySelectorAll('[data-cbid="'+id+'"]').forEach(function(s){ var td=s.closest('td')||s.parentElement; if(!td.classList.contains('rv-lock')) lockEl(td,'legal','社会保険・労働保険の加入','__ins'); }); });
+    var dseen={};
+    var YEL=/^es_(salary|a\d|fixedOT|deduct|office|subOffice|dispatchOffice)/;
+    docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!DIFF[b]||!YEL.test(b)) return; el.classList.add('rv-diff');
+      if(!dseen[b]){ dseen[b]=1; var t=document.createElement('span'); t.className='rv-dtag'; t.textContent='人ごとに違う'; el.appendChild(t); }
+      el.addEventListener('click',function(ev){ if(ev.target.closest('.rv-pill,.rv-inl')) return; setTimeout(function(){ toast(diffMsg(b)); },0); }); });
+    var PREV={}; (SNAP.prevChanges||[]).forEach(function(c){ if(c.type==='var') PREV[c.key]=c; }); var cseen={};
+    docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!PREV[b]) return; el.classList.add('rv-chg'); if(!cseen[b]){ cseen[b]=1; var t=document.createElement('span'); t.className='rv-ctag'; t.textContent='前回から変更'; el.appendChild(t); } });
+    function confEl(el,g){ el.classList.add('rv-conf'); el.dataset.conf=g; CONF[g]=CONF[g]||{ title:'所定時間外労働・割増賃金率' }; el.addEventListener('click',function(){ toast('「所定時間外労働・割増賃金率」は、変更ではなく間違いがないかの確認をお願いしています。右の①でお答えください。'); }); }
+    function pickEl(el,key,v){
+      el.classList.add('rv-pick'); el.dataset.key=key;
+      if(!ITEMS[key]){ ITEMS[key]= v ? { key:key, type:'var', sec:v.sec, label:v.label, val:v.val, els:[] } : { key:key, type:'group', sec:GROUPS[key].sec, label:GROUPS[key].label, val:groupVal(key), els:[] };
+        var pill=document.createElement('label'); pill.className='rv-pill'; pill.innerHTML='<input type="checkbox" aria-label="'+esc(ITEMS[key].label)+'を変更箇所にする">変更箇所';
+        pill.querySelector('input').addEventListener('change',function(){ if(S.locked){ this.checked=!this.checked; toast('回答は受け付け済みです。変更は担当者にご連絡ください'); return; } toggle(key,this.checked); }); el.appendChild(pill); ITEMS[key].first=el; }
+      ITEMS[key].els.push(el);
+    }
+  }
+  function groupVal(g){ var cb=SNAP.cb||{};
+    if(g==='renewal'){ var rn=(VARS.es_renewal||{}).val||''; return {auto:'自動的に更新する',possible:'更新する場合があり得る',none:'契約の更新はしない'}[rn]||rn; }
+    if(g==='flex') return /あり/.test((VARS.es_flexFlg||{}).val||'')||cb.flex_work?'適用あり'+((VARS.es_flexUnit||{}).val?'（'+VARS.es_flexUnit.val+'単位）':''):'適用なし';
+    if(g==='shift') return /あり/.test((VARS.es_shiftFlg||{}).val||'')||cb.shift_work?'適用あり':'適用なし';
+    if(g==='saltype') return (VARS.es_salaryHourly||{}).val&&!(VARS.es_salaryMonthly||{}).val?'時間給':(VARS.es_salaryDaily||{}).val&&!(VARS.es_salaryMonthly||{}).val?'日給':'月給';
+    if(g==='bonus') return (VARS.es_bonus||{}).val||'';
+    if(g==='taisho') return (VARS.es_retirement||{}).val||'';
+    if(g==='paym') return cb.pay_cash?'通貨払':'口座振込';
+    return ''; }
+  function diffMsg(b){ var v=VARS[b]||{label:b}; return '「'+v.label+'」は人ごとに違います：'+PEOPLE.map(function(pp){ return pp.name+'さん＝'+(pp.vals[b]||'（空欄）'); }).join('／'); }
+  function diffTable(){ var ks=Object.keys(DIFF).filter(function(k){ return VARS[k] && !/^es_(create|entry)/.test(k); });
+    if(PEOPLE.length<2) return '';
+    return '<div class="rv-card" style="border:2px solid #facc15"><h2>人ごとに違う欄（'+ks.length+'）</h2><div style="overflow-x:auto"><table class="rv-ptab"><thead><tr><th>欄</th>'+PEOPLE.map(function(pp){ return '<th>'+esc(pp.name)+'</th>'; }).join('')+'</tr></thead><tbody>'
+      +ks.map(function(k){ return '<tr><td>'+esc((VARS[k].sec?VARS[k].sec+'｜':'')+VARS[k].label)+'</td>'+PEOPLE.map(function(pp){ return '<td>'+esc(pp.vals[k]||'—')+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div><span style="font-size:13px;color:#566070;line-height:1.6">違う内容で正しければ、そのままで大丈夫です。直したいときは「変更箇所」にチェックして、対象の人を選んでください。</span></div>'; }
+  function lockMsg(key,kind,label){
+    if(key==='es_paidLeave') return '「年次有給休暇」は労働基準法で決まっている日数（6か月続けて働いたら10日）のため、ここでは変更できません。';
+    if(key==='__ins') return '「社会保険・労働保険の加入」は法律で加入が決まっているため、変更できません。';
+    var R=REASON[kind]; var dm=DIFF[key]?'　'+diffMsg(key):''; var tail=kind==='tcalc'?'始業・終業・休憩・休日を直すと、自動で計算し直します。':kind==='mcalc'?'月給・手当・居住費などを直すと、自動で計算し直します。':'違っている場合は、担当者に直接ご連絡ください。';
+    return '「'+label+'」は'+R.why+'、変更できません（'+R.tag+'）。'+tail+dm; }
+
+  function toggle(key,on){ S.on[key]=on; if(!on){ delete S.after[key]; } syncDoc(key); renderSide(); refresh(); }
+  function syncDoc(key){ var it=ITEMS[key]; if(!it) return; var on=!!S.on[key];
+    it.els.forEach(function(el){ el.classList.toggle('on',on); });
+    var cbx=it.first.querySelector(':scope > .rv-pill input'); if(cbx) cbx.checked=on;
+    var inl=it.first.querySelector(':scope > .rv-inl');
+    if(on && it.type==='var' && !inl){ inl=document.createElement('span'); inl.className='rv-inl'; inl.innerHTML='<input type="text" aria-label="'+esc(it.label)+'がどう変わるか" placeholder="'+esc(ph(it))+'"><span class="e" hidden></span>';
+      var ip=inl.querySelector('input'); ip.value=S.after[key]||''; ip.addEventListener('input',function(){ S.after[key]=this.value; var s2=document.getElementById('rva-'+key); if(s2 && s2!==this) s2.value=this.value; refresh(); }); it.first.appendChild(inl); }
+    if(!on && inl) inl.remove(); }
+  function ph(it){ return /^[0-9,.:]+$/.test(String(it.val).replace(/[円日分時間年月%]/g,''))&&it.val!=='' ? 'どう変わるか：数字だけ（'+it.val+' → ?）' : 'どう変わるか（正しい内容）'; }
+
+  /* 右側 */
+  function renderSide(){
+    var side=document.getElementById('rvSide'); if(!side) return;
+    if(S.done){ side.innerHTML='<div class="rv-card" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'担当者が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'; return; }
+    var picked=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).map(function(k){ return ITEMS[k]; });
+    var h='<div class="rv-card rv-act"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px"><b id="rvProg"></b><span id="rvReady"></span></div><button class="rv-btn" id="rvSend"></button><div id="rvWarns" style="display:flex;flex-direction:column;gap:6px"></div></div>';
+    h+='<div class="rv-card" style="border:2px solid #7c3aed"><h2 style="color:#4c1d95">① 間違いがないか確認してください（必須）</h2>'+Object.keys(CONF).map(function(g){ var c=S.conf[g]||'';
+      return '<div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:15px">'+esc(CONF[g].title)+'</b><span style="font-size:14px;color:#3b3f4a;line-height:1.7">書類の紫の枠（時間外労働の有無・割増賃金率）が、36協定や実際の働き方と合っているかご確認ください。</span>'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="rv-btn '+(c==='ok'?'ok':'')+'" data-cf="'+g+'" data-v="ok">間違いありません</button><button class="rv-btn '+(c==='ng'?'ng':'')+'" data-cf="'+g+'" data-v="ng">間違いがある</button></div>'
+        +(c==='ng'?'<textarea rows="3" data-cfn="'+g+'" placeholder="正しい内容を書いてください">'+esc(S.confNote[g]||'')+'</textarea>':'')+'</div>'; }).join('')+'</div>';
+    if((SNAP.prevChanges||[]).length||SNAP.staffNote) h+='<div class="rv-card" style="border:2px solid #22c55e"><h2 style="color:#14532d">修正版（第'+(SNAP.version||2)+'版）：前回から変わった所</h2>'
+      +(SNAP.prevChanges||[]).map(function(c){ return '<div style="font-size:14px;line-height:1.6">・'+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(c.whoLabel&&c.who!=='all'?'（'+esc(c.whoLabel)+'）':'')+'</div>'; }).join('')
+      +(SNAP.staffNote?'<div style="font-size:14px;line-height:1.7;background:#f0fdf4;border-radius:6px;padding:8px 10px;white-space:pre-line"><b>担当者からのご連絡</b>\n'+esc(SNAP.staffNote)+'</div>':'')
+      +'<span style="font-size:13px;color:#566070">書類の緑の枠が、前回から変わった欄です。</span></div>';
+    h+=diffTable();
+    h+='<div class="rv-card"><h2>② 変更したい所（ある場合だけ）</h2>'+(picked.length?'':'<p style="margin:0;font-size:14px;color:#566070;line-height:1.7">書類の「☐ 変更箇所」にチェックを付けると、ここに入ります。</p>')+picked.map(itemHtml).join('')+'</div>';
+    h+='<div class="rv-card"><label for="rvMemo" style="font-size:16px;font-weight:700">③ 備考（書類にない内容・ご質問）</label><textarea id="rvMemo" rows="3" placeholder="例：来年4月から就業場所が増える予定です">'+esc(S.memo)+'</textarea></div>';
+    var groups={}; Object.keys(VARS).forEach(function(b){ var k=VARS[b].kind; if(k==='text') return; groups[k]=groups[k]||[]; if(groups[k].indexOf(VARS[b].label)<0) groups[k].push(VARS[b].label); });
+    (groups.legal=groups.legal||[]).push('社会保険・労働保険の加入');
+    h+='<div class="rv-card"><h2>変更できない欄と、その理由</h2>'+['legal','tcalc','mcalc','fixed','kikan','staff'].filter(function(k){ return groups[k]&&groups[k].length; }).map(function(k){ var R=REASON[k]; return '<div style="border-top:1px solid #eef0f4;padding-top:8px;font-size:14px;line-height:1.6"><b style="color:'+R.col+'">🔒 '+R.tag+'</b>　'+esc(groups[k].join('、'))+'<br><span style="color:#566070;font-size:13px">理由：'+R.why+'</span></div>'; }).join('')+'</div>';
+    side.innerHTML=h;
+    side.querySelectorAll('[data-cf]').forEach(function(b){ b.onclick=function(){ S.conf[b.dataset.cf]=b.dataset.v; renderSide(); refresh(); }; });
+    side.querySelectorAll('[data-cfn]').forEach(function(t){ t.oninput=function(){ S.confNote[t.dataset.cfn]=t.value; refresh(); }; });
+    side.querySelector('#rvMemo').oninput=function(){ S.memo=this.value; };
+    side.querySelector('#rvSend').onclick=send;
+    side.querySelectorAll('[data-x]').forEach(function(b){ b.onclick=function(){ toggle(b.dataset.x,false); }; });
+    side.querySelectorAll('[data-a]').forEach(function(t){ t.oninput=function(){ S.after[t.dataset.a]=t.value; var d=ITEMS[t.dataset.a].first.querySelector(':scope > .rv-inl input'); if(d) d.value=t.value; refresh(); }; });
+    side.querySelectorAll('[data-who]').forEach(function(b){ b.onclick=function(){ var k=b.dataset.who, p2=b.dataset.p, w=Object.assign({}, S.who[k]||{all:true});
+      if(p2==='all') w={all:true}; else { delete w.all; w[p2]=!w[p2]; if(!PEOPLE.some(function(pp){ return w[pp.key]; })) w={all:true}; } S.who[k]=w; renderSide(); refresh(); }; });
+    side.querySelectorAll('[data-n]').forEach(function(t){ t.oninput=function(){ S.note[t.dataset.n]=t.value; }; });
+    side.querySelectorAll('[data-opt]').forEach(function(b){ b.onclick=function(){ S.after[b.dataset.k]=b.dataset.opt; renderSide(); refresh(); }; });
+    side.querySelectorAll('[data-sk]').forEach(function(el){ var k=el.dataset.sk;
+      if(el.tagName==='INPUT'){ el.oninput=function(){ S.sub[k]=el.value; refresh(); }; return; }
+      el.onclick=function(){ var mv=el.dataset.multi; if(mv){ var o=S.sub[k]||{}; o[mv]=!o[mv]; S.sub[k]=o; } else if(el.dataset.inc){ S.sub[k]=(+S.sub[k]||1)+1; } else S.sub[k]=el.dataset.sv; renderSide(); refresh(); }; });
+  }
+  function itemHtml(it){
+    var k=it.key, a=S.after[k]||'', h='<div class="rv-item" id="rvi-'+esc(k)+'"><div style="display:flex;justify-content:space-between;gap:8px"><div><div style="font-size:12px;color:#566070">'+esc(it.sec)+'</div><b style="font-size:16px">'+esc(it.label)+'</b></div><button class="rv-btn" data-x="'+esc(k)+'" style="min-height:32px;font-size:13px">外す</button></div>'
+      +(PEOPLE.length>1&&DIFF[k]?'<div style="font-size:14px;color:#7a4b00;background:#fef9c3;border-radius:6px;padding:4px 8px">現在（人ごと）：'+PEOPLE.map(function(pp){ return esc(pp.name)+'＝<b>'+esc(pp.vals[k]||'空欄')+'</b>'; }).join('／')+'</div>':'<div style="font-size:15px;color:#7a4b00">現在：<b>'+esc(it.val||'（空欄）')+'</b></div>')
+      +whoHtml(k);
+    if(it.type==='var') h+='<label style="font-size:14px" for="rva-'+esc(k)+'">どう変わるか（変更点）</label><input type="text" id="rva-'+esc(k)+'" data-a="'+esc(k)+'" value="'+esc(a)+'" placeholder="'+esc(ph(it))+'">';
+    else { h+='<span style="font-size:14px">どう変わるか（選んでください）</span><div style="display:flex;flex-direction:column;gap:6px">'+GROUPS[k].opts.map(function(o){ return '<button class="rv-btn '+(a===o[0]?'sel':'')+'" data-k="'+k+'" data-opt="'+o[0]+'" style="text-align:left">'+(a===o[0]?'● ':'○ ')+esc(o[1])+'</button>'; }).join('')+'</div>'+subHtml(k,a); }
+    h+='<div class="rv-err" id="rve-'+esc(k)+'" hidden></div><div class="rv-link" id="rvl-'+esc(k)+'" hidden></div>';
+    h+='<label style="font-size:13px;color:#566070">備考（任意）<input type="text" data-n="'+esc(k)+'" value="'+esc(S.note[k]||'')+'" placeholder="変更の理由など" style="margin-top:4px"></label></div>';
+    return h;
+  }
+  function whoHtml(k){ if(PEOPLE.length<2) return ''; var w=S.who[k]||{all:true};
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:13px;color:#566070">対象：</span><button class="rv-btn '+(w.all?'sel':'')+'" data-who="'+esc(k)+'" data-p="all" style="min-height:34px;font-size:13px">全員</button>'
+      +PEOPLE.map(function(pp){ var on=!w.all&&w[pp.key]; return '<button class="rv-btn '+(on?'sel':'')+'" data-who="'+esc(k)+'" data-p="'+esc(pp.key)+'" style="min-height:34px;font-size:13px">'+(on?'■ ':'□ ')+esc(pp.name)+'</button>'; }).join('')+'</div>'; }
+  function sIn(key,title,ph2){ return '<div class="rv-sub"><b style="font-size:14px;color:#1a2d66">'+esc(title)+'</b><input type="text" data-sk="'+key+'" value="'+esc(S.sub[key]||'')+'" placeholder="'+esc(ph2||'')+'"></div>'; }
+  function sPick(key,title,opts,multi){ var cur=S.sub[key]||(multi?{}:''); return '<div class="rv-sub"><b style="font-size:14px;color:#1a2d66">'+esc(title)+'</b><div style="display:flex;flex-wrap:wrap;gap:6px">'+opts.map(function(o){ var on=multi?!!cur[o[0]]:cur===o[0]; return '<button class="rv-btn '+(on?'sel':'')+'" data-sk="'+key+'" '+(multi?'data-multi="'+o[0]+'"':'data-sv="'+o[0]+'"')+'>'+(multi?(on?'■ ':'□ '):(on?'● ':'○ '))+esc(o[1])+'</button>'; }).join('')+'</div></div>'; }
+  function subHtml(g,a){
+    var h='';
+    if(g==='renewal'&&a==='possible'){ h+=sPick('renewal.kijun','更新の判断基準（1つ以上）',[['1','契約期間満了時の業務量'],['2','労働者の勤務成績，態度'],['3','従事している業務の進捗状況'],['4','労働者の業務を遂行する能力'],['5','会社の経営状況'],['6','その他']],true);
+      if((S.sub['renewal.kijun']||{})['6']) h+=sIn('renewal.kother','その他の判断基準','例：在留資格の更新が許可されること');
+      h+=sPick('renewal.limit','更新上限の有無',[['none','無'],['yes','有']]); if(S.sub['renewal.limit']==='yes'){ h+=sIn('renewal.times','更新上限 回数（回）','例：4')+sIn('renewal.years','通算契約期間（年）','例：5'); } }
+    if(g==='flex'&&a==='yes'){ h+=sPick('flex.unit','変形労働単位',[['1年','1年'],['1か月','1か月'],['1週間','1週間']])+sIn('flex.unitEn','変形労働単位（翻訳）','空欄なら担当者が訳します');
+      if(S.sub['flex.unit']==='1年') h+='<div class="rv-sub"><b style="font-size:14px;color:#1a2d66">年間カレンダー・協定届の写し</b><span style="font-size:13px;color:#566070">あとで担当者からアップロードのご案内をお送りします。</span></div>'; }
+    if(g==='shift'&&a==='yes'){ var n=+S.sub['shift.rows']||1; for(var i=1;i<=n;i++) h+=sIn('shift.'+i+'.s','シフト'+i+'　始業','例：22:00')+sIn('shift.'+i+'.e','シフト'+i+'　終業','例：7:00')+sIn('shift.'+i+'.d','シフト'+i+'　適用日','例：月・水・金')+sIn('shift.'+i+'.dEn','シフト'+i+'　適用日（翻訳）','空欄なら担当者が訳します');
+      if(n<10) h+='<button class="rv-btn" data-sk="shift.rows" data-inc="1">＋ シフトを追加（最大10）</button>'; h+='<div class="rv-link">シフトごとの1日の所定労働時間は、始業・終業・休憩から自動で計算します。</div>'; }
+    if(g==='saltype'&&a) h+=sIn('sal.amt',{monthly:'月給（円）',daily:'日給（円）',hourly:'時給（円）'}[a],'例：240000');
+    if((g==='bonus'||g==='taisho')&&a==='yes') h+=sIn(g+'.detail',g==='bonus'?'賞与条件':'退職金詳細',g==='bonus'?'例：年2回（7月・12月）業績による':'例：勤続3年以上、退職金規程による')+sIn(g+'.detailEn',(g==='bonus'?'賞与条件':'退職金詳細')+'（翻訳）','空欄なら担当者が訳します');
+    return h;
+  }
+
+  /* 法令チェックと送れるかどうか */
+  function num(x){ var n=parseFloat(String(x==null?'':x).replace(/[^0-9.]/g,'')); return isNaN(n)?0:n; }
+  function tm(x){ var m=String(x||'').replace('：',':').match(/(\d{1,2})\s*[:時]\s*(\d{0,2})/); return m?(+m[1])*60+(+(m[2]||0)):null; }
+  function span(s,e){ if(s==null||e==null) return null; return e>s?e-s:e+1440-s; }
+  function night(s,e){ if(s==null||e==null) return false; var ee=e>s?e:e+1440; for(var m=s;m<ee;m+=15){ var h=(m%1440)/60; if(h>=22||h<5) return true; } return false; }
+  function cur(b){ return (S.on[b]&&(S.after[b]||'').trim())?S.after[b]:((VARS[b]||{}).val||''); }
+  function check(){
+    var ERR={}, WARN=[], NIGHT=false, P=[];
+    var flexOn=S.on.flex?S.after.flex==='yes':/あり/.test((VARS.es_flexFlg||{}).val||'');
+    var first=function(l){ for(var i=0;i<l.length;i++) if(S.on[l[i]]) return l[i]; return null; };
+    var St=tm(cur('es_startTime')), Et=tm(cur('es_endTime')), BRK=num(cur('es_breakTime'));
+    var g=span(St,Et), work=g==null?null:(g-BRK)/60; if(night(St,Et)) NIGHT=true;
+    var tk=first(['es_endTime','es_startTime','es_breakTime']);
+    if(work!=null&&tk){ if(work>8&&!flexOn) ERR[tk]='1日の労働時間が'+(+work.toFixed(1))+'時間になり、法定労働時間（1日8時間）を超えます。変形労働時間制を使う場合は、変形労働時間制も変更してください。';
+      else if(work>8&&BRK<60) ERR[tk]='労働時間が8時間を超えるので、休憩は60分以上必要です（労働基準法第34条）。';
+      else if(work>6&&BRK<45) ERR[tk]='労働時間が6時間を超えるので、休憩は45分以上必要です（労働基準法第34条）。'; }
+    var HOL=num(cur('es_annualHolidays')), WD=365-HOL;
+    if(work&&S.on.es_annualHolidays&&!flexOn&&work*WD/52>40.05) ERR.es_annualHolidays='週の平均労働時間が'+(work*WD/52).toFixed(1)+'時間になり、法定労働時間（週40時間）を超えます。年間休日を'+Math.ceil(365-40*52/work)+'日以上にするか、変形労働時間制を使ってください。';
+    var allow=0; for(var i=1;i<=6;i++) allow+=num(cur('es_a'+i+'Amt'));
+    var monthly=num(cur('es_salaryMonthly')); if(S.on.saltype&&S.after.saltype==='monthly') monthly=num(S.sub['sal.amt']);
+    var MW=+(SNAP.meta||{}).minWage||0, pref=(SNAP.meta||{}).pref||'';
+    var wk=first(['es_salaryMonthly','es_a1Amt','es_a2Amt','es_a3Amt','es_annualHolidays','es_endTime','es_startTime','es_breakTime'])||(S.on.saltype?'saltype':null);
+    if(MW&&wk&&monthly&&work&&WD>0){ var hr=(monthly+allow)*12/(work*WD); if(hr<MW){ var need=Math.ceil(MW*work*WD/12)-allow; ERR[wk]=(ERR[wk]?ERR[wk]+'　':'')+'時給に直すと'+Math.floor(hr).toLocaleString('ja-JP')+'円で、'+pref+'の最低賃金（'+MW.toLocaleString('ja-JP')+'円）を下回ります。月給は'+need.toLocaleString('ja-JP')+'円以上にしてください。'; } }
+    if(S.on.saltype&&S.after.saltype==='hourly'&&MW&&num(S.sub['sal.amt'])&&num(S.sub['sal.amt'])<MW) ERR.saltype='時給が'+pref+'の最低賃金（'+MW+'円）を下回ります。';
+    if(S.on.es_resignNoticeDays&&num(cur('es_resignNoticeDays'))>14) WARN.push('自己都合退職の申出が'+num(cur('es_resignNoticeDays'))+'日前になっています。民法では2週間前に申し出れば退職できるため、長すぎる日数は注意が必要です。');
+    if(S.on.shift&&S.after.shift==='yes'){ for(var r=1;r<=(+S.sub['shift.rows']||1);r++){ var ss=tm(S.sub['shift.'+r+'.s']), se=tm(S.sub['shift.'+r+'.e']), sw=span(ss,se); if(night(ss,se)) NIGHT=true; if(sw!=null&&(sw-BRK)/60>8&&!flexOn) ERR.shift=(ERR.shift?ERR.shift+'　':'')+'シフト'+r+'は1日'+(+((sw-BRK)/60).toFixed(1))+'時間で、法定労働時間（8時間）を超えます。'; if(!String(S.sub['shift.'+r+'.s']||'').trim()||!String(S.sub['shift.'+r+'.e']||'').trim()) P.push('シフト'+r+'の始業・終業'); } }
+    if(NIGHT) WARN.push('深夜（22時〜5時）に働く時間が入るため、定期健康診断は「6か月以内ごとに1回」になります（労働安全衛生規則第45条）。健康診断の欄は担当者が直します。');
+    Object.keys(CONF).forEach(function(c){ if(!S.conf[c]) P.push(CONF[c].title+'の確認'); else if(S.conf[c]==='ng'&&!String(S.confNote[c]||'').trim()) P.push(CONF[c].title+'の正しい内容'); });
+    Object.keys(S.on).forEach(function(k){ if(!S.on[k]||!ITEMS[k]) return; var it=ITEMS[k], a=S.after[k];
+      if(it.type==='var'){ if(!String(a||'').trim()) P.push(it.label+'の変更点'); return; }
+      if(!a){ P.push(it.label+'を選ぶ'); return; }
+      if(k==='renewal'&&a==='possible'){ var kj=S.sub['renewal.kijun']||{}; if(!Object.keys(kj).some(function(x){ return kj[x]; })) P.push('更新の判断基準'); if(kj['6']&&!String(S.sub['renewal.kother']||'').trim()) P.push('その他の判断基準'); if(S.sub['renewal.limit']==='yes'&&!String(S.sub['renewal.times']||'').trim()&&!String(S.sub['renewal.years']||'').trim()) P.push('更新上限の回数か通算契約期間'); }
+      if(k==='flex'&&a==='yes'&&!S.sub['flex.unit']) P.push('変形労働単位');
+      if(k==='saltype'&&!String(S.sub['sal.amt']||'').trim()) P.push('基本賃金の金額');
+      if((k==='bonus'||k==='taisho')&&a==='yes'&&!String(S.sub[k+'.detail']||'').trim()) P.push(it.label+'の内容'); });
+    Object.keys(ERR).forEach(function(k){ P.push('法令に合わない変更（'+((ITEMS[k]||{}).label||k)+'）'); });
+    var LINK={ es_salaryMonthly:'1時間当たりの金額・支払概算額・税金・社会保険料・手取りを自動で計算し直します。', es_startTime:'所定労働時間（1日・週・月・年）を、入管の書き方にのっとって自動で計算し直します。', es_endTime:'所定労働時間（1日・週・月・年）を、入管の書き方にのっとって自動で計算し直します。', es_breakTime:'所定労働時間を自動で計算し直します。', es_annualHolidays:'所定労働日数・時間と1時間当たりの金額を自動で計算し直します。', es_deductHousing:'控除の合計と手取りを自動で計算し直します。', es_deductUtility:'控除の合計と手取りを自動で計算し直します。', es_deductFood:'控除の合計と手取りを自動で計算し直します。', es_officeAddress:'都道府県が変わると、最低賃金と協力確認書（市区町村）も変わります。', flex:'所定労働時間（月・年）と休日の書き方が、変形労働時間制の形に変わります（自動計算）。' };
+    return { ERR:ERR, WARN:WARN, P:P, LINK:LINK, NIGHT:NIGHT };
+  }
+  function refresh(){
+    if(S.done) return;
+    var c=check(), n=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).length, ready=c.P.length===0;
+    Object.keys(ITEMS).forEach(function(k){ var it=ITEMS[k], e=c.ERR[k]||'';
+      it.els.forEach(function(el){ el.classList.toggle('err',!!e&&!!S.on[k]); });
+      var ie=it.first.querySelector(':scope > .rv-inl .e'); if(ie){ ie.hidden=!e; ie.textContent=e?'⚠ '+e:''; }
+      var se=document.getElementById('rve-'+k); if(se){ se.hidden=!e; se.textContent=e?'⚠ '+e:''; }
+      var sl=document.getElementById('rvl-'+k); if(sl){ var l=c.LINK[k]||''; if(c.NIGHT&&(k==='es_startTime'||k==='es_endTime'||k==='shift')) l+=(l?'　':'')+'深夜業のため、定期健康診断は6か月以内ごとに1回になります。'; sl.hidden=!l; sl.textContent=l?'連動：'+l:''; } });
+    var conf=Object.keys(CONF), nc=conf.filter(function(g){ return S.conf[g]; }).length;
+    document.querySelectorAll('#rvDocs .rv-conf').forEach(function(el){ var v=S.conf[el.dataset.conf]||''; el.classList.toggle('ok',v==='ok'); el.classList.toggle('ng',v==='ng'); });
+    var pg=document.getElementById('rvProg'); if(pg) pg.textContent='確認 '+nc+'/'+conf.length+'　変更 '+n+'件';
+    var rd=document.getElementById('rvReady'); if(rd){ rd.textContent=ready?'送れます':'まだ送れません'; rd.style.cssText='font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;'+(ready?'background:#e2f3e8;color:#14522f':'background:#fde8e6;color:#8f1d12'); }
+    var sb2=document.getElementById('rvSend'); if(sb2){ sb2.textContent=n?'確認と変更依頼を送る（変更 '+n+'件）':'確認しました・変更はありません'; sb2.className='rv-btn '+(ready?'pri':'dis'); sb2.dataset.missing=c.P.join('、'); }
+    var w=document.getElementById('rvWarns'); if(w) w.innerHTML=c.WARN.map(function(x){ return '<span class="rv-warn">注意：'+esc(x)+'</span>'; }).join('');
+  }
+  function answers(){
+    var ch=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).map(function(k){ var it=ITEMS[k], a=S.after[k]||'', w=S.who[k]||{all:true}, ids=w.all?'all':PEOPLE.filter(function(pp){ return w[pp.key]; }).map(function(pp){ return pp.key; });
+      var o={ key:k, type:it.type, sec:it.sec, label:it.label, before:it.val, after:a, note:S.note[k]||'', who:ids, whoLabel: ids==='all'?'全員':PEOPLE.filter(function(pp){ return ids.indexOf(pp.key)>=0; }).map(function(pp){ return pp.name; }).join('・') };
+      if(it.type==='group'){ var g=GROUPS[k], ol=(g.opts.filter(function(x){ return x[0]===a; })[0]||[])[1]||a, sub={};
+        Object.keys(S.sub).forEach(function(sk){ if(sk.indexOf(k+'.')===0||(k==='saltype'&&sk==='sal.amt')) sub[sk.replace(/^[^.]+\./,'')]=S.sub[sk]; });
+        if(k==='renewal'){ var kj=S.sub['renewal.kijun']||{}; sub.kijun=Object.keys(kj).filter(function(x){ return kj[x]; }).map(Number); }
+        if(k==='shift'){ sub.rows=[]; for(var i=1;i<=(+S.sub['shift.rows']||1);i++) sub.rows.push({ s:S.sub['shift.'+i+'.s']||'', e:S.sub['shift.'+i+'.e']||'', d:S.sub['shift.'+i+'.d']||'', dEn:S.sub['shift.'+i+'.dEn']||'' }); }
+        o.sub=sub; o.afterLabel=ol+(sub.amt?'（'+sub.amt+'）':'')+(sub.unit?'（'+sub.unit+'単位）':''); }
+      return o; });
+    var cf={}; Object.keys(CONF).forEach(function(g){ cf[g]={ title:CONF[g].title, ok:S.conf[g]==='ok', note:S.confNote[g]||'' }; });
+    return { changes:ch, confirms:cf, memo:S.memo, no_change:ch.length===0, warnings:check().WARN, state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, sent_at:new Date().toISOString() };
+  }
+  function restore(a){ var s=a&&a.state; if(!s) return; ['on','after','note','sub','conf','confNote','who'].forEach(function(k){ S[k]=s[k]||{}; }); S.memo=s.memo||''; Object.keys(S.on).forEach(syncDoc); }
+  async function send(){
+    var c=check(); if(c.P.length){ toast('まだ送れません：'+c.P.join('、')); return; }
+    var btn=document.getElementById('rvSend'); btn.disabled=true; btn.textContent='送っています…';
+    try{ var r=await rpc('review_submit',{ p_token:TOKEN, p_answers:answers() }); if(r&&r.error==='already_answered'){ S.done='sent'; S.locked=true; document.getElementById('rvRoot').classList.add('rv-ro'); renderSide(); toast('このリンクの回答はすでに受け付けています'); return; } if(!r||!r.ok) throw new Error((r&&r.error)||'送れませんでした');
+      S.done=Object.keys(S.on).some(function(k){ return S.on[k]; })?'sent':'ok'; S.locked=true; document.getElementById('rvRoot').classList.add('rv-ro'); renderSide(); }
+    catch(e){ btn.disabled=false; refresh(); toast('送れませんでした。時間をおいてもう一度お試しください（'+(e.message||e)+'）'); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
+})();
+</script>
 </body>
 </html>
