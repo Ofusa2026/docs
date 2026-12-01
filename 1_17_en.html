@@ -558,7 +558,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261201.02</div>
+    <div class="ver">ver.20261201.03</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -1157,6 +1157,7 @@ function _p17FillEn(o, M0, flag){
    を入れておくと、案件で選んだ事業所（cases.so_office_idx）の値で作る。事業所に入っていない項目は、これまでどおり機関全体の値を使う。 */
 function _p17ApplyOffice(so, off, _s){
   window._p17OfficeUsed = [];
+  window._p17OfficeMissing = null;
   if(!off || typeof off!=='object') return;
   /* 事業所が1件だけの機関は使わない（昔の取り込みで事業所に残っている古い支援責任者・人数で書類が変わらないように。O-Linkも2件以上のときだけ入力欄を出す） */
   if(!(so && Array.isArray(so.offices) && so.offices.length >= 2)) return;
@@ -1191,6 +1192,22 @@ function _p17ApplyOffice(so, off, _s){
   }
   if(has(off.supporterCount)){ _s('es_soSupporterCount', off.supporterCount); used.push('supporterCount'); }
   if(has(off.supportStaffCount)){ _s('es_soSupportStaffCount', off.supportStaffCount); used.push('supportStaffCount'); }
+  /* ver.20261201.03: 「本店と同じ」を外したのに入力がない項目（案シス・O-Link・ヒアリングの offices[i].ownItems）。本店（共通）の値で作り、確認欄で知らせる */
+  var _oi = Array.isArray(off.ownItems) ? off.ownItems : [];
+  var _ch = function(o){ return !!o && typeof o==='object' && Object.keys(o).some(function(k){ var v=o[k]; return v===true || (typeof v==='string' && v.trim()) || (v && typeof v==='object' && Object.keys(v).some(function(kk){ var x=v[kk]; return x===true || (typeof x==='string' && x.trim()); })); }); };
+  var _lb = {mgr:'支援責任者', count:'外国人数・支援担当者数', contact:'相談方法・緊急時対応', hours:'対応時間', support_managers:'支援責任者名簿', support_staff:'支援担当者名簿', interpreters:'通訳者名簿'}, _miss = [];
+  _oi.forEach(function(k){
+    var ok = k==='mgr' ? (has(mn) || L.support_managers.length>0)
+      : k==='count' ? (has(off.supporterCount) || has(off.supportStaffCount))
+      : k==='contact' ? (_ch(off.consultMethods) || _ch(off.emergencyContact))
+      : k==='hours' ? _ch(off.hours)
+      : (L[k] ? L[k].length>0 : true);
+    if(!ok && _lb[k] && _miss.indexOf(_lb[k])<0) _miss.push(_lb[k]);
+  });
+  if(_miss.length){
+    var _mn = String(off.officeName||'').trim(), _md = (so.offices||[]).filter(function(x){ return String((x||{}).officeName||'').trim()===_mn; }).length>1;
+    window._p17OfficeMissing = { name: (_mn||'選んだ事業所') + (_md && (off.officeCity||off.officePref) ? '（'+String(off.officeCity||off.officePref).trim()+'）' : ''), items: _miss };
+  }
   window._p17OfficeUsed = used;
 }
 function _p17BessiData(){
@@ -2570,6 +2587,7 @@ async function loadFromDB(passedInfo){
   window._p17OfficeRoster = null;   // ver.20261130.04: どの事業所の名簿で作ったか
   window._p17OfficeKinds = [];
   window._p17OfficeContact = null;  // ver.20261201.01: 事業所の対応時間・相談方法
+  window._p17OfficeMissing = null;
   var caseId=info.caseId, companyId=info.companyId, companyName=info.companyName;
   var _s=function(id,val){var e=document.getElementById(id); if(e&&val!=null&&val!=='') e.value=val;};
   /* ver.20261013.02: 住所文字列を 都道府県／市区町村／以降 に分割（1_17.html Word版 splitAddress と同一仕様） */
@@ -3649,6 +3667,8 @@ function _p17TodoItems(){
     var _OR=window._p17OfficeRoster;
     var _OC=window._p17OfficeContact;   // ver.20261201.01
     if(_OC) items.push({t:_OC.items.join('・')+'は、事業所「'+_OC.name+'」の値で作りました', go:"_p17GoField('es_cmTel')", info:1});
+    var _OM=window._p17OfficeMissing;   // ver.20261201.03: 「本店と同じ」を外したのに未入力
+    if(_OM) items.push({t:'事業所「'+_OM.name+'」の'+_OM.items.join('・')+'は「本店と同じ」を外していますが未入力のため、本店（共通）の値で作りました。O-Linkか案シスの別紙の「'+_OM.name+'」タブで入力してください', go:'_p17GoBessi()'});
     var _OK=(window._p17OfficeKinds||[]).map(function(k){ return {support_managers:'支援責任者名簿',support_staff:'支援担当者名簿',interpreters:'通訳者名簿'}[k]; });
     if(_OR) items.push({t:'別紙の'+_OK.join('・')+'は、事業所「'+_OR+'」の名簿で作りました（ほかは本店（共通）の名簿）', go:'_p17GoBessi()', info:1});
     var _kk={mgrs:'support_managers',staff:'support_staff',interp:'interpreters'};
