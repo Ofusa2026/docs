@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.27</div>
+    <div class="ver">ver.20261201.28</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2991,7 +2991,7 @@ if(!window._selectCaseListenerAdded){
     var cands=sameCompanyCases(info);
     var peopleHtml=cands.length?'<div style="font-size:14px;font-weight:700;">一緒に確認してもらう人（同じ会社）</div><div style="display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">'
       +cands.map(function(c){ var ck=rev?((rev.case_ids||[]).indexOf(String(c.r.id))>=0):c.same; return '<label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-person="'+esc(c.r.id)+'"'+(ck?' checked':'')+'>'+esc(c.r.applicant||'')+'　<span style="color:#64748b">'+esc(c.r.name||'')+'</span></label>'; }).join('')
-      +'</div><div style="font-size:12px;color:#64748b;">1人目（今開いている人）の書類を見てもらい、ほかの人と違う欄は黄色で囲みます。'+(rev?'前回のリンクと同じ人にチェックしています。':'同じ案件名の人に最初からチェックしています。')+'<b>言語（訳）が違う人は一緒にしないでください</b>（訳は1人目の言語で出ます）。</div>':'';
+      +'</div><div style="font-size:12px;color:#64748b;">1人目（今開いている人）の書類を見てもらい、ほかの人と違う欄は黄色で囲みます。'+(rev?'前回のリンクと同じ人にチェックしています。':'同じ案件名の人に最初からチェックしています。')+'国籍（言語）がちがう人も一緒に送れます。企業の画面は1人目の言語で出て、ほかの人は人ごとに違う欄（左の表）だけ見てもらいます（反映はそれぞれの人の言語の1-6で行います）。</div>':'';
     var tpls=await loadTpls((opt&&opt.revisionOf)?'revision':'first');
     var refTpls=rev?await loadTpls('refuse'):[];
     var tplSel='<label style="font-size:13px;">案内文のテンプレート <select id="rvTpl">'+tpls.map(function(t,i){ return '<option value="'+i+'"'+(t.is_default?' selected':'')+'>'+esc(t.name)+'</option>'; }).join('')+'</select></label>';
@@ -3032,6 +3032,7 @@ if(!window._selectCaseListenerAdded){
         var snap=await RV.buildSnapshot(info, locks, others);
         if(rev){ snap.version=(rev.version||1)+1; snap.prevChanges=(rev._applied||[]).slice(); await RV.addManualDiff(snap, rev.id); var sn=box.querySelector('#rvStaffNote'); snap.staffNote=sn?sn.value.trim():''; snap.refused=readRefused(box, rev); }
         var lang=snap.meta.lang;
+        try{ var _pm=snap._peopleMap||{}, _ids=Object.keys(_pm).map(function(k){ return _pm[k]; }); if(_ids.length>1){ var _lm=await RV.caseLangs(_ids), _ls={}; _ids.forEach(function(x){ _ls[_lm[x]||lang]=1; }); if(Object.keys(_ls).length>1){ snap.meta.mixedLang=Object.keys(_ls); } } }catch(_ml){}
         var pmap=snap._peopleMap||{}; delete snap._peopleMap;
         var days=+box.querySelector('#rvDays').value||10;
         var row=await sb('doc_reviews', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ version: snap.version||1, parent_id: rev?rev.id:null, case_ids: Object.keys(pmap).map(function(k){ return pmap[k]; }), people_map: pmap, case_id:String(info.caseId), company_id:String(info.companyId||''), doc:'1_6', lang:lang, snapshot:snap, expires_at:new Date(Date.now()+days*864e5).toISOString() }) });
@@ -3161,6 +3162,16 @@ if(!window._selectCaseListenerAdded){
     try{ if(window.opener && !window.opener.closed && /\/anken\//.test(window.opener.location.href)){ window.opener.focus(); window.close(); return; } }catch(e){}
     try{ if(window.opener && !window.opener.closed){ window.opener.focus(); window.close(); return; } }catch(e){}
     location.href='https://ofusa2026.github.io/anken/'; };
+  /* ver.20261201.28: 国籍がちがう人も1本のリンクで確認できるように。反映は、その人の言語の1-6で行う */
+  RV.langFromNat = function(nat){ var n=String(nat||'').normalize('NFKC').toUpperCase().replace(/\s/g,''); if(!n||/確認中|その他/.test(n)) return null;
+    if(/ベトナム|VIETNAM|VIET/.test(n)) return 'vi'; if(/インドネシア|INDONESIA/.test(n)) return 'id'; if(/ミ[ャヤ]ンマ|ビルマ|MYANMAR|BURMA/.test(n)) return 'my'; if(/ネパール|NEPAL/.test(n)) return 'ne';
+    if(/カンボジア|CAMBODIA|KHMER/.test(n)) return 'km'; if(/中国|台湾|CHINA|CHINESE|TAIWAN/.test(n)) return 'zh'; if(/韓国|大韓民国|KOREA/.test(n)) return 'ko'; if(/タイ|THAI/.test(n)) return 'th';
+    if(/モンゴル|MONGOL/.test(n)) return 'mn'; if(/スリランカ|SRILANKA|SRI-LANKA|シンハラ|SINHALA/.test(n)) return 'si'; if(/フィリピン|PHILIPPINE|FILIPINO|タガログ|TAGALOG/.test(n)) return 'tl'; return 'en'; };
+  RV.caseLangs = async function(ids){ var out={}; ids=(ids||[]).filter(Boolean); if(!ids.length) return out;
+    try{ var rows=await sb('cases?select=id,nationality&id=in.('+ids.map(function(x){ return '"'+String(x).replace(/"/g,'')+'"'; }).join(',')+')'); (rows||[]).forEach(function(r){ out[r.id]=RV.langFromNat(r.nationality); }); }catch(e){} return out; };
+  RV.pageLang = function(){ return ((location.pathname.split('/').pop()||'').match(/^1_6_([a-z]+)\.html$/)||[])[1]||'id'; };
+  RV.pageFor = function(l){ return location.pathname.replace(/1_6(_[a-z]+)?\.html$/, '1_6'+((l&&l!=='id')?'_'+l:'')+'.html'); };
+  RV.langName = function(l){ return ({id:'インドネシア語',vi:'ベトナム語',my:'ミャンマー語',ne:'ネパール語',km:'クメール語',zh:'中国語',ko:'韓国語',th:'タイ語',mn:'モンゴル語',si:'シンハラ語',tl:'タガログ語',en:'英語'})[l]||l; };
   RV.lockGuard = function(r, ch){
     var sv=r&&r.snap_vars, sl=(r&&r.snap_locks)||{};
     if(!sv || typeof sv!=='object') return { ok:ch, bad:[] };   // 控えが読めないときは今までどおり（全部出す）
@@ -3176,6 +3187,7 @@ if(!window._selectCaseListenerAdded){
     var old=document.getElementById('rvAnsBar'); if(old) old.remove();
     var rows; try{ rows=await sb('doc_reviews?select=id,token,status,version,answers,answered_at,applied_cases,case_ids,people_map,ai_judge,refused,snap_locks:snapshot->locks,snap_vars:snapshot->vars&doc=eq.1_6&status=eq.answered&case_ids=cs.%7B'+encodeURIComponent(info.caseId)+'%7D&order=answered_at.desc&limit=1'); }catch(e){ return; }
     var r=rows&&rows[0]; if(!r||!r.answers) return;
+    if(/[?&]rvApply=/.test(location.search)){ try{ var lm0=await RV.caseLangs([info.caseId]), cl=lm0[String(info.caseId)]; if(cl && cl!==RV.pageLang()){ if(typeof showToast==='function') showToast('🌐 この人は'+RV.langName(cl)+'なので、'+RV.langName(cl)+'の1-6で開き直します'); setTimeout(function(){ location.replace(RV.pageFor(cl)+location.search); },600); return; } }catch(_l){} }
     if((r.applied_cases||[]).indexOf(String(info.caseId))>=0) return;
     var me=String(info.caseId);
     var a=r.answers, cf=a.confirms||{}, pm=r.people_map||{}, toCase=function(w){ return pm[w]||w; },
@@ -3261,7 +3273,7 @@ if(!window._selectCaseListenerAdded){
       var _am=String((r.answers||{}).memo||'').trim();   // ver.20261201.09: メモがあれば、修正版／サインへ進む前に確認
       var rvb=box.querySelector('#rvRev'); if(rvb) rvb.onclick=async function(){ if(!(await RV.memoGate(_am, '修正版の確認リンクを送る前に'))) return; box.remove(); r._applied=ch; r.applied_cases=done; RV.openIssue({ revisionOf:r }); };
       var nrb=box.querySelector('#rvNoRev'); if(nrb) nrb.onclick=async function(){ if(!(await RV.memoGate(_am, 'サインへ進む前に'))) return; box.remove(); RV.toSignNoRev(r.case_ids||[me]); };   // ver.20261201.06
-      var npb=box.querySelector('#rvNextP'); if(npb) npb.onclick=function(){ location.href=location.pathname+'?caseId='+encodeURIComponent(left[0])+'&rvApply='+encodeURIComponent(r.id); };   // ver.20261201.08: 一緒に確認した次の人へ
+      var npb=box.querySelector('#rvNextP'); if(npb) npb.onclick=async function(){ var lm=await RV.caseLangs([left[0]]), nl=lm[left[0]]; location.href=(nl?RV.pageFor(nl):location.pathname)+'?caseId='+encodeURIComponent(left[0])+'&rvApply='+encodeURIComponent(r.id); };   // ver.20261201.08: 一緒に確認した次の人へ
       var fwb=box.querySelector('#rvFwGo'); if(fwb) fwb.onclick=function(){ box.remove(); r._applied=ch; r.applied_cases=done; RV.followBar(r, me, { memo:String((r.answers||{}).memo||'').trim() }); };
     };
   };
@@ -3492,7 +3504,7 @@ if(!window._selectCaseListenerAdded){
     root.querySelector('#rvZi').onclick=function(){ root._rvUserZ=1; z=Math.min(2.5,z+(MOB?0.1:0.15)); setZ(); }; root.querySelector('#rvZo').onclick=function(){ root._rvUserZ=1; z=Math.max(MOB?0.25:0.7,z-(MOB?0.1:0.15)); setZ(); };
     window.addEventListener('resize',function(){ clearTimeout(root._rvFit); root._rvFit=setTimeout(fit,150); });
     var docs=root.querySelector('#rvDocs');
-    var jaKey='rv_ja_'+TOKEN, jaCb=root.querySelector('#rvJa'); try{ jaCb.checked=localStorage.getItem(jaKey)==='1'; }catch(e){}
+    var jaKey='rv_ja_'+TOKEN, jaCb=root.querySelector('#rvJa'); try{ var jv=localStorage.getItem(jaKey); jaCb.checked = jv==='1'; }catch(e){}
     var applyJa=function(){ root.classList.toggle('rv-jaonly', jaCb.checked); try{ localStorage.setItem(jaKey, jaCb.checked?'1':'0'); }catch(e){} };
     jaCb.onchange=applyJa; applyJa();
     root.querySelector('#rvPrint').onclick=function(){ window.print(); };
