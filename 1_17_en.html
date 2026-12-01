@@ -558,7 +558,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261130.04</div>
+    <div class="ver">ver.20261201.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2567,6 +2567,7 @@ async function loadFromDB(passedInfo){
   if(!info||!info.caseId) return;
   window._p17DefUsed = []; window._p17HouseDef = []; window._p17Att = null; window._p17AttOrg = ''; window._p17ExInterp = []; window._p17MgrReal = null; window._p17OfficeNote = null;   // ver.20261105.11: 前の案件の名簿を持ち越さない
   window._p17OfficeRoster = null;   // ver.20261130.04: どの事業所の名簿で作ったか
+  window._p17OfficeContact = null;  // ver.20261201.01: 事業所の対応時間・相談方法
   var caseId=info.caseId, companyId=info.companyId, companyName=info.companyName;
   var _s=function(id,val){var e=document.getElementById(id); if(e&&val!=null&&val!=='') e.value=val;};
   /* ver.20261013.02: 住所文字列を 都道府県／市区町村／以降 に分割（1_17.html Word版 splitAddress と同一仕様） */
@@ -2823,7 +2824,7 @@ async function loadFromDB(passedInfo){
         _s('es_soOfficeTel', _off.officeTel||so.tel);
         try{ _p17ApplyOffice(so, _off, _s); }catch(_oe){ console.warn('[1-17 事業所の名簿]', _oe); }   // ver.20261130.02〜.03: 選んだ事業所の支援責任者・担当者・通訳者・人数
         // ver.20261029.03: 登録支援機関のヒアリング回答（対応時間・相談方法・定期面談など）
-        try{ await _p17Hearing(so, _s); }catch(e){ console.warn('[1-17 ヒアリング]', e); }
+        try{ await _p17Hearing(_p17SoOffice(so, _off), _s); }catch(e){ console.warn('[1-17 ヒアリング]', e); }   // ver.20261201.01: 選んだ事業所の対応時間・相談方法・緊急時対応を重ねる
       }}catch(e){ console.warn('[1-17] 登録支援機関の取得に失敗:', e); }
     }
     // ver.20261020.03: 自社支援（案件の登録支援機関が空欄）は、支援責任者を所属機関の「🤝 自社支援」から入れる
@@ -2875,6 +2876,33 @@ function _p17HouseFill(ha, HP, C, T){
    ・対応時間は登録支援機関により extra.supportHours と extra.hours の2通りで保存されているので両方読む。
    ・ベトナム語の言語別設定（support_org_by_language, language_code='vi'）に値があればそちらを優先する。
    ・チェック欄は _p17Check に入れる（本文は描画のたびに作り直すため）。 */
+/* ver.20261201.01: 事業所ごとの対応時間・相談方法・緊急時対応。support_orgs.offices[i] の
+     hours（{mon:{from,to,none},…,hol}）／consultMethods・emergencyContact（{f2f,tel,mail,other,telNo,mailAddr}）
+   に入っている項目だけ、機関全体（extra）の値に重ねる。事業所が2件以上の機関だけ（名簿と同じ）。 */
+function _p17SoOffice(so, off){
+  window._p17OfficeContact = null;
+  if(!so || !off || !(Array.isArray(so.offices) && so.offices.length >= 2)) return so;
+  var has = function(o){ return !!o && typeof o==='object' && Object.keys(o).some(function(k){ var v=o[k]; return v===true || (typeof v==='string' && v.trim()) || (v && typeof v==='object' && Object.keys(v).some(function(kk){ var x=v[kk]; return x===true || (typeof x==='string' && x.trim()); })); }); };
+  var ex = Object.assign({}, so.extra || {}), used = [];
+  if(has(off.hours)){
+    var base = (ex.hours && typeof ex.hours==='object' && Object.keys(ex.hours).length) ? ex.hours : (ex.supportHours || {});
+    var H = Object.assign({}, base);
+    Object.keys(off.hours).forEach(function(d){ var x=off.hours[d]||{}; if(x.none===true || x.from || x.to) H[d]=x; });
+    ex.hours = H; used.push('対応時間');
+  }
+  ['consultMethods','emergencyContact'].forEach(function(k){
+    var o = off[k]; if(!has(o)) return;
+    var m = Object.assign({}, ex[k] || {});
+    Object.keys(o).forEach(function(kk){ var v=o[kk]; if(v===true || v===false || (typeof v==='string' && v.trim())) m[kk]=v; });
+    if(String(o.telNo||'').trim() && o.tel!==false) m.tel = true;
+    if(String(o.mailAddr||'').trim() && o.mail!==false) m.mail = true;
+    ex[k] = m; used.push(k==='consultMethods' ? '相談方法' : '緊急時対応');
+  });
+  if(!used.length) return so;
+  var _onm = String(off.officeName||'').trim(), _dup = so.offices.filter(function(x){ return String((x||{}).officeName||'').trim()===_onm; }).length>1;
+  window._p17OfficeContact = { name: (_onm||'選んだ事業所') + (_dup && (off.officeCity||off.officePref) ? '（'+String(off.officeCity||off.officePref).trim()+'）' : ''), items: used };
+  return Object.assign({}, so, { extra: ex });
+}
 async function _p17Hearing(so, _s){
   var ex = (so && so.extra) || {};
   var lo = null;
@@ -3617,6 +3645,8 @@ function _p17TodoItems(){
     var d=_p17BessiData();
     /* ver.20261130.04: 事業所の名簿で作るときは、どの事業所の名簿かを出し、足りない名簿はその事業所の名簿で直すように知らせる */
     var _OR=window._p17OfficeRoster;
+    var _OC=window._p17OfficeContact;   // ver.20261201.01
+    if(_OC) items.push({t:_OC.items.join('・')+'は、事業所「'+_OC.name+'」の値で作りました', go:"_p17GoField('es_cmTel')", info:1});
     if(_OR) items.push({t:'別紙の名簿は、事業所「'+_OR+'」の名簿で作りました（O-Linkの別紙情報の事業所タブ）', go:'_p17GoBessi()', info:1});
     [['mgrs','支援責任者'],['staff','支援担当者'],['interp','通訳者']].forEach(function(k){ if(!d[k[0]].length) items.push({t: _OR ? ('事業所「'+_OR+'」の'+k[1]+'名簿に'+(k[0]==='interp'?'この書類の言語の通訳者が':'')+'いません（手書き）。O-Linkの別紙情報の「'+_OR+'」タブで追加してください') : ('別紙の'+k[1]+'名簿が未登録（手書き）'), go:'_p17GoBessi()'}); });
     if(d.fb.mgr)    items.push({t:'別紙の支援責任者は案シスの支援責任者で代わりに記載', go:'_p17GoBessi()', info:1});
