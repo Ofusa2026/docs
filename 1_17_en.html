@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261201.04</div>
+    <div class="ver">ver.20261201.05</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3126,7 +3126,8 @@ async function _p17Hearing(so, _s){
     var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
     if(g('es_symY')||g('es_symM')||g('es_symD')) return;
     /* ver.20261130.02: 企業が協力確認書の案内を確認した日（cases.kyoryoku_ack_date）があれば、それを確認日にする（作成日にはついて動かない） */
-    var ka=String((_p17KyoMulti() && _p17KyoMaxHp())||window._p17KyoAck||_p17KyoHp()||'').match(/^(\d{4})-(\d{2})-(\d{2})/);   // ver.20261130.03: 案件の確認日が無ければ、案シスにある事業所の市区町村の確認日
+    var ka=String((_p17KyoMulti() && _p17KyoMaxHp())||_p17KyoHp()||window._p17KyoAck||'').match(   // ver.20261201.05: その人の就業先の市区町村の確認日を先に（複数人まとめて答えたとき、案件の確認日は全員分のいちばん新しい日になるため）
+      /^(\d{4})-(\d{2})-(\d{2})/);   // ver.20261130.03: 案件の確認日が無ければ、案シスにある事業所の市区町村の確認日
     if(ka){ ['Y','M','D'].forEach(function(k,i){ var e=document.getElementById('es_sym'+k); if(e){ e.value=String(parseInt(ka[i+1],10)); delete e.dataset.symAuto; } }); window._p17SymKyo=[+ka[1],+ka[2],+ka[3]].join('-'); return; }   // ver.20261130.09: 案シス・押印リンクの日付から入れたしるし
     var y=g('es_createY'), m=g('es_createM'), d=g('es_createD'); if(!y) return;
     ['Y','M','D'].forEach(function(k,i){ var e=document.getElementById('es_sym'+k); if(e){ e.value=[y,m,d][i]; e.dataset.symAuto='1'; } });
