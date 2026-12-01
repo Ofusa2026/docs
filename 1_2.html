@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 分野参考様式第１－２号　介護分野における業務を行わせる事業所の概要書</div>
-    <div class="ver">ver.20261201.01</div>
+    <div class="ver">ver.20261201.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -51,6 +51,7 @@
   </div>
   <div class="fp-inner">
     <div id="kgSrc" style="display:none;font-size:10.5px;line-height:1.5;border-radius:6px;padding:6px 8px;margin-bottom:8px;"></div>
+    <div id="kgWarn" style="display:none;font-size:10.5px;line-height:1.6;border-radius:6px;padding:6px 8px;margin-bottom:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;"></div>
     <div class="fs"><div class="fs-title">基本情報</div>
       <div class="fg"><label>書類作成日</label><input id="f_docDate" oninput="p()"></div>
       <div class="fg"><label>作成責任者</label><input id="f_author" oninput="p()"></div>
@@ -92,7 +93,25 @@ function _k12Total(){
   return String(a.reduce((s,x)=>s+(parseInt(x.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)),10)||0),0));
 }
 function _k12n(id){ return f(id); }
+// ver.20261201.02: 印刷に出ない注意（左の欄の上）：人数の枠・計と内訳のずれ
+function _k12Num(x){ x=String(x==null?'':x).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim(); return x===''?null:(parseInt(x,10)||0); }
+function _k12Warn(){
+  const el=document.getElementById('kgWarn'); if(!el) return;
+  const w=[], ssw=_k12Num(v('f_ssw1')), tin=_k12Num(v('f_total'));
+  const parts=['f_jp','f_epa','f_kaigo','f_mibun'].map(id=>_k12Num(v(id)));
+  const anyPart=parts.some(x=>x!==null), sum=parts.reduce((a,x)=>a+(x||0),0);
+  if(tin!==null && anyPart && tin!==sum) w.push('③の計（'+tin+'人）と内訳の合計（'+sum+'人）が違います。どちらかを直してください。');
+  const tot = tin!==null ? tin : (anyPart ? sum : null);
+  if(tot!==null && tot===0) w.push('日本人等の常勤の介護職員が0人です。1号特定技能外国人は受け入れられません。');
+  if(ssw!==null && tot!==null && tot>0){
+    const app=String(window._k12App||''), kou=/更新/.test(app), known=/更新|認定|変更/.test(app);
+    const n = kou ? ssw : ssw+1;
+    if(n>tot) w.push('1号特定技能外国人の数'+(kou?'（'+ssw+'人・更新の方を含む）':'（'+ssw+'人＋今回の方1人＝'+n+'人）')+'が、日本人等の常勤の介護職員の数（'+tot+'人）を超えます。人数の枠を確認してください。'+(known?'':'<br><span style="color:#888;">※申請種別が分からないため、今回の方を1人足して判定しています（更新なら足しません）。</span>'));
+  }
+  el.innerHTML=w.map(x=>'⚠️ '+x).join('<br>'); el.style.display=w.length?'':'none';
+}
 function p(){
+  try{ _k12Warn(); }catch(e){}
   if(_editMode) return;
   const w=document.getElementById('pageArea'); if(!w) return;
   const tot=_k12Total();
@@ -193,8 +212,9 @@ async function loadFromDB(passedInfo){
   const {caseId}=info;
   window._k12Cands=[]; window._k12Upd='';
   try{
-    const cases=await sb('cases?select=id,applicant,company,company_id,emp_set_idx&id=eq.'+caseId);
+    const cases=await sb('cases?select=id,applicant,company,company_id,emp_set_idx,app_type&id=eq.'+caseId);
     const cas=cases&&cases[0];
+    window._k12App=(cas&&cas.app_type)||info.appType||'';
     const coId=(cas&&cas.company_id)||info.companyId||'';
     const coName=(cas&&cas.company)||info.companyName||'';
     const cosel='companies?select=id,name,author_name,author_title,emp_sets';
