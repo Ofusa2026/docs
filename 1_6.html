@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.02</div>
+    <div class="ver">ver.20261201.03</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2851,7 +2851,7 @@ if(!window._selectCaseListenerAdded){
         pref: pref, minWage: pref ? window.OFUSA_MIN_WAGE[pref] : null, title: title.replace(/^📄\s*/,''), lang: lang } };
   };
   var TPL_DEF={ first:'{会社名} ご担当者様\n\n{対象者}さんの申請に向けて、雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）ができましたので、ご確認をお願いします。\n変更したいところがあれば「変更箇所」にチェックを付けて、どう変わるかをご入力ください。{複数人の一文}\n\n{URL}\n\n{期限}までにご回答をお願いいたします。',
-    revision:'{会社名} ご担当者様\n\nご確認ありがとうございました。\nいただいたご依頼をもとに、{対象者}さんの雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を直しました。\n\n【直したところ】\n{直したところ}{担当者からのご連絡}\n\n下記のリンクから、直した内容をもう一度ご確認ください。前回から変わった欄は緑の枠で表示しています。\n問題なければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n※前回お送りしたリンクは使えなくなりました。' };
+    revision:'{会社名} ご担当者様\n\nご確認ありがとうございました。\nいただいたご依頼をもとに、{対象者}さんの雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を直しました。\n\n【直したところ】\n{直したところ}{反映できなかったところ}{担当者からのご連絡}\n\n下記のリンクから、直した内容をもう一度ご確認ください。前回から変わった欄は緑の枠で表示しています。\n問題なければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n※前回お送りしたリンクは使えなくなりました。' };
   async function loadTpls(kind){ try{ var r=await sb('doc_review_templates?select=id,name,body,is_default&active=eq.true&kind=eq.'+kind+'&order=sort'); if(r&&r.length) return r; }catch(e){} return [{ id:'def', name:'標準', body:TPL_DEF[kind], is_default:true }]; }
   function fillTpl(body,o){ return String(body).replace(/\{([^{}]+)\}/g,function(m,k){ return (k in o)?o[k]:m; }); }
   /* タスクを完了にするか聞く（1-6作成＝1、修正＝11）。依頼〜確認のものだけ */
@@ -2915,6 +2915,7 @@ if(!window._selectCaseListenerAdded){
       +cands.map(function(c){ var ck=rev?((rev.case_ids||[]).indexOf(String(c.r.id))>=0):c.same; return '<label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-person="'+esc(c.r.id)+'"'+(ck?' checked':'')+'>'+esc(c.r.applicant||'')+'　<span style="color:#64748b">'+esc(c.r.name||'')+'</span></label>'; }).join('')
       +'</div><div style="font-size:12px;color:#64748b;">1人目（今開いている人）の書類を見てもらい、ほかの人と違う欄は黄色で囲みます。'+(rev?'前回のリンクと同じ人にチェックしています。':'同じ案件名の人に最初からチェックしています。')+'<b>言語（訳）が違う人は一緒にしないでください</b>（訳は1人目の言語で出ます）。</div>':'';
     var tpls=await loadTpls((opt&&opt.revisionOf)?'revision':'first');
+    var refTpls=rev?await loadTpls('refuse'):[];
     var tplSel='<label style="font-size:13px;">案内文のテンプレート <select id="rvTpl">'+tpls.map(function(t,i){ return '<option value="'+i+'"'+(t.is_default?' selected':'')+'>'+esc(t.name)+'</option>'; }).join('')+'</select></label>';
     var box=document.createElement('div'); box.id='rvIssue';
     box.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(15,32,64,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;';
@@ -2922,7 +2923,8 @@ if(!window._selectCaseListenerAdded){
     box.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:12px;">'
       +'<h2 style="margin:0;font-size:18px;">'+(rev?'🔁 修正版の確認リンクを作る（第'+((rev.version||1)+1)+'版）':'🔗 1-5・1-6 確認リンクを作る')+'</h2>'
       +(rev?'<div style="font-size:13px;line-height:1.7;background:#f0fdf4;border-radius:8px;padding:8px 10px;">反映した変更：'+esc((rev._applied||[]).map(function(c){ return c.label+' → '+(c.afterLabel||c.after); }).join('、')||'なし')+'<br>企業の画面では、変わった欄を緑の枠で見せます。まだ回答していない前のリンクは使えなくなります。</div>'
-        +'<label style="font-size:13px;">担当者からのご連絡（任意・企業の画面と案内文に出ます）<textarea id="rvStaffNote" rows="3" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" placeholder="例：月給18万円のご依頼は、愛知県の最低賃金を下回るため反映していません。">'+esc(refusedNote(rev))+'</textarea></label>':'')
+        +refusedEditor(rev, refTpls)
+        +'<label style="font-size:13px;">担当者からのご連絡（任意・企業の画面と案内文に出ます）<textarea id="rvStaffNote" rows="2" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" placeholder="ほかに伝えたいことがあれば"></textarea></label>':'')
       +'<p style="margin:0;font-size:13px;color:#475569;line-height:1.7;">今の1-5号・1-6号（この画面の内容）をそのまま企業に見せます。企業は「変更箇所」にチェックして、どう変わるかを入れて返します。<br>氏名・所属機関名・作成日・分野・雇用契約期間・自動計算の欄・法定の欄は、いつも変更できません。</p>'
       +'<div style="font-size:14px;font-weight:700;">企業に変更させない項目（🔒にチェック）</div><div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'
       +peopleHtml
@@ -2939,7 +2941,7 @@ if(!window._selectCaseListenerAdded){
         var others=[]; box.querySelectorAll('[data-person]').forEach(function(c){ if(c.checked){ var r=(window._allCases||[]).filter(function(x){ return String(x.id)===c.getAttribute('data-person'); })[0]; if(r) others.push(r); } });
         if(others.length) btn.textContent='ほかの'+others.length+'人の書類を読んでいます…';
         var snap=await RV.buildSnapshot(info, locks, others);
-        if(rev){ snap.version=(rev.version||1)+1; snap.prevChanges=rev._applied||[]; var sn=box.querySelector('#rvStaffNote'); snap.staffNote=sn?sn.value.trim():''; }
+        if(rev){ snap.version=(rev.version||1)+1; snap.prevChanges=rev._applied||[]; var sn=box.querySelector('#rvStaffNote'); snap.staffNote=sn?sn.value.trim():''; snap.refused=readRefused(box, rev); }
         var lang=snap.meta.lang;
         var pmap=snap._peopleMap||{}; delete snap._peopleMap;
         var days=+box.querySelector('#rvDays').value||10;
@@ -2953,7 +2955,9 @@ if(!window._selectCaseListenerAdded){
         var msg=fillTpl(tp.body,{ '会社名':snap.meta.company||'', '対象者':nm, 'URL':url, '期限':due,
           '複数人の一文': snap.people.length>1?'\n人ごとに違う賃金・控除・就業先は黄色で囲んでいます。':'',
           '直したところ': (snap.prevChanges||[]).map(function(c){ return '・'+c.label+'：'+c.before+' → '+(c.afterLabel||c.after)+(c.whoLabel&&c.who!=='all'?'（'+c.whoLabel+'さん）':''); }).join('\n')||'・なし',
+          '反映できなかったところ': refusedBlock(snap.refused),
           '担当者からのご連絡': snap.staffNote?'\n\n【担当者からのご連絡】\n'+snap.staffNote:'' });
+        if((snap.refused||[]).length && !/\{反映できなかったところ\}/.test(tp.body)){ var blk=refusedBlock(snap.refused); msg=msg.indexOf('【担当者からのご連絡】')>=0 ? msg.replace('【担当者からのご連絡】', blk.trim()+'\n\n【担当者からのご連絡】') : msg.replace(url, blk.trim()+'\n\n'+url); }
         box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">✅ 確認リンクを作りました</h2>'
           +'<input readonly value="'+esc(url)+'" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;">'
           +'<textarea readonly rows="9" style="width:100%;padding:8px;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;">'+esc(msg)+'</textarea>'
@@ -3068,6 +3072,18 @@ if(!window._selectCaseListenerAdded){
   function ajItem(r,c){ var a=ajOf(r); if(!a) return null; var i=((r.answers&&r.answers.changes)||[]).indexOf(c); return a.items.filter(function(x){ return x.i===i; })[0]||null; }
   function ajBadge(r,c){ var j=ajItem(r,c); if(!j) return ''; var m={ ok:['✅','#166534'], ng:['⛔','#b91c1c'], check:['⚠','#92400e'] }[j.v]||['⚠','#92400e']; return '<span title="AI判定" style="color:'+m[1]+';font-weight:700;margin-right:3px">'+m[0]+'</span>'; }
   function ajReason(r,c){ var j=ajItem(r,c); return j&&j.v!=='ok'&&j.r?'<div style="font-size:12px;color:'+(j.v==='ng'?'#b91c1c':'#92400e')+';">🤖 '+esc(j.r)+'</div>':''; }
+  function refusedEditor(rev, tpls){ var l=(rev&&rev._refused)||[]; if(!l.length) return '';
+    var opts='<option value="">理由のひな形…</option>'+(tpls||[]).map(function(t,i){ return '<option value="'+i+'">'+esc(t.name)+'</option>'; }).join('');
+    setTimeout(function(){ var bx=document.getElementById('rvIssue'); if(!bx) return; bx.querySelectorAll('[data-rtpl]').forEach(function(sel){ sel.onchange=function(){ var t=(tpls||[])[+this.value]; if(!t) return; var i=+this.dataset.rtpl, x=l[i], M=curMeta();
+      bx.querySelector('[data-rr="'+i+'"]').value=fillTpl(t.body,{ '対象者':x.who||((document.getElementById('applicantName')||{}).value||''), '項目':x.label, '変更点':x.after, '都道府県':M.pref||'', '最低賃金':M.minWage||'' }); this.value=''; }; }); },0);
+    return '<div style="font-size:14px;font-weight:700;color:#991b1b;">反映できなかったご依頼（理由を企業に伝えます）</div>'
+      +l.map(function(x,i){ return '<div style="background:#fef2f2;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px;"><label><input type="checkbox" data-rk="'+i+'" checked> ・'+esc(x.label)+'を「'+esc(x.after)+'」に'+(x.who?'（'+esc(x.who)+'さん）':'')+'</label>'
+        +'<textarea data-rr="'+i+'" rows="2" style="width:100%;padding:6px;border:1px solid #fca5a5;border-radius:6px;font-size:13px;" placeholder="反映できない理由">'+esc(x.reason||'')+'</textarea>'
+        +'<select data-rtpl="'+i+'" style="align-self:flex-start;font-size:12px;">'+opts+'</select></div>'; }).join('')
+      +'<div style="font-size:12px;color:#64748b;">チェックした依頼は、企業の画面（赤い枠）と案内文に「反映できなかったご依頼」として理由つきで出ます。</div>'; }
+  function refusedBlock(l){ l=l||[]; if(!l.length) return ''; return '\n\n【反映できなかったご依頼】\n'+l.map(function(x){ return '・'+x.label+'を「'+x.after+'」に'+(x.who?'（'+x.who+'さん）':'')+'\n　→ '+(x.reason||'対応できない内容のため、反映しておりません。'); }).join('\n'); }
+  function curMeta(){ var g=function(id){ var e=document.getElementById(id); return e?String(e.value||''):''; }; var pref=''; [g('es_officeAddress'),g('es_orgAddress')].forEach(function(addr){ Object.keys(window.OFUSA_MIN_WAGE||{}).forEach(function(k){ if(!pref && addr.indexOf(k)>=0) pref=k; }); }); return { pref:pref, minWage: pref&&window.OFUSA_MIN_WAGE?window.OFUSA_MIN_WAGE[pref]:'' }; }
+  function readRefused(box, rev){ var l=(rev&&rev._refused)||[]; return l.map(function(x,i){ var c=box.querySelector('[data-rk="'+i+'"]'); if(c&&!c.checked) return null; var t=box.querySelector('[data-rr="'+i+'"]'); return { key:x.key, label:x.label, after:x.after, who:x.who||'', reason:(t?t.value.trim():x.reason)||'' }; }).filter(Boolean); }
   function refusedNote(rev){ var l=(rev&&rev._refused)||[]; if(!l.length) return ''; return l.map(function(x){ return '・'+x.label+'を「'+x.after+'」にするご依頼は反映していません'+(x.who?'（'+x.who+'さん）':'')+'。'+(x.reason?'理由：'+x.reason:''); }).join('\n'); }
   function setVal(id,v){ var e=document.getElementById(id); if(!e||v==null) return; e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }
   function setCb(ids,on){ window.cbState=window.cbState||{}; ids.forEach(function(id){ window.cbState[id]=on; window.cbState[id+'_id']=on; }); }
@@ -3139,6 +3155,7 @@ if(!window._selectCaseListenerAdded){
     +'.rv-warn{font-size:13px;color:#7a3e00;background:#fbe7cf;border-radius:6px;padding:6px 8px;line-height:1.6}'
     +'.rv-diff{box-shadow:0 0 0 3px #facc15;background:rgba(253,224,71,.35)!important;pointer-events:auto;position:relative;border-radius:3px}'
     +'.rv-dtag{position:absolute;left:100%;top:-9px;margin-left:2px;white-space:nowrap;background:#facc15;color:#422006;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
+    +'.rv-ref{box-shadow:0 0 0 3px #dc2626;background:rgba(220,38,38,.10)!important;position:relative;border-radius:3px}.rv-rtag{position:absolute;left:100%;top:100%;margin-left:2px;background:#dc2626;color:#fff;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;white-space:nowrap;z-index:4}'
     +'.rv-chg{box-shadow:0 0 0 3px #22c55e;background:rgba(34,197,94,.18)!important;position:relative;border-radius:3px}'
     +'.rv-ctag{position:absolute;left:100%;bottom:100%;margin-left:2px;white-space:nowrap;background:#16a34a;color:#fff;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
     +'.rv-ptab{width:100%;border-collapse:collapse;font-size:13px}.rv-ptab th,.rv-ptab td{border-bottom:1px solid #eef0f4;padding:5px 4px;text-align:left;vertical-align:top}.rv-ptab th{color:#566070;font-weight:500}'
@@ -3202,6 +3219,9 @@ if(!window._selectCaseListenerAdded){
     docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!DIFF[b]||!YEL.test(b)) return; el.classList.add('rv-diff');
       if(!dseen[b]){ dseen[b]=1; var t=document.createElement('span'); t.className='rv-dtag'; t.textContent='人ごとに違う'; el.appendChild(t); }
       el.addEventListener('click',function(ev){ if(ev.target.closest('.rv-pill,.rv-inl')) return; setTimeout(function(){ toast(diffMsg(b)); },0); }); });
+    var REF={}; (SNAP.refused||[]).forEach(function(x){ if(x.key) REF[x.key]=x; }); var rseen={};
+    docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!REF[b]) return; el.classList.add('rv-ref'); if(!rseen[b]){ rseen[b]=1; var t=document.createElement('span'); t.className='rv-rtag'; t.textContent='✖反映不可'; el.appendChild(t); }
+      el.addEventListener('click',function(ev){ if(ev.target.closest('.rv-pill,.rv-inl')) return; setTimeout(function(){ toast('「'+REF[b].after+'」へのご依頼は反映できませんでした。理由：'+(REF[b].reason||'対応できない内容のため')); },0); }); });
     var PREV={}; (SNAP.prevChanges||[]).forEach(function(c){ if(c.type==='var') PREV[c.key]=c; }); var cseen={};
     docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!PREV[b]) return; el.classList.add('rv-chg'); if(!cseen[b]){ cseen[b]=1; var t=document.createElement('span'); t.className='rv-ctag'; t.textContent='前回から変更'; el.appendChild(t); } });
     function confEl(el,g){ el.classList.add('rv-conf'); el.dataset.conf=g; CONF[g]=CONF[g]||{ title:'所定時間外労働・割増賃金率' }; el.addEventListener('click',function(){ toast('「所定時間外労働・割増賃金率」は、変更ではなく間違いがないかの確認をお願いしています。右の①でお答えください。'); }); }
@@ -3253,6 +3273,9 @@ if(!window._selectCaseListenerAdded){
       return '<div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:15px">'+esc(CONF[g].title)+'</b><span style="font-size:14px;color:#3b3f4a;line-height:1.7">書類の紫の枠（時間外労働の有無・割増賃金率）が、36協定や実際の働き方と合っているかご確認ください。</span>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="rv-btn '+(c==='ok'?'ok':'')+'" data-cf="'+g+'" data-v="ok">間違いありません</button><button class="rv-btn '+(c==='ng'?'ng':'')+'" data-cf="'+g+'" data-v="ng">間違いがある</button></div>'
         +(c==='ng'?'<textarea rows="3" data-cfn="'+g+'" placeholder="正しい内容を書いてください">'+esc(S.confNote[g]||'')+'</textarea>':'')+'</div>'; }).join('')+'</div>';
+    if((SNAP.refused||[]).length) h+='<div class="rv-card" style="border:2px solid #dc2626"><h2 style="color:#991b1b">反映できなかったご依頼（'+SNAP.refused.length+'件）</h2>'
+      +SNAP.refused.map(function(x){ return '<div style="font-size:14px;line-height:1.7;background:#fef2f2;border-radius:6px;padding:8px 10px">・'+esc(x.label)+'を「<b>'+esc(x.after)+'</b>」に'+(x.who?'（'+esc(x.who)+'さん）':'')+'<br><span style="color:#991b1b">理由：'+esc(x.reason||'対応できない内容のため、反映しておりません。')+'</span></div>'; }).join('')
+      +'<span style="font-size:13px;color:#566070">ご不明な点は担当者にご連絡ください。書類の赤い枠の欄です。</span></div>';
     if((SNAP.prevChanges||[]).length||SNAP.staffNote) h+='<div class="rv-card" style="border:2px solid #22c55e"><h2 style="color:#14532d">修正版（第'+(SNAP.version||2)+'版）：前回から変わった所</h2>'
       +(SNAP.prevChanges||[]).map(function(c){ return '<div style="font-size:14px;line-height:1.6">・'+esc((c.sec?c.sec+'｜':'')+c.label)+'：'+esc(c.before)+' → <b>'+esc(c.afterLabel||c.after)+'</b>'+(c.whoLabel&&c.who!=='all'?'（'+esc(c.whoLabel)+'）':'')+'</div>'; }).join('')
       +(SNAP.staffNote?'<div style="font-size:14px;line-height:1.7;background:#f0fdf4;border-radius:6px;padding:8px 10px;white-space:pre-line"><b>担当者からのご連絡</b>\n'+esc(SNAP.staffNote)+'</div>':'')
