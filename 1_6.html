@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.14</div>
+    <div class="ver">ver.20261201.15</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3400,7 +3400,8 @@ if(!window._selectCaseListenerAdded){
     +'#rvRoot.rv-m .rv-grip:before{content:"";position:absolute;top:4px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:#9aa3b5}'
     +'#rvRoot.rv-m input,#rvRoot.rv-m textarea,#rvRoot.rv-m select{font-size:16px!important}'
     +'#rvRoot.rv-m .rv-card{padding:12px}#rvRoot.rv-m .rv-btn{min-height:44px}'
-    +'.rv-docs .rv-tag{display:none}.rv-docs .rv-lock:hover>.rv-tag{display:block}'  /* ver.20261201.13: 🔒の札はふだん隠して、カーソルを当てたときだけ出す */
+    +'.rv-docs .rv-tag{display:none}.rv-docs .rv-lock:hover>.rv-tag{display:block}'
+    +'.rv-docs .rv-pick>.rv-pill{display:none}.rv-docs .rv-pick:hover>.rv-pill,.rv-docs .rv-pick.on>.rv-pill{display:inline-flex}.rv-docs .rv-pick{cursor:pointer}.rv-docs .rv-pick:hover{background:rgba(39,64,139,.10)!important}'  /* ver.20261201.15: 「☐ 変更箇所」が上の字にかぶるので、カーソルを当てたときだけ出す */  /* ver.20261201.13: 🔒の札はふだん隠して、カーソルを当てたときだけ出す */
     +'#rvRoot.rv-m .rv-toast{bottom:auto;top:64px}'
     +'.rv-sp{display:none}#rvRoot.rv-m .rv-sp{display:inline}#rvRoot.rv-m .rv-pc{display:none}'
     +'#rvRoot.rv-m .rv-head{flex-wrap:nowrap}#rvRoot.rv-m .rv-head>div{min-width:0}#rvRoot.rv-m .rv-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rvRoot.rv-m #rvZo,#rvRoot.rv-m #rvZi{min-height:36px;min-width:40px;padding:0 10px;flex:0 0 auto}';
@@ -3426,7 +3427,7 @@ if(!window._selectCaseListenerAdded){
     var answered=r.status==='answered'||r.status==='applied';
     root.innerHTML='<div class="rv-head"><div style="margin-right:auto"><b>雇用契約書・雇用条件書のご確認</b><small>'+esc(M.company)+' 御中　／　'+(PEOPLE.length>1?esc(PEOPLE.map(function(x){ return x.name; }).join('さん・'))+'さん（'+PEOPLE.length+'名。書類は'+esc(PEOPLE[0].name)+'さんのもの）':esc(M.applicant)+' さん')+'</small></div>'
       +'<button class="rv-btn" id="rvZo" aria-label="小さくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">−</button><button class="rv-btn" id="rvZi" aria-label="大きくする" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">＋</button></div>'
-      +'<div class="rv-band"><span class="rv-pc">変える所は「☐ 変更箇所」にチェック → すぐ下の枠に、どう変わるかを入力してください。</span><span class="rv-sp">変えたい欄（青い点線）を押すと、下に入力欄が開きます。＋で書類を大きくできます。</span>🔒の欄は理由があって変更できません（押すと理由が出ます）。'+(PEOPLE.length>1?'<br><span style="background:#fde047;padding:0 6px;border-radius:3px;font-weight:700">黄色の枠</span>は人ごとに違う賃金・控除・就業先です（押すと、人ごとの内容が出ます）。氏名・期間の違いは右の表をご覧ください。':'')+(answered?'<br><b>回答は受け付け済みです（送れるのは1回だけです）。内容を変えたいときは担当者にご連絡ください。</b>':'')+'</div>'
+      +'<div class="rv-band"><span class="rv-pc">変えたい欄（青い点線）を押すと、すぐ下に入力欄が開きます。どう変わるかを入力してください。</span><span class="rv-sp">変えたい欄（青い点線）を押すと、下に入力欄が開きます。＋で書類を大きくできます。</span>🔒の欄は理由があって変更できません（押すと理由が出ます）。'+(PEOPLE.length>1?'<br><span style="background:#fde047;padding:0 6px;border-radius:3px;font-weight:700">黄色の枠</span>は人ごとに違う賃金・控除・就業先です（押すと、人ごとの内容が出ます）。氏名・期間の違いは右の表をご覧ください。':'')+(answered?'<br><b>回答は受け付け済みです（送れるのは1回だけです）。内容を変えたいときは担当者にご連絡ください。</b>':'')+'</div>'
       +'<div class="rv-wrap"><div class="rv-docs" id="rvDocs"></div><aside class="rv-side" id="rvSide" aria-label="確認と変更依頼"></aside></div>';
     var z=1.15, MOB=false; var setZ=function(){ root.style.setProperty('--rvz', z); root.style.setProperty('--rvzi', (1/z).toFixed(3)); };
     var fit=function(){ var was=MOB; MOB=window.innerWidth<=760; root.classList.toggle('rv-m',MOB); var d=root.querySelector('#rvDocs .doc');
@@ -3481,8 +3482,10 @@ if(!window._selectCaseListenerAdded){
         var pill=document.createElement('label'); pill.className='rv-pill'; pill.innerHTML='<input type="checkbox" aria-label="'+esc(ITEMS[key].label)+'を変更箇所にする">変更箇所';
         pill.querySelector('input').addEventListener('change',function(){ if(S.locked){ this.checked=!this.checked; toast('回答は受け付け済みです。変更は担当者にご連絡ください'); return; } toggle(key,this.checked); }); el.appendChild(pill); ITEMS[key].first=el; }
       ITEMS[key].els.push(el);
-      el.addEventListener('click',function(ev){ var root=document.getElementById('rvRoot'); if(!root||!root.classList.contains('rv-m')) return; if(ev.target.closest('.rv-pill,.rv-inl')) return; ev.preventDefault(); ev.stopPropagation();
+      el.addEventListener('click',function(ev){ var root=document.getElementById('rvRoot'); if(!root) return; if(ev.target.closest('.rv-pill,.rv-inl')) return; ev.preventDefault(); ev.stopPropagation();
         if(S.locked){ toast('回答は受け付け済みです。変更は担当者にご連絡ください'); return; }
+        if(!root.classList.contains('rv-m')){ /* ver.20261201.15: パソコンも欄を押せば変更箇所になり、入力欄にカーソルが入る */
+          if(!S.on[key]) toggle(key,true); var ip=ITEMS[key].first.querySelector(':scope > .rv-inl input'); if(ip) try{ ip.focus({preventScroll:true}); }catch(e){} return; }
         if(!S.on[key]) toggle(key,true); openSheet(key); });
     }
   }
@@ -3535,7 +3538,7 @@ if(!window._selectCaseListenerAdded){
       +(SNAP.staffNote?'<div style="font-size:14px;line-height:1.7;background:#f0fdf4;border-radius:6px;padding:8px 10px;white-space:pre-line"><b>担当者からのご連絡</b>\n'+esc(SNAP.staffNote)+'</div>':'')
       +'<span style="font-size:13px;color:#566070">書類の緑の枠が、前回から変わった欄です。</span></div>';
     h+=diffTable();
-    h+='<div class="rv-card"><h2>② 変更したい所（ある場合だけ）</h2>'+(picked.length?'':'<p style="margin:0;font-size:14px;color:#566070;line-height:1.7">書類の「☐ 変更箇所」にチェックを付けると、ここに入ります。</p>')+picked.map(itemHtml).join('')+'</div>';
+    h+='<div class="rv-card"><h2>② 変更したい所（ある場合だけ）</h2>'+(picked.length?'':'<p style="margin:0;font-size:14px;color:#566070;line-height:1.7">変えたい欄（青い点線）を押すと、ここに入ります。</p>')+picked.map(itemHtml).join('')+'</div>';
     h+='<div class="rv-card"><label for="rvMemo" style="font-size:16px;font-weight:700">③ 備考（書類にない内容・ご質問）</label><textarea id="rvMemo" rows="3" placeholder="例：来年4月から就業場所が増える予定です">'+esc(S.memo)+'</textarea></div>';
     var groups={}; Object.keys(VARS).forEach(function(b){ var k=VARS[b].kind; if(k==='text') return; groups[k]=groups[k]||[]; if(groups[k].indexOf(VARS[b].label)<0) groups[k].push(VARS[b].label); });
     (groups.legal=groups.legal||[]).push('社会保険・労働保険の加入');
