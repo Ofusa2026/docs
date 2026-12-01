@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.30</div>
+    <div class="ver">ver.20261202.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2820,13 +2820,37 @@ if(!window._selectCaseListenerAdded){
     });
     return vars;
   }
-  /* 同じ会社のほかの案件（複数人を1本のリンクで確認する） */
-  function sameCompanyCases(info){
+  /* 同じ会社のほかの案件（複数人を1本のリンクで確認する）
+     ver.20261202.01: ①同じ件名（最初からチェック）②登録日が近い（前後 RV_NEAR_DAYS 日・チェックなし）③そのほか（たたむ・申請後は灰色で下）に分けて出す。
+       登録日とステータスは Saysay の案件一覧（_allCases）に無いので、確認リンクの画面を開いたときに、その会社の案件を1回だけ読む */
+  var RV_NEAR_DAYS=3;    // 「登録日が近い」とみなす日数（開いている人の登録日の前後）
+  var RV_OTHER_MAX=40;   // ③そのほかの案件に出す上限
+  var RV_AFTER_ST=/完了|審査中|交付|受取|申請済|追完|他社申請中/;   // 申請後のステータス（灰色・一番下）
+  function _rvNormName(s){ return String(s==null?'':s).normalize('NFKC').replace(/\s+/g,'').toLowerCase(); }   // 全角/半角・空白のちがいは同じ件名
+  function _rvJstDay(t){ var d=new Date(t); if(!t||isNaN(d)) return null; d=new Date(d.getTime()+9*36e5); return { n:Math.floor(d.getTime()/864e5), m:d.getUTCMonth()+1, d:d.getUTCDate() }; }
+  async function sameCompanyGroups(info, rev){
     var all=_rvAllCases(); var me=all.filter(function(r){ return String(r.id)===String(info.caseId); })[0]||{};
-    var co=_rvCoOf(info); if(!co) return [];   // ver.20261201.04: 会社が分からないときは、ほかの人を出さない
-    return all.filter(function(r){ return String(r.id)!==String(info.caseId) && String(r.company_id||'').trim()===co; })
-      .map(function(r){ return { r:r, same: !!me.name && r.name===me.name }; })
-      .sort(function(a,b){ return (b.same?1:0)-(a.same?1:0); }).slice(0,40);
+    var G={ same:[], near:[], other:[], otherTotal:0 };
+    var co=_rvCoOf(info); if(!co) return G;   // ver.20261201.04: 会社が分からないときは、ほかの人を出さない
+    var meta={};
+    try{ var rows=await sb('cases?select=id,name,applicant,status,created_at&company_id=eq.'+encodeURIComponent(co)+'&limit=2000'); (rows||[]).forEach(function(x){ meta[String(x.id)]=x; }); }catch(e){ console.warn('[確認リンク] 登録日・ステータスを読めませんでした', e); }
+    var mm=meta[String(info.caseId)]||{};
+    var myName=_rvNormName(mm.name||me.name), myDay=_rvJstDay(mm.created_at);
+    all.filter(function(r){ return String(r.id)!==String(info.caseId) && String(r.company_id||'').trim()===co; }).forEach(function(r){
+      var m=meta[String(r.id)]||{}, day=_rvJstDay(m.created_at), st=String(m.status||'').trim();
+      var c={ r:r, status:st, after:RV_AFTER_ST.test(st), day:day, diff:(day&&myDay)?Math.abs(day.n-myDay.n):null, created:String(m.created_at||''), checked:false };
+      if(rev) c.checked=(rev.case_ids||[]).indexOf(String(r.id))>=0;   // 修正版は前回のリンクの人にチェック
+      if(myName && _rvNormName(m.name||r.name)===myName){ c.group='same'; if(!rev) c.checked=true; G.same.push(c); }
+      else if(c.diff!=null && c.diff<=RV_NEAR_DAYS){ c.group='near'; G.near.push(c); }
+      else { c.group='other'; G.other.push(c); }
+    });
+    var newer=function(a,b){ return b.created.localeCompare(a.created); };
+    G.same.sort(newer);
+    G.near.sort(function(a,b){ return (a.diff-b.diff) || newer(a,b); });
+    G.other.sort(function(a,b){ return ((b.checked?1:0)-(a.checked?1:0)) || ((a.after?1:0)-(b.after?1:0)) || newer(a,b); });
+    G.otherTotal=G.other.length;
+    G.other=G.other.slice(0, Math.max(RV_OTHER_MAX, G.other.filter(function(c){ return c.checked; }).length));   // 上限は③だけ（チェックの付いた人は切らない）
+    return G;
   }
   function inputVals(doc){ var o={}; doc.querySelectorAll('input[id^="es_"], select[id^="es_"], textarea[id^="es_"], #applicantName').forEach(function(e){ if(e.type==='hidden'||e.type==='checkbox') return; o[e.id]=String(e.value==null?'':e.value); }); return o; }
   async function otherPersonVals(r){
@@ -2989,10 +3013,26 @@ if(!window._selectCaseListenerAdded){
       if(leftIds.length){ var ln=_rvAllCases().filter(function(c){ return leftIds.indexOf(String(c.id))>=0; }).map(function(c){ return c.applicant||c.id; });
         showToast('⚠️ まだ反映していない人がいます：'+(ln.join('、')||leftIds.join('、'))+'。全員反映してから修正版を送れます'); return; }
     }
-    var cands=sameCompanyCases(info);
-    var peopleHtml=cands.length?'<div style="font-size:14px;font-weight:700;">一緒に確認してもらう人（同じ会社）</div><div style="display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">'
-      +cands.map(function(c){ var ck=rev?((rev.case_ids||[]).indexOf(String(c.r.id))>=0):c.same; return '<label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-person="'+esc(c.r.id)+'"'+(ck?' checked':'')+'>'+esc(c.r.applicant||'')+'　<span style="color:#64748b">'+esc(c.r.name||'')+'</span></label>'; }).join('')
-      +'</div><div style="font-size:12px;color:#64748b;">1人目（今開いている人）の書類を見てもらい、ほかの人と違う欄は黄色で囲みます。'+(rev?'前回のリンクと同じ人にチェックしています。':'同じ案件名の人に最初からチェックしています。')+'国籍（言語）がちがう人も一緒に送れます。企業の画面は1人目の言語で出て、ほかの人は人ごとに違う欄（左の表）だけ見てもらいます（反映はそれぞれの人の言語の1-6で行います）。</div>':'';
+    var G=await sameCompanyGroups(info, rev);
+    var rowHtml=function(c){
+      var gy=c.after, dl=c.day?('登録日 '+c.day.m+'/'+c.day.d+((c.group!=='other'&&c.diff!=null)?(c.diff===0?'（同じ日）':'（'+c.diff+'日差）'):'')):'';
+      return '<label style="font-size:13px;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;padding:2px 0;"><input type="checkbox" data-person="'+esc(c.r.id)+'" data-group="'+c.group+'"'+(c.checked?' checked':'')+'>'
+        +'<span style="font-weight:700;color:'+(gy?'#94a3b8':'#0f2040')+';">'+esc(c.r.applicant||'')+'</span>'
+        +'<span style="color:'+(gy?'#94a3b8':'#64748b')+';">'+esc(c.r.name||'')+'</span>'
+        +(c.status?'<span style="font-size:11px;padding:1px 7px;border-radius:999px;background:'+(gy?'#f1f5f9':'#eef2ff')+';color:'+(gy?'#94a3b8':'#3730a3')+';">'+esc(c.status)+'</span>':'')
+        +(gy?'<span style="font-size:11px;padding:1px 7px;border-radius:999px;background:#e2e8f0;color:#475569;font-weight:700;">申請後</span>':'')
+        +(dl?'<span style="font-size:11px;color:'+(c.group==='near'&&!gy?'#b45309':'#94a3b8')+';'+(c.group==='near'?'font-weight:700;':'')+'">'+esc(dl)+'</span>':'')
+        +'</label>';
+    };
+    var sec=function(t,sub,list){ return list.length?'<div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px;">'+t+' <span style="font-weight:400;color:#64748b;">'+sub+'</span></div>'+list.map(rowHtml).join(''):''; };
+    var otherOpen=G.other.some(function(c){ return c.checked; });
+    var peopleHtml=(G.same.length+G.near.length+G.other.length)?'<div style="font-size:14px;font-weight:700;">一緒に確認してもらう人（同じ会社）<span style="font-size:12px;font-weight:600;color:#475569;margin-left:8px;">同じ件名 '+G.same.length+'人・登録日が近い '+G.near.length+'人</span></div>'
+      +'<style>#rvIssue summary.rvOtherSum{list-style:none}#rvIssue summary.rvOtherSum::-webkit-details-marker{display:none}</style>'
+      +'<div style="display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">'
+      +sec('① 同じ件名', rev?'':'（最初からチェック）', G.same)
+      +sec('② 登録日が近い', '（前後'+RV_NEAR_DAYS+'日以内・一緒に確認する人だけチェック）', G.near)
+      +(G.other.length?'<details id="rvOtherCases"'+(otherOpen?' open':'')+' style="margin-top:4px;"><summary class="rvOtherSum" style="cursor:pointer;font-size:12px;font-weight:700;color:#334155;padding:2px 0;"><span class="rvOtherArrow">'+(otherOpen?'▾':'▸')+'</span> ほかの案件 '+G.otherTotal+'件'+(G.otherTotal>G.other.length?'（新しい'+G.other.length+'件を表示）':'')+'</summary>'+G.other.map(rowHtml).join('')+'</details>':'')
+      +'</div><div style="font-size:12px;color:#64748b;">1人目（今開いている人）の書類を見てもらい、ほかの人と違う欄は黄色で囲みます。'+(rev?'前回のリンクと同じ人にチェックしています。':'同じ件名の人に最初からチェックしています。登録日が近い人は、一緒に確認してもらうときだけチェックしてください。')+'国籍（言語）がちがう人も一緒に送れます。企業の画面は1人目の言語で出て、ほかの人は人ごとに違う欄（左の表）だけ見てもらいます（反映はそれぞれの人の言語の1-6で行います）。</div>':'';
     var tpls=await loadTpls((opt&&opt.revisionOf)?'revision':'first');
     var refTpls=rev?await loadTpls('refuse'):[];
     var tplSel='<label style="font-size:13px;">案内文のテンプレート <select id="rvTpl">'+tpls.map(function(t,i){ return '<option value="'+i+'"'+(t.is_default?' selected':'')+'>'+esc(t.name)+'</option>'; }).join('')+'</select></label>';
@@ -3023,6 +3063,7 @@ if(!window._selectCaseListenerAdded){
       +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCancel" style="background:#e2e8f0;">やめる</button><button class="btn" id="rvGo" style="background:#1e3a8a;color:#fff;">リンクを作る</button></div></div>';
     document.body.appendChild(box);
     box.querySelector('#rvCancel').onclick=function(){ box.remove(); };
+    var _oc=box.querySelector('#rvOtherCases'); if(_oc) _oc.addEventListener('toggle', function(){ var ar=_oc.querySelector('.rvOtherArrow'); if(ar) ar.textContent=_oc.open?'▾':'▸'; });
     if(lockSet.err){ var _gb=box.querySelector('#rvGo'); _gb.disabled=true; _gb.style.opacity='.5'; box.querySelector('#rvIssueMsg').textContent='🔒 の設定を読めなかったので、リンクは作れません。'; }
     // ver.20261201.30: 同じ人にまだ使えるリンクがあれば知らせる（企業が古いリンクを開いて混乱しないように）
     var openLinks=[], dupIds=[];
