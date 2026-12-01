@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><script>/* ver.20261201.14: 確認リンク（?review=）で開いたときは、Saysayの画面を一瞬も見せない */if(/[?&]review=/.test(location.search))document.write('<style id="rvPre">html,body{background:#5b6170!important}body>*:not(#rvRoot){visibility:hidden!important}</style>');</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>参考様式第１－６号 雇用条件書</title>
 <link rel="stylesheet" href="ofusa_common.css?v=1784720412">
@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.13</div>
+    <div class="ver">ver.20261201.14</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3539,7 +3539,7 @@ if(!window._selectCaseListenerAdded){
     h+='<div class="rv-card"><label for="rvMemo" style="font-size:16px;font-weight:700">③ 備考（書類にない内容・ご質問）</label><textarea id="rvMemo" rows="3" placeholder="例：来年4月から就業場所が増える予定です">'+esc(S.memo)+'</textarea></div>';
     var groups={}; Object.keys(VARS).forEach(function(b){ var k=VARS[b].kind; if(k==='text') return; groups[k]=groups[k]||[]; if(groups[k].indexOf(VARS[b].label)<0) groups[k].push(VARS[b].label); });
     (groups.legal=groups.legal||[]).push('社会保険・労働保険の加入');
-    h+='<div class="rv-card"><h2>変更できない欄と、その理由</h2>'+['legal','tcalc','mcalc','fixed','kikan','staff'].filter(function(k){ return groups[k]&&groups[k].length; }).map(function(k){ var R=REASON[k]; return '<div style="border-top:1px solid #eef0f4;padding-top:8px;font-size:14px;line-height:1.6"><b style="color:'+R.col+'">🔒 '+R.tag+'</b>　'+esc(groups[k].join('、'))+'<br><span style="color:#566070;font-size:13px">理由：'+R.why+'</span></div>'; }).join('')+'</div>';
+    /* ver.20261201.14: 「変更できない欄と、その理由」の一覧は出さない（欄を押すと理由が出る） */
     side.innerHTML=h;
     side.querySelectorAll('[data-cf]').forEach(function(b){ b.onclick=function(){ S.conf[b.dataset.cf]=b.dataset.v; renderSide(); refresh(); }; });
     side.querySelectorAll('[data-cfn]').forEach(function(t){ t.oninput=function(){ S.confNote[t.dataset.cfn]=t.value; refresh(); }; });
