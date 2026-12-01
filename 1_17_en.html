@@ -540,6 +540,17 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 #pageArea table.p17btbl th{ background:#f3f4f6; font-weight:700; text-align:center; }
 #pageArea table.p17btbl th .vi, #pageArea table.p17btbl td .vi{ display:block; font-weight:normal; font-size:.85em; }
 #pageArea table.p17btbl td.no{ text-align:center; width:3em; }
+/* ver.20261130.07: 別紙２（共生施策の確認）。英語は小さく灰色で1行に */
+#pageArea .p17kyo .en{ display:block; font-size:.78em; color:#555; font-weight:normal; line-height:1.3; }
+#pageArea .p17kyo .bs-annex .en{ display:inline; margin-left:.6em; }
+#pageArea .p17kyo td .en{ display:inline; }
+#pageArea .p17kyo td:last-child .en{ display:block; }
+#pageArea table.kyo-hd{ border-collapse:collapse; margin:0 0 .7em; font-size:.95em; }
+#pageArea table.kyo-hd th{ text-align:left; font-weight:700; padding:.2em .8em .2em 0; white-space:nowrap; vertical-align:top; }
+#pageArea table.kyo-hd td{ padding:.2em 2.4em .2em 0; vertical-align:top; border-bottom:1px solid #000; }
+#pageArea table.kyo-tbl td{ height:auto; padding:.35em .5em; line-height:1.45; }
+#pageArea table.kyo-tbl th{ padding:.3em .4em; }
+#pageArea .p17kyo .kp b{ font-weight:700; margin-right:.6em; }
 @media print{ #pageArea .p17bessi .bs-note{ display:none !important; } #pageArea table.p17btbl th{ background:#f3f4f6 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
 /* ver.20261104.01: 署名ページ */
 #pageArea table.p17sign{ border-collapse:collapse; margin:2.2em 0 1.6em 34%; width:62%; }
@@ -558,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261201.03</div>
+    <div class="ver">ver.20261201.04</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -1314,15 +1325,98 @@ function _p17Bessi(){
        + paged('interp', '通訳者', L.interp, iCols, iRows, 8);
 }
 
+/* ver.20261130.04: 別紙２（共生施策の確認）。就業先（別紙なら就業先セットの事業所）と住居地の市区町村が2つ以上のとき、
+   1行＝1つの市区町村の表を付ける（A4横）。本文の所在地は「別紙２のとおり」、確認日は別紙のいちばん新しい日。
+   確認日は案シスの協力確認書の確認日（会社の extra.kyoryoku.hp_dates／office_dates）。確認方法はホームページ。提出日は書かない
+   ver.20261130.06: 区分の列はいちばん後ろ。訳の行は、どの言語版でも英語にそろえる（P17_KYO_L は言語版で差し替えない） */
+var P17_KYO_L = {"annex": "Attachment 2", "title": "List of local governments (municipalities) whose policies for coexistence were checked", "lead": "In preparing this plan, we checked the policies for coexistence of the following municipalities.", "co": "Affiliated organization", "worker": "Person receiving support", "kind": "Category", "gov": "Municipality", "place": "Address", "date": "Date checked", "how": "Method", "office": "Business location", "home": "Residence", "same": "Residence: same as above", "hp": "Website", "other": "Other", "see": "See Attachment 2"};
+function _p17KyoSplit(addr){
+  var a=String(addr||'').normalize('NFKC').replace(/^\s*〒?\s*\d{3}-?\d{4}\s*/,'').replace(/\s+/g,'');
+  var pm=a.match(/^(北海道|東京都|(?:京都|大阪)府|.{2,3}県)/), pref=pm?pm[1]:'', r=pm?a.slice(pref.length):a;
+  var cm=r.match(/^(.+?郡.+?[町村])/) || r.match(/^(.+?[市区町村])/);
+  return { pref: pref, city: cm ? cm[1] : '' };
+}
+function _p17KyoRows(){
+  var co=window._p17Co, es=window._p17Es; if(!co || !es) return [];
+  var ex=(co.extra && typeof co.extra==='object') ? co.extra : {}, offs=[];
+  var annex=[es.officeName, es.officeAddr||es.officeAddress, es.officeContact||es.contactTel].some(function(x){ return /別紙/.test(String(x||'')); });
+  if(annex){
+    var ws=(Array.isArray(ex.workplaceSets) ? ex.workplaceSets : []).filter(function(w){ return w && String(w.id)===String(es.workplaceSetId||''); })[0];
+    offs=(ws && Array.isArray(ws.offices) ? ws.offices : []).filter(function(o){ return o && String(o.addr||'').trim(); }).map(function(o){ return { name: String(o.name||'').trim(), addr: String(o.addr||'').trim() }; });
+  }
+  /* ver.20261130.08: 「別紙参照」でも就業先セットが無く、所在地に住所が入っていればそれを使う（事業所名が「別紙参照」だけのセットが多いため） */
+  var oa=String(es.officeAddr||es.officeAddress||'').trim();
+  if(!offs.length && oa && !/別紙/.test(oa)) offs=[{ name: /別紙/.test(String(es.officeName||'')) ? '' : String(es.officeName||'').trim(), addr: oa }];
+  var rows=[], by={};
+  offs.forEach(function(o){
+    var sp=_p17KyoSplit(o.addr); if(!sp.city) return;
+    var k=sp.pref+'|'+sp.city;
+    if(!by[k]){ by[k]={ pref: sp.pref, city: sp.city, offices: [], office: true, home: false }; rows.push(by[k]); }
+    by[k].offices.push(o);
+  });
+  var pd=window._p17Pd||{}, hs=_p17KyoSplit(pd.address||pd.jp_address||'');
+  if(hs.city){
+    var hk=hs.pref+'|'+hs.city;
+    if(by[hk]) by[hk].home=true; else if(rows.length){ by[hk]={ pref: hs.pref, city: hs.city, offices: [], office: false, home: true }; rows.push(by[hk]); }
+  }
+  rows.forEach(function(r){ r.hp=_p17KyoHpOf(co, r.city, r.offices); });
+  return rows;
+}
+function _p17KyoMulti(){ try{ return _p17KyoRows().length >= 2; }catch(e){ return false; } }
+// その市区町村の確認日：市区町村の日付（hp_dates）→ その市区町村の事業所の日付（office_dates）のいちばん新しい日
+function _p17KyoHpOf(co, city, offices){
+  var k=co&&co.extra&&co.extra.kyoryoku; if(!k || !city) return '';
+  var nz=function(x){ return String(x||'').normalize('NFKC').replace(/[\s　]/g,'').replace(/^(北海道|東京都|(?:京都|大阪)府|.{2,3}県)(?=.)/,''); }, c=nz(city), cg=c.replace(/^.+?郡/,''), ok=/^\d{4}-\d{2}-\d{2}/;   // ver.20261130.08: 「宮城県仙台市」のような都道府県付きのキーも合わせる
+  var hd=(k.hp_dates&&typeof k.hp_dates==='object')?k.hp_dates:{}, ks=Object.keys(hd).filter(function(x){ return ok.test(String(hd[x]||'')); });
+  var hit=ks.filter(function(x){ var n=nz(x); return n===c || n.replace(/^.+?郡/,'')===cg; })[0] || ks.filter(function(x){ var n=nz(x); return /市$/.test(n) && c.indexOf(n)===0; })[0];
+  if(hit) return String(hd[hit]).slice(0,10);
+  var od=(k.office_dates&&typeof k.office_dates==='object')?k.office_dates:{}, best='';
+  Object.keys(od).forEach(function(x){ var e=od[x]||{}, a=nz(e.addr), h=String(e.hp||''); if(ok.test(h) && a && a.indexOf(c)>=0 && h>best) best=h.slice(0,10); });
+  return best;
+}
+function _p17KyoMaxHp(){ var m=''; try{ _p17KyoRows().forEach(function(r){ if(r.hp && r.hp>m) m=r.hp; }); }catch(e){} return m; }
+function _p17KyoBessi(){
+  var rows; try{ rows=_p17KyoRows(); }catch(e){ return ''; }
+  if(rows.length < 2) return '';
+  var L=P17_KYO_L, E=function(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  var g=function(id){ var e=document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
+  var jd=function(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? (m[1]+'年'+(+m[2])+'月'+(+m[3])+'日') : '　　年　月　日'; };
+  var head=function(ja, en, w){ return '<th'+(w?' style="width:'+w+'"':'')+'>'+ja+'<span class="en">'+E(en)+'</span></th>'; };
+  var PER=8, n=Math.ceil(rows.length/PER), out='';
+  for(var pg=0; pg<n; pg++){
+    var body=rows.slice(pg*PER, (pg+1)*PER).map(function(r, i){
+      var kind=(r.office && r.home) ? '事業所・住居地' : (r.office ? '事業所の所在地' : '住居地');
+      var kindEn=(r.office && r.home) ? (L.office+' / '+L.home) : (r.office ? L.office : L.home);
+      var place=r.offices.map(function(o){ return '<div class="kp"><b>'+E(o.name||'')+'</b>'+E(String(o.addr).replace(/^\s*〒?\s*\d{3}-?\d{4}\s*/,''))+'</div>'; }).join('');
+      if(r.home) place += '<div class="kp">'+(r.office ? '住居地：同上' : '住居地')+'</div>';
+      return '<tr><td class="no">'+(pg*PER+i+1)+'</td>'
+        + '<td>'+E(r.pref)+E(r.city)+'</td><td>'+place+'</td>'
+        + '<td style="text-align:center;white-space:nowrap;">'+jd(r.hp)+'</td>'
+        + '<td style="white-space:nowrap;">☑ ホームページ <span class="en">'+E(L.hp)+'</span><br>☐ その他（　　　） <span class="en">'+E(L.other)+'</span></td>'
+        + '<td style="text-align:center;">'+kind+'<span class="en">'+E(kindEn)+'</span></td></tr>';
+    }).join('');
+    out += '<div class="p17page p17bessi p17kyo" data-bessi="kyosei"><div class="doc p17doc">'
+      + '<p class="ja bs-annex">別紙２（共生施策の確認）'+(n>1?'　'+(pg+1)+'／'+n:'')+'<span class="en">'+E(L.annex)+'</span></p>'
+      + '<p class="ja bs-title">共生施策を確認した地方公共団体（市区町村）一覧</p><p class="en" style="text-align:center;margin:0 0 .8em;">'+E(L.title)+'</p>'
+      + '<p class="ja" style="margin:0;">本計画の作成に当たり、下記の地方公共団体（市区町村）が実施する共生施策を確認しています。</p><p class="en" style="margin:0 0 .7em;">'+E(L.lead)+'</p>'
+      + '<table class="kyo-hd"><tr><th>特定技能所属機関名<span class="en">'+E(L.co)+'</span></th><td>'+E(g('es_coName'))+'</td><th>支援対象者氏名<span class="en">'+E(L.worker)+'</span></th><td>'+E(g('f_applicant'))+'</td></tr></table>'
+      + '<table class="p17btbl kyo-tbl"><thead><tr><th class="no" style="width:3em">No.</th>'+head('地方公共団体', L.gov, '8em')+head('事業所・住居地の所在地', L.place)+head('確認日', L.date, '7.5em')+head('確認方法', L.how, '11em')+head('区分', L.kind, '7.5em')+'</tr></thead><tbody>'+body+'</tbody></table>'
+      + '<p class="ja" style="font-size:.82em;margin-top:.5em;color:#333;">※ 同じ地方公共団体（市区町村）にある事業所は1行にまとめています。政令指定都市は市ごとに記載しています。</p>'
+      + '</div></div>';
+  }
+  return out;
+}
 /* ver.20261105.19: 共生施策（Ⅴ）の所在地・住居地。値が入ったら「都・道・府・県」「市・区・町・村」などの選択肢の文言を消し、
    「石川県　加賀市」「(Ishikawa, Kaga)」のように値だけを書く（重複をなくす）。値が無いときは原本どおりの書き方。 */
 function _p17Cap(x){ x=String(x||'').trim(); return x ? x.replace(/(^|\s)([a-z])/g, function(_m,a,b){ return a+b.toUpperCase(); }) : ''; }
 function _p17PlaceJa(){
+  if(_p17KyoMulti()) return '<span class="f">別紙２のとおり</span>';   // ver.20261130.04
   var p=String(v('es_officePref')||'').trim(), c=String(v('es_officeCity')||'').trim();
   if(!p && !c) return null;
   return '<span class="f" data-bind="es_officePref">'+esc(p)+'</span>　<span class="f" data-bind="es_officeCity">'+esc(c)+'</span>';
 }
 function _p17PlaceFx(){
+  if(_p17KyoMulti()) return '('+P17_KYO_L.see+')';   // ver.20261130.04
   var pe=_p17Cap(v('es_officePrefEn')), ce=_p17Cap(v('es_officeCityEn'));
   var pj=String(v('es_officePref')||'').trim(), cj=String(v('es_officeCity')||'').trim();
   if(!pe && !ce && !pj && !cj) return null;
@@ -1703,7 +1797,7 @@ function p(){
   var area=document.getElementById('pageArea');
   if(!area) return;
   window._p17Untr = {};   // ver.20261105.20: 描画の前に数え直す（本文の描画中に見つけた未訳も数える）
-  area.innerHTML = P17_TEMPLATE() + _p17Bessi();   // ver.20261105.11: 別紙（支援担当者・通訳者）
+  area.innerHTML = P17_TEMPLATE() + _p17Bessi() + _p17KyoBessi();   // ver.20261130.04: 別紙２（共生施策の確認）は市区町村が2つ以上のときだけ   // ver.20261105.11: 別紙（支援担当者・通訳者）
   _p17RestoreChecks();
   if(window._p17Text && !window._p17Text.f407) window._p17Text.f407='英';   // ver.20261104.01: ベトナム語版なので既定で「ベトナム」
   _p17RestoreTexts();
@@ -2609,10 +2703,12 @@ async function loadFromDB(passedInfo){
   };
   try{
     var res=await Promise.all([
-      sb('cases?select=id,name,applicant,company_id,org,doc_create_date,emp_set_idx,so_office_idx,app_type,contract_start&id=eq.'+caseId),
+      sb('cases?select=id,name,applicant,company_id,org,doc_create_date,emp_set_idx,so_office_idx,app_type,contract_start,kyoryoku_ack_date&id=eq.'+caseId),
       sb('persons?select=*&case_id=eq.'+caseId)
     ]);
     var cas=res[0]&&res[0][0]; var _pd=res[1]&&res[1][0]; var pd=(_pd&&_pd.data)||_pd||{};
+    window._p17KyoAck = (cas && cas.kyoryoku_ack_date) || '';
+    window._p17Pd = pd;   // ver.20261130.04: 共生施策の別紙２（住居地の市区町村）   // ver.20261130.02: 協力確認書の案内を企業が確認した日（押印リンクの［確認しました］／同じ事業所で確認済み）
     /* ver.20261029.06: URL（?case=案件ID）で直接開いたときは所属機関・登録支援機関が渡されず、
        両方とも空のままだった。案件データの company_id / org を代わりに使う。 */
     if(!companyId && cas && cas.company_id) companyId = cas.company_id;
@@ -2660,6 +2756,7 @@ async function loadFromDB(passedInfo){
     // 所属機関
     var coQ = companyId ? 'companies?select=*&id=eq.'+companyId : (companyName?'companies?select=*&name=eq.'+encodeURIComponent(companyName):null);
     if(coQ){ var cos=await sb(coQ); var co=cos&&cos[0];
+      window._p17Co = co || null;   // ver.20261130.03: 協力確認書の確認日（extra.kyoryoku）を共生施策の確認日に使う
       if(co){
         _s('es_coName',co.name); _s('es_coNameEn',co.name_en);
         _s('es_coNameKana',co.name_kana||co.kana);
@@ -2680,6 +2777,7 @@ async function loadFromDB(passedInfo){
           try{ _esIdx = await window.resolveEmpSetIdx(co, cas, info); }catch(_e){ _esIdx = -1; }
         }
         var _es = (Array.isArray(co.emp_sets) ? co.emp_sets : [])[_esIdx] || {};
+        window._p17Es = _es;   // ver.20261130.04: 共生施策の別紙２（就業先・別紙なら就業先セットの事業所）
         window._p17EsRef = (_esIdx>=0) ? {co:co.id, idx:_esIdx, uid:String(_es._uid||'')} : null;   // ver.20261120.02: テンプレートで作った住居の説明を案シスに書き戻す先
         /* ver.20261105.06: 作成日は雇用条件書（1-6号）と同じ順番で決める：案件の作成日 → 雇用条件セットの作成日 → 今日 */
         (function(){
@@ -3009,9 +3107,27 @@ async function _p17Hearing(so, _s){
   var dm = String(SC.date || SC.other || '').match(/(\d{4})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})/);
   /* ver.20261111.01: 共生施策の確認日は案件（計画）ごとに決まるもの。支援機関のヒアリングに書かれた日付（別の事業所で確認した古い日付）は使わず、
      作成日（1-6号と同じ日）を初期値にする。左の欄で直した日付は、その案件の1-17号として保存される。作成日を変えたら、手で直していない限りついて動く。 */
+  /* ver.20261130.03: 案シスにある協力確認書の確認日（HPで確認した日）。事業所の市区町村（es_officeCity）で引く。
+     市区町村の日付（extra.kyoryoku.hp_dates。案シスの _kyoDateKey と同じ合わせ方）→ 無ければ、その市区町村にある事業所の日付（office_dates）のいちばん新しい日 */
+  function _p17KyoHp(){
+    try{
+      var co=window._p17Co, k=co&&co.extra&&co.extra.kyoryoku; if(!k) return '';
+      var el=document.getElementById('es_officeCity'), city=el?String(el.value||'').trim():''; if(!city) return '';
+      var nz=function(x){ return String(x||'').normalize('NFKC').replace(/[\s　]/g,'').replace(/^(北海道|東京都|(?:京都|大阪)府|.{2,3}県)(?=.)/,''); }, c=nz(city), cg=c.replace(/^.+?郡/,''), ok=/^\d{4}-\d{2}-\d{2}/;   // ver.20261130.08
+      var hd=(k.hp_dates&&typeof k.hp_dates==='object')?k.hp_dates:{}, ks=Object.keys(hd).filter(function(x){ return ok.test(String(hd[x]||'')); });
+      var hit=ks.filter(function(x){ var n=nz(x); return n===c || n.replace(/^.+?郡/,'')===cg; })[0] || ks.filter(function(x){ var n=nz(x); return /市$/.test(n) && c.indexOf(n)===0; })[0];
+      if(hit) return String(hd[hit]).slice(0,10);
+      var od=(k.office_dates&&typeof k.office_dates==='object')?k.office_dates:{}, best='';
+      Object.keys(od).forEach(function(x){ var e=od[x]||{}, a=nz(e.addr), h=String(e.hp||''); if(ok.test(h) && a && (a.indexOf(c)>=0 || (cg && a.indexOf(cg)>=0)) && h>best) best=h.slice(0,10); });
+      return best;
+    }catch(e){ return ''; }
+  }
   (function(){
     var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
     if(g('es_symY')||g('es_symM')||g('es_symD')) return;
+    /* ver.20261130.02: 企業が協力確認書の案内を確認した日（cases.kyoryoku_ack_date）があれば、それを確認日にする（作成日にはついて動かない） */
+    var ka=String((_p17KyoMulti() && _p17KyoMaxHp())||window._p17KyoAck||_p17KyoHp()||'').match(/^(\d{4})-(\d{2})-(\d{2})/);   // ver.20261130.03: 案件の確認日が無ければ、案シスにある事業所の市区町村の確認日
+    if(ka){ ['Y','M','D'].forEach(function(k,i){ var e=document.getElementById('es_sym'+k); if(e){ e.value=String(parseInt(ka[i+1],10)); delete e.dataset.symAuto; } }); window._p17SymKyo=[+ka[1],+ka[2],+ka[3]].join('-'); return; }   // ver.20261130.09: 案シス・押印リンクの日付から入れたしるし
     var y=g('es_createY'), m=g('es_createM'), d=g('es_createD'); if(!y) return;
     ['Y','M','D'].forEach(function(k,i){ var e=document.getElementById('es_sym'+k); if(e){ e.value=[y,m,d][i]; e.dataset.symAuto='1'; } });
   })();
@@ -3650,7 +3766,8 @@ function _p17TodoItems(){
     var cy=parseInt(g('es_createY'),10), cm=parseInt(g('es_createM'),10), cd=parseInt(g('es_createD'),10);
     if(y<1000) y+=2018; if(cy&&cy<1000) cy+=2018;   // 令和で入っていても比べられるように
     var base=(cy&&cm&&cd)?new Date(cy,cm-1,cd):new Date(); var days=Math.round((base-new Date(y,m-1,d))/86400000);
-    if(days>90) items.push({t:'Ⅴ 共生施策の確認日が '+y+'/'+m+'/'+d+'（作成日の約'+Math.round(days/30)+'か月前）。最近確認した日か見直してください', go:"_p17GoField('es_symM')"});
+    var _kyoSrc=(window._p17SymKyo===[y,m,d].join('-'));   // ver.20261130.10: 案シス・押印リンクから入った確認日か
+    if(days>90) items.push({t:'Ⅴ 共生施策の確認日が '+y+'/'+m+'/'+d+'（作成日の約'+Math.round(days/30)+'か月前'+(_kyoSrc?'・案シスの協力確認書の確認日':'')+'）です。合っていますか？', go:"_p17GoField('es_symM')", info:1});
   })();
   if(window._p17Check && window._p17Check.f129){ var _f131=document.getElementById('f131'); if(_f131 && !String(_f131.value||'').trim()) items.push({t:'住居の同居人数が空欄（雇用条件に人数が無いため）', go:"_p17Flash(document.getElementById('f131'))"}); }
   /* ver.20261117.01: 対応時間は機関ごとに違うので決めて入れない。空なら知らせる。標準の内容で入れた項目はお知らせに出す */
