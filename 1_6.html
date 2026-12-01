@@ -84,7 +84,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261201.09</div>
+    <div class="ver">ver.20261201.11</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2869,8 +2869,8 @@ if(!window._selectCaseListenerAdded){
       meta:{ company: (vars.es_orgName||{}).val||'', applicant: (vars.applicantName||vars.es_applicantName||{}).val||'',
         pref: pref, minWage: pref ? window.OFUSA_MIN_WAGE[pref] : null, title: title.replace(/^📄\s*/,''), lang: lang } };
   };
-  var TPL_DEF={ first:'{会社名} ご担当者様\n\n{対象者}さんの申請に向けて、雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）ができましたので、ご確認をお願いします。\n変更したいところがあれば「変更箇所」にチェックを付けて、どう変わるかをご入力ください。{複数人の一文}\n\n{URL}\n\n{期限}までにご回答をお願いいたします。',
-    revision:'{会社名} ご担当者様\n\nご確認ありがとうございました。\nいただいたご依頼をもとに、{対象者}さんの雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を直しました。\n\n【直したところ】\n{直したところ}{反映できなかったところ}{担当者からのご連絡}\n\n下記のリンクから、直した内容をもう一度ご確認ください。前回から変わった欄は緑の枠で表示しています。\n問題なければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n※前回お送りしたリンクは使えなくなりました。' };
+  var TPL_DEF={ first:"{会社名} ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\n{対象者名}の申請に向けて、雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を作成いたしましたので、ご確認をお願いいたします。{対象者一覧}\n\n変更をご希望の箇所があれば「変更箇所」にチェックを付けて、どのように変わるかをご入力ください。{複数人の一文}\nいただいた変更希望箇所は弊社で確認し、修正した書類を再度お送りいたします。\n変更がなければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人",
+    revision:"{会社名} ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\nご確認いただきありがとうございました。\nいただいた変更希望箇所を弊社で確認し、{対象者名}の雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を修正いたしました。{対象者一覧}\n\n【修正したところ】\n{直したところ}{反映できなかったところ}{担当者からのご連絡}\n\n下記のリンクから、修正した内容をもう一度ご確認ください。前回から変わった欄は緑の枠で表示しています。\n問題なければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n※前回お送りしたリンクは使えなくなりました。\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人" };
   async function loadTpls(kind){ try{ var r=await sb('doc_review_templates?select=id,name,body,is_default&active=eq.true&kind=eq.'+kind+'&order=sort'); if(r&&r.length) return r; }catch(e){} return [{ id:'def', name:'標準', body:TPL_DEF[kind], is_default:true }]; }
   function fillTpl(body,o){ return String(body).replace(/\{([^{}]+)\}/g,function(m,k){ return (k in o)?o[k]:m; }); }
   /* タスクを完了にするか聞く（1-6作成＝1、修正＝11）。依頼〜確認のものだけ */
@@ -3040,6 +3040,8 @@ if(!window._selectCaseListenerAdded){
         var due=(new Date(Date.now()+days*864e5).getMonth()+1)+'月'+new Date(Date.now()+days*864e5).getDate()+'日';
         var tp=tpls[+(box.querySelector('#rvTpl')||{}).value||0]||tpls[0];
         var msg=fillTpl(tp.body,{ '会社名':snap.meta.company||'', '対象者':nm, 'URL':url, '期限':due,
+          '対象者名': snap.people.length>1?'下記の方':(nm?nm+'さん':''),
+          '対象者一覧': snap.people.length>1?'\n\n【対象者】\n'+snap.people.map(function(x){ return '・'+x.name+'さん'; }).join('\n'):'',
           '複数人の一文': snap.people.length>1?'\n人ごとに違う賃金・控除・就業先は黄色で囲んでいます。':'',
           '直したところ': (snap.prevChanges||[]).map(function(c){ return '・'+c.label+'：'+c.before+' → '+(c.afterLabel||c.after)+(c.whoLabel&&c.who!=='all'?'（'+c.whoLabel+'さん）':''); }).join('\n')||'・なし',
           '反映できなかったところ': refusedBlock(snap.refused),
