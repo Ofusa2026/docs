@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261201.05</div>
+    <div class="ver">ver.20261201.06</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -1357,7 +1357,7 @@ function _p17KyoRows(){
   var pd=window._p17Pd||{}, hs=_p17KyoSplit(pd.address||pd.jp_address||'');
   if(hs.city){
     var hk=hs.pref+'|'+hs.city;
-    if(by[hk]) by[hk].home=true; else if(rows.length){ by[hk]={ pref: hs.pref, city: hs.city, offices: [], office: false, home: true }; rows.push(by[hk]); }
+    if(by[hk]) by[hk].home=true;   // ver.20261201.06: 住居地だけの市区町村は別紙２に出さない（協力確認書は就業先だけ聞く。住居地は本文の欄のまま）
   }
   rows.forEach(function(r){ r.hp=_p17KyoHpOf(co, r.city, r.offices); });
   return rows;
