@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261202.01</div>
+    <div class="ver">ver.20261202.04</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -775,6 +775,19 @@ function _p17AppTypeChanged(){
   p();
 }
 
+/* ver.20261202.04: 窓口ごとに分けて登録した登録支援機関（例「グローバルパートナーズ様(オープンケア協同組合)」）は、
+     登録番号・住所・名簿などを持っていない。extra.parent_org_id（本体のid）か extra.alias_of（本体の名前）があれば、
+     extra.docs_use_parent=true にした窓口だけ、1-17は本体（登録番号のある方）の情報で作る（ほかの機関の別名登録には効かない）。本体が見つからない・登録番号が無いときは今までどおり窓口の情報を使う。 */
+async function _p17MainOrg(so){
+  try{
+    var ex=(so && so.extra) || {}, p=null;
+    if(!so || ex.docs_use_parent!==true || String(so.reg_no||'').trim()) return so;   // 本体を使うと決めた窓口（extra.docs_use_parent=true）だけ
+    if(ex.parent_org_id){ var r=await sb('support_orgs?select=*&id=eq.'+encodeURIComponent(ex.parent_org_id)); p=(r&&r[0])||null; }
+    if(!p && ex.alias_of && typeof findSupportOrg==='function') p=await findSupportOrg(ex.alias_of, '*');
+    if(p && p.id!==so.id && String(p.reg_no||'').trim()){ console.log('[1-17] 本体の登録支援機関の情報を使います:', so.name, '→', p.name); return p; }
+  }catch(e){ console.warn('[1-17] 本体の登録支援機関を読めませんでした', e); }
+  return so;
+}
 /* ===== ver.20261104.01: 描画後の仕上げ =====
    ・実施予定が「有」でない行の担当者欄は「別紙参照」ではなく「記載なし」
    ・日本語の行に入った値（有（　）の中、電話・メールなど）を、下のベトナム語の行の（　）にも入れる（決まった言い回しは訳す）
@@ -2898,7 +2911,7 @@ async function loadFromDB(passedInfo){
          他書類(10_2等)に倣い列を明示する。1-17は項目が多いため '*' を渡す。
          併せて so.rep_kana は support_orgs に存在しない列名のため
          正しい rep_name_kana に修正。 */
-      try{ var so=await findSupportOrg(info.orgName||'', '*'); if(so){ window._p17Att = (so.attachments && typeof so.attachments==='object') ? so.attachments : {}; window._p17AttOrg = so.name || ''; window._p17ExInterp = (so.extra && Array.isArray(so.extra.interpreters)) ? so.extra.interpreters : [];
+      try{ var so=await _p17MainOrg(await findSupportOrg(info.orgName||'', '*')); if(so){ window._p17Att = (so.attachments && typeof so.attachments==='object') ? so.attachments : {}; window._p17AttOrg = so.name || ''; window._p17ExInterp = (so.extra && Array.isArray(so.extra.interpreters)) ? so.extra.interpreters : [];
         _s('es_soName',so.name); _s('es_soNameEn',so.name_en); _s('es_soNameKana',so.name_kana);
         _s('es_soRegNo',so.reg_no); _s('es_soZip',so.zip||(Array.isArray(so.offices)&&so.offices[0]&&so.offices[0].officeZip)||''); _s('es_soAddress',so.address);
         _s('es_soAddressEn',so.address_en);   // ver.20261013.10: 住所(英)
@@ -3308,6 +3321,26 @@ async function _p17Hearing(so, _s){
   if(apply(IS.exchange,    [['f271','f272','f273','f274']])) sch++;
   if(apply(IS.jobchange,   [['f288','f289','f290','f291'],['f296','f297','f298','f299'],['f304','f305','f306','f307'],
                             ['f312','f313','f314','f315'],['f320','f321','f322','f323'],['f329','f330','f331','f332'],['f337','f338','f339','f340']])) sch++;
+  /* ver.20261202.02: 8 転職支援を a〜g ごとに入れる。登録支援機関の extra.jobchangeItems（{a:'無（bの方法で実施）', b:'有（…）', …}）に
+       値がある行だけ、上の jobchange（全行同じ値）を上書きする。値の無い行は今までどおり。 */
+  var JI = (ex.jobchangeItems && typeof ex.jobchangeItems==='object') ? ex.jobchangeItems : {};
+  var _jiRows = {a:['f288','f289','f290','f291'], b:['f296','f297','f298','f299'], c:['f304','f305','f306','f307'], d:['f312','f313','f314','f315'],
+                 e:['f320','f321','f322','f323'], f:['f329','f330','f331','f332'], g:['f337','f338','f339','f340']};
+  var _jiN = 0;
+  Object.keys(_jiRows).forEach(function(k){
+    var r = _jiRows[k];
+    if(!String(JI[k]||'').trim()) return;
+    T[r[1]] = ''; T[r[3]] = '';   // 全行同じ値で入った（　）の中を消してから入れる
+    if(apply(JI[k], [r])) _jiN++;
+  });
+  if(_jiN) used.push('転職支援（a〜g別 '+_jiN+'行）');
+  /* ver.20261202.03: 8 f（離職時の行政手続の情報提供）の実施方法。様式にチェック欄が無いので、
+       extra.jobchangeMethodF（例 ['口頭','書面']）がある登録支援機関だけ、実施方法の欄に「■口頭　■書面」と訳を入れる */
+  var _jmf = Array.isArray(ex.jobchangeMethodF) ? ex.jobchangeMethodF.map(function(x){ return String(x||'').trim(); }).filter(Boolean) : [];
+  if(_jmf.length && C.f329 && !String(T.f336||'').trim()){
+    T.f336 = _jmf.map(function(x){ return '■'+x; }).join('　') + '\n' + _jmf.map(function(x){ return '■ '+(_p17Look(x)||x); }).join('　');
+    used.push('転職支援fの実施方法');
+  }
   if(sch) used.push('実施予定（'+sch+'項目）');
   /* ver.20261104.07: 実施方法のチェック。ヒアリングに implMethods があればそれを使い、無ければ標準の方法にする。
        3-イ 口座・携帯・ライフライン … 実施予定が「有」の行に ■手続に係る情報提供 ■必要に応じて手続に同行
