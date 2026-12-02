@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261202.04</div>
+    <div class="ver">ver.20261203.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3159,6 +3159,10 @@ async function _p17Hearing(so, _s){
   }
   /* ver.20261117.17: 共生施策は所属機関の市区町村の施策で、登録支援機関の回答では決めない。いつも「ホームページで確認」 */
   C.f384 = true; C.f385 = false;
+  /* ver.20261203.01: 住居地が「異なる地方公共団体」のときも、確認日は事業所と同じ日（企業の確認日。無ければ作成日）・ホームページで確認にする。住居地の日付を手で入れたら、もうついて動かない */
+  window._p17ResFill=function(){ var X=window._p17Check||{}, TT=window._p17Text=window._p17Text||{}, gv=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; }; if(!X.f380d) return; X.f392=true; X.f393=false; if(TT.f389||TT.f390||TT.f391){ if(!window._p17ResSym) return; } var y=gv('es_symY'), m=gv('es_symM'), d=gv('es_symD'); if(!y) return; TT.f389=y; TT.f390=m; TT.f391=d; window._p17ResSym=true; ['f389','f390','f391'].forEach(function(id,i){ var e=document.getElementById(id); if(e) e.value=[y,m,d][i]; }); var c=document.getElementById('f392'); if(c) c.checked=true; var o=document.getElementById('f393'); if(o) o.checked=false; if(typeof _p17Mirror==='function') _p17Mirror(); };
+  window._p17ResFill();
+  if(!window._p17ResSync){ window._p17ResSync=true; document.addEventListener('input', function(ev){ var id=ev.target&&ev.target.id||''; if(/^f(389|390|391)$/.test(id)){ window._p17ResSym=false; return; } if(/^es_(sym|create)[YMD]$/.test(id)) setTimeout(function(){ if(window._p17ResSym && typeof window._p17ResFill==='function') window._p17ResFill(); }, 0); }, true); document.addEventListener('change', function(ev){ var id=ev.target&&ev.target.id||''; if(id==='f380d' && ev.target.checked) setTimeout(function(){ (window._p17Check=window._p17Check||{}).f380d=true; if(typeof window._p17ResFill==='function') window._p17ResFill(); }, 0); if(id==='f380s' && ev.target.checked && window._p17ResSym){ var TT=window._p17Text||{}; ['f389','f390','f391'].forEach(function(k){ TT[k]=''; var e=document.getElementById(k); if(e) e.value=''; }); window._p17ResSym=false; if(typeof _p17Mirror==='function') _p17Mirror(); } }, true); }
   // ver.20261030.03: 日付の無い「その他」（例：市役所窓口）は、確認方法の「その他の方法（　）」へ
   var _scOther = String(SC.other||'').trim();
   // ver.20261030.01: 各支援の実施予定（extra.implSchedules）と住居確保の方針（extra.housingPolicy／言語別設定）
