@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261203.01</div>
+    <div class="ver">ver.20261203.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2829,7 +2829,7 @@ async function loadFromDB(passedInfo){
           window._p17ResNote = null;
           if(_chg && ps.pref && op && ps.pref!==op){ C.f380s = true; C.f380d = false; window._p17ResNote = ps.pref+(ps.city||''); return; }
           if(ps.city===oc && (!ps.pref || !op || ps.pref===op)){ C.f380s = true; C.f380d = false; }
-          else { C.f380s = false; C.f380d = true; T.f387 = ps.pref; T.f388 = ps.city; }   /* ver.20261105.19: 選択肢の文言は隠すので値はそのまま */
+          else { C.f380s = true; C.f380d = false; window._p17ResNote = (ps.pref||'')+ps.city; }   /* ver.20261203.02: 住居地はいつも「同上」（協力確認書は就業先だけ聞くため）。今の住所が別の市区町村なら確認欄で知らせる。必要なら手で「異なる地方公共団体」に */
         })();
         /* ver.20261030.05: 3-ｄ 住居の概要を雇用条件から入れる（チェック欄は描画で作り直されるので _p17Check／_p17Text に置く）。
              確保の時期 … 変更申請は日本に住んでいるので「申請の時点で確保」、認定は「申請の後に確保」
@@ -3801,7 +3801,7 @@ function _p17TodoItems(){
   var need=[['f_applicant','氏名'],['f_gender','性別'],['f_birthY','生年月日'],['es_createY','作成日'],['es_coName','所属機関の名称'],['es_coAddress','所属機関の住所']];
   if(!window._p17SelfWhy) need.push(['es_soName','登録支援機関の名称'],['es_soRegNo','登録支援機関の登録番号']);
   // ver.20261109.01: 実際の作成で手直しが多かった所を知らせる
-  if(window._p17ResNote) items.push({t:'Ⅴ 住居地は「同上」にしました（今の住所「'+window._p17ResNote+'」は事業所と別の都道府県のため）。入社後の住居地が違うときは直してください', go:"_p17Flash(document.getElementById('f380s'))", info:1});
+  if(window._p17ResNote) items.push({t:'Ⅴ 住居地は「同上」にしました（今の住所は「'+window._p17ResNote+'」で、事業所と別の市区町村です）。入社後も別の市区町村に住むときは「異なる地方公共団体」に直してください', go:"_p17Flash(document.getElementById('f380s'))", info:1});
   (function(){ var y=parseInt(g('es_symY'),10), m=parseInt(g('es_symM'),10), d=parseInt(g('es_symD'),10); if(!y||!m||!d) return;
     var cy=parseInt(g('es_createY'),10), cm=parseInt(g('es_createM'),10), cd=parseInt(g('es_createD'),10);
     if(y<1000) y+=2018; if(cy&&cy<1000) cy+=2018;   // 令和で入っていても比べられるように
