@@ -9803,7 +9803,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
       var ch=false;
       if(IS16){
         var fd=$('es_fixedDay1'); if(fd && !touched.es_fixedDay1){ var n=normHol(fd.value); if(n){ fd.value=n; try{ fd.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} ch=true; } }
-        var dm=$('es_dailyMins'); if(dm && !touched.es_dailyMins && /^0+$/.test(String(dm.value||'').trim())){ dm.value=''; try{ dm.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} ch=true; }
+        /* ver.20261203.10: 「1日(分)」の 0／00 を空欄にする処理はやめた（11/30〜12/2 に手で「00」を入れ直した保存が57回あったため。00 はそのまま印字する） */
       }
       if(IS17){
         var co=$('es_cohabitants'); if(co && !touched.es_cohabitants){

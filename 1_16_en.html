@@ -1087,7 +1087,7 @@ document.title=_T16.title;
 <div class="app-bar">
   <div>
     <div class="app-bar-title"></div>
-    <div class="ver">ver.20261116.16</div>
+    <div class="ver">ver.20261203.10</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -1201,7 +1201,7 @@ document.title=_T16.title;
   <div id="pageArea"></div>
 </div>
 </div>
-<script src="ofusa_common.js?v=2612011504"></script>
+<script src="ofusa_common.js?v=2612030934"></script>
 <script>
 // 手数料として有効な値か判定する。
 // 数字が含まれ、かつステータス文言（申請済み/待ち/完了 等）や日付でないものを金額とみなす。
@@ -1613,7 +1613,18 @@ async function loadFromDB(passedInfo){
     if(ir && ir.agency_name){
       s('f_ag_name', ir.agency_name);
       if(ir.agency_office && /\d|[０-９]/.test(ir.agency_office) && !/[（(][^）)]*[都道府県][^）)]*[）)]\s*$/.test(ir.agency_office) && !E0('f_ag_addr')) s('f_ag_addr', ir.agency_office);   // ver.20261116.06
-      if(ir.intro_fee) s('f_ag_fee_seeker', String(ir.intro_fee));
+      /* ver.20261203.10: 職業紹介の手数料は求人者（所属機関）が払うもの。今までは求職者側に入れていて、保存のたびに手で求人者側へ移していた（8日で12件）。
+           求人者側が空のときだけ入れる。前の読込で求職者側に入った同じ金額（と名目「人材紹介費」）は消す。金額でない値（「申請済み」など）は入れない */
+      if(_isRealFee(ir.intro_fee)){
+        const _fr=String(ir.intro_fee).normalize('NFKC').replace(/[,，\s]/g,''), _fm=_fr.match(/^([0-9.]+)万/), _fd=_fr.match(/^([0-9]+)円?$/);
+        const _fnum=_fm ? Math.round(parseFloat(_fm[1])*10000) : (_fd ? parseInt(_fd[1],10) : 0);
+        const _fv=_fnum ? _fnum.toLocaleString('ja-JP') : String(ir.intro_fee).trim();
+        const _sk=document.getElementById('f_ag_fee_seeker'), _sv=_sk ? String(_sk.value||'').normalize('NFKC').replace(/[^0-9]/g,'') : '';
+        if(_sk && _sv && (_sv===String(_fnum) || _sv===String(ir.intro_fee).normalize('NFKC').replace(/[^0-9]/g,''))){
+          _sk.value=''; const _ns=document.getElementById('f_ag_nom_seeker'); if(_ns && String(_ns.value||'').trim()==='人材紹介費') _ns.value='';
+        }
+        if(!E0('f_ag_fee_employer')) s('f_ag_fee_employer', _fv);
+      }
       const _am=AGENCY_MASTER[ir.agency_name];
       if(_am){ s('f_ag_addr',_am.addr); s('f_ag_tel',_am.tel); s('f_ag_license',_am.license); const _t=document.getElementById('f_ag_type'); if(_t&&!_t.value)_t.value=_am.type; }
       // ver.20261109.03: 一覧（AGENCY_MASTER）に無い職業紹介事業者は、案シスの登録支援機関（職業紹介の許可番号つき）から入れる
