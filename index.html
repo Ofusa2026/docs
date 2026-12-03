@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261203.10</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261203.11</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -2248,6 +2248,14 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261203.11',
+    date: '2026-12-03',
+    notify: false,
+    items: [
+      '🛠️ 申請書類のまとめで、電子署名した書類のPDFを、データベースに無いときはファイル置き場から読むようにしました（案シスが止まる件の対策）'
+    ]
+  },
   {
     version: 'ver.20261203.10',
     date: '2026-12-03',
@@ -5363,6 +5371,24 @@ function _isaSignedPath(f){ var t=String((f&&f.path)||'')+'/'+String((f&&f.name)
 //   ドライブにあるものはそのファイルを使い（二重にしない）、ドライブに無いものは電子署名の記録に残っているPDFを使う。押印済みは今までどおりフォルダから
 var ISA_ESIGN_MAXDOC=6;
 function _isaFileIdOf(u){ var m=String(u||'').match(/\/file\/d\/([\w-]+)/)||String(u||'').match(/[?&]id=([\w-]+)/); return m?m[1]:''; }
+// ver.20261203.11: サイン書類のPDFをファイル置き場（sign-docs）から base64 で読む。kinds は優先順
+async function _isaSignStoreB64(rid, kinds){
+  try{
+    if(!kinds || !kinds.length) return '';
+    var rows=await idxSb('sign_doc_files?select=kind,idx,path&sign_id=eq.'+encodeURIComponent(rid));
+    for(var i=0;i<kinds.length;i++){
+      var f=(rows||[]).find(function(x){ return x.kind===kinds[i][0] && Number(x.idx)===Number(kinds[i][1]); });
+      if(!f) continue;
+      if(_sbDocs) await _idxFreshToken();
+      var r=await fetch(IDX_URL.replace('/rest/v1/','/storage/v1/')+'object/authenticated/sign-docs/'+f.path,{headers:{'apikey':IDX_KEY,'Authorization':'Bearer '+IDX_TOKEN}});
+      if(!r.ok) continue;
+      var bytes=new Uint8Array(await r.arrayBuffer()), bin='';
+      for(var j=0;j<bytes.length;j+=8192) bin+=String.fromCharCode.apply(null, bytes.subarray(j, j+8192));
+      return btoa(bin);
+    }
+  }catch(e){}
+  return '';
+}
 async function _isaESignFiles(caseId, drv){
   if(!caseId) return 0;
   var sel='id,doc_type,signed_at,signer_type,signed_pdf_url';
@@ -5383,6 +5409,8 @@ async function _isaESignFiles(caseId, drv){
         var b='';
         if(di>=0){ var a=await idxSb('sign_requests?select=b:docs->'+di+'->>signed_pdf_base64&id=eq.'+encodeURIComponent(rid)); b=(a[0]&&a[0].b)||''; }
         if(!b && single){ var a2=await idxSb('sign_requests?select=b:signed_pdf_base64&id=eq.'+encodeURIComponent(rid)); b=(a2[0]&&a2[0].b)||''; }
+        // ver.20261203.11: データベースに無ければファイル置き場（sign-docs）から読む（案シスが止まる件の対策でPDFを移している）
+        if(!b) b=await _isaSignStoreB64(rid, (di>=0?[['signed',di]]:[]).concat(single?[['root_signed',-1]]:[]));
         return b;
       };
       var ex=fid && byId[fid];
