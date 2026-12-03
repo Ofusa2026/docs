@@ -79,12 +79,12 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 (function(){ function wrap(){ if(typeof window.p==='function' && !window.p.__hm){ var _p=window.p; window.p=function(){ try{ _hmNormAll(); }catch(_e){} return _p.apply(this, arguments); }; window.p.__hm=true; } }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', wrap); else wrap(); })();
 </script>
-<style id="rvBtnStyle">/* ver.20261201.25: 確認リンク（担当者側）のボタンを統一（大きさ・色・角丸・押したときの動き） */button.btn[id^="rv"]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:40px!important;padding:0 18px!important;border-radius:10px!important;font:700 14px/1.3 "Noto Sans JP",system-ui,sans-serif!important;letter-spacing:.02em;cursor:pointer;white-space:nowrap;border:1px solid #cbd5e1!important;background:#fff!important;color:#1e293b!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important;transition:background .15s,box-shadow .15s,transform .05s;margin:0!important}button.btn[id^="rv"]:hover{background:#f1f5f9!important;box-shadow:0 2px 6px rgba(15,23,42,.12)!important}button.btn[id^="rv"]:active{transform:translateY(1px)}button.btn[id^="rv"]:disabled{opacity:.55;cursor:not-allowed}#rvYes,#rvGo,#rvCopyMsg,#rvDnYes,#rvStYes,#rvMgOk,#rvApply,#rvEsign,#rvRev,#rvFwRev{background:#1e3a8a!important;border-color:#1e3a8a!important;color:#fff!important}#rvYes:hover,#rvGo:hover,#rvCopyMsg:hover,#rvDnYes:hover,#rvStYes:hover,#rvMgOk:hover,#rvApply:hover,#rvEsign:hover,#rvRev:hover,#rvFwRev:hover{background:#172f70!important}#rvNextP,#rvFwGo,#rvNoRev,#rvFwNoRev,#rvMemoFix,#rvCopyUrl,#rvOkClose{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}#rvBackA,#rvBackA2{background:#fff!important;border-color:#0f766e!important;color:#0f766e!important}#rvReopen{background:#fff!important;border-color:#d97706!important;color:#92400e!important}#rvLater,#rvCancel,#rvClose,#rvNo,#rvDnNo,#rvStNo,#rvMgNo,#rvEgClose,#rvAnsX,#rvFwMin{background:transparent!important;border-color:transparent!important;color:#475569!important;box-shadow:none!important}#rvLater:hover,#rvCancel:hover,#rvClose:hover,#rvNo:hover,#rvDnNo:hover,#rvStNo:hover,#rvMgNo:hover,#rvEgClose:hover,#rvAnsX:hover,#rvFwMin:hover{background:#f1f5f9!important}[role="dialog"] div:has(> button.btn[id^="rv"]){flex-wrap:wrap;gap:8px!important;align-items:center}#rvPrev{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}.rv-chgmark{outline:3px solid #16a34a!important;outline-offset:1px;background:rgba(22,163,74,.12)!important}.rv-chgcur{outline:4px solid #f59e0b!important;background:rgba(245,158,11,.22)!important}#rvChgNav{position:fixed;right:16px;bottom:16px;z-index:2147482100;background:#0f2040;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:6px;max-width:380px;font:14px/1.5 "Noto Sans JP",sans-serif}#rvChgNav span{color:#dbe3f3;font-size:13px}#rvChgNav div{display:flex;gap:6px;flex-wrap:wrap}#rvChgNav .btn{min-height:32px!important;padding:0 12px!important;border-radius:8px;border:1px solid #475569;background:#1e3a8a;color:#fff;font:700 13px sans-serif;cursor:pointer}#rvChgNav #rvCnX{background:transparent}[role="dialog"]{border-radius:16px!important;box-shadow:0 20px 50px rgba(15,23,42,.35)!important}/* ver.20261203.12: 担当者側の画面を見やすく（同じ形のカード・段階表示・ボタンの並び） */[role="dialog"]{border-radius:16px!important;box-shadow:0 24px 60px rgba(15,32,64,.35)}[role="dialog"] h2{font-size:19px!important;color:#0f172a;letter-spacing:.01em}.rvS-steps{display:flex;flex-wrap:wrap;gap:4px;font:700 11.5px/1 "Noto Sans JP",sans-serif;margin:-2px 0 2px}.rvS-steps span{padding:5px 10px;border-radius:999px;background:#eef2f7;color:#94a3b8}.rvS-steps span.on{background:#1e3a8a;color:#fff}.rvS-steps span.done{background:#dcfce7;color:#166534}.rvS-sec{font:800 12.5px/1.4 "Noto Sans JP",sans-serif;color:#475569;margin:6px 0 0;display:flex;align-items:center;gap:6px}.rvS-sec i{font-style:normal;background:#e2e8f0;color:#1e293b;border-radius:999px;padding:1px 8px;font-size:11.5px}.rvS-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;cursor:default}label.rvS-row{cursor:pointer}.rvS-row.ng{background:#fef2f2;border-color:#fecaca}.rvS-row.check{background:#fffbeb;border-color:#fde68a}.rvS-row.ok{background:#f7fdf9;border-color:#bbf7d0}.rvS-row input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:#1e3a8a}.rvS-k{font-size:11.5px;color:#64748b;line-height:1.4}.rvS-l{font-weight:800;color:#0f172a;font-size:14px;line-height:1.5}.rvS-ba{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:5px;font-size:13.5px;line-height:1.55}.rvS-ba .t{color:#94a3b8;font-size:11.5px;padding-top:2px;white-space:nowrap}.rvS-ba .b{color:#64748b}.rvS-ba .a{color:#1e3a8a;font-weight:800}.rvS-ai{margin-top:6px;font-size:12px;line-height:1.55;border-radius:6px;padding:3px 8px;display:inline-block}.rvS-ai.ok{background:#dcfce7;color:#166534}.rvS-ai.ng{background:#fee2e2;color:#991b1b}.rvS-ai.check{background:#fef3c7;color:#92400e}.rvS-who{display:inline-block;font-size:11px;font-weight:700;background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px}.rvS-note{font-size:12.5px;color:#475569;margin-top:4px}.rvS-info{border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7}.rvS-info.warn{background:#fff7e6;color:#78350f}.rvS-info.bad{background:#fef2f2;color:#991b1b}.rvS-info.good{background:#f0fdf4;color:#166534}.rvS-info.plain{background:#f8fafc;color:#334155}.rvS-main{display:flex!important;width:100%;min-height:48px!important;font-size:15.5px!important}.rvS-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px!important}.rvS-grid>button{width:100%;white-space:normal!important}.rvS-links{display:flex!important;flex-wrap:wrap;gap:2px 16px!important;justify-content:center;padding-top:2px}.rvS-links>button.btn{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#475569!important;text-decoration:underline;text-underline-offset:3px;min-height:30px!important;padding:0 4px!important;font-weight:600!important;font-size:13px!important}.rvS-links>button.btn:hover{color:#0f172a!important;background:transparent!important}.rvS-links #rvNoRev,.rvS-links #rvLater,.rvS-links #rvClose{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#475569!important;text-decoration:underline;text-underline-offset:3px;min-height:30px!important;padding:0 4px!important;font-weight:600!important;font-size:13px!important}.rvS-links #rvNoRev{color:#c2410c!important}#rvAnsBar #rvAnsMin{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#cbd5e1!important;min-height:30px!important;padding:0 10px!important;margin-left:auto!important}#rvAnsBar #rvAnsMin:hover{background:rgba(255,255,255,.1)!important;color:#fff!important}#rvAnsBar #rvAnsX{margin-left:0!important}#rvAnsBar{position:fixed;right:16px;top:64px;max-height:calc(100vh - 80px);width:460px;max-width:calc(100vw - 32px);z-index:2147481000;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,32,64,.32);display:flex;flex-direction:column;overflow:hidden;font:14px/1.6 "Noto Sans JP",system-ui,sans-serif;color:#1e293b}#rvAnsBar .hd{background:#13234a;color:#fff;padding:12px 14px 10px;display:flex;gap:8px;align-items:flex-start}#rvAnsBar .hd h3{margin:0;font-size:16px;line-height:1.4}#rvAnsBar .hd small{display:block;color:#cbd5e1;font-size:12px;font-weight:500;margin-top:2px}#rvAnsBar .bd{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;gap:6px;background:#f8fafc}#rvAnsBar .ft{padding:10px 14px 12px;border-top:1px solid #e2e8f0;display:flex;flex-direction:column;gap:6px;background:#fff}#rvAnsBar .ft>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#rvAnsBar .ft>div>button{flex:1}#rvAnsBar #rvAnsX{color:#cbd5e1!important;min-height:30px!important;padding:0 10px!important;margin-left:auto!important}#rvAnsBar #rvAnsX:hover{background:rgba(255,255,255,.1)!important;color:#fff!important}#rvAnsBar.min{top:auto;bottom:16px}#rvAnsBar.min .bd,#rvAnsBar.min .ft{display:none}#rvAnsBar #rvReopen{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#92400e!important;text-decoration:underline;min-height:28px!important;font-size:12.5px!important;font-weight:600!important;flex:none!important}</style></head>
+<style id="rvBtnStyle">/* ver.20261201.25: 確認リンク（担当者側）のボタンを統一（大きさ・色・角丸・押したときの動き） */button.btn[id^="rv"]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:40px!important;padding:0 18px!important;border-radius:10px!important;font:700 14px/1.3 "Noto Sans JP",system-ui,sans-serif!important;letter-spacing:.02em;cursor:pointer;white-space:nowrap;border:1px solid #cbd5e1!important;background:#fff!important;color:#1e293b!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important;transition:background .15s,box-shadow .15s,transform .05s;margin:0!important}button.btn[id^="rv"]:hover{background:#f1f5f9!important;box-shadow:0 2px 6px rgba(15,23,42,.12)!important}button.btn[id^="rv"]:active{transform:translateY(1px)}button.btn[id^="rv"]:disabled{opacity:.55;cursor:not-allowed}#rvYes,#rvGo,#rvTrOk,#rvCopyMsg,#rvDnYes,#rvStYes,#rvMgOk,#rvApply,#rvEsign,#rvRev,#rvFwRev{background:#1e3a8a!important;border-color:#1e3a8a!important;color:#fff!important}#rvYes:hover,#rvGo:hover,#rvTrOk:hover,#rvCopyMsg:hover,#rvDnYes:hover,#rvStYes:hover,#rvMgOk:hover,#rvApply:hover,#rvEsign:hover,#rvRev:hover,#rvFwRev:hover{background:#172f70!important}#rvNextP,#rvFwGo,#rvNoRev,#rvFwNoRev,#rvMemoFix,#rvCopyUrl,#rvOkClose{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}#rvBackA,#rvBackA2{background:#fff!important;border-color:#0f766e!important;color:#0f766e!important}#rvReopen{background:#fff!important;border-color:#d97706!important;color:#92400e!important}#rvLater,#rvCancel,#rvClose,#rvNo,#rvDnNo,#rvStNo,#rvMgNo,#rvEgClose,#rvAnsX,#rvFwMin{background:transparent!important;border-color:transparent!important;color:#475569!important;box-shadow:none!important}#rvLater:hover,#rvCancel:hover,#rvClose:hover,#rvNo:hover,#rvDnNo:hover,#rvStNo:hover,#rvMgNo:hover,#rvEgClose:hover,#rvAnsX:hover,#rvFwMin:hover{background:#f1f5f9!important}[role="dialog"] div:has(> button.btn[id^="rv"]){flex-wrap:wrap;gap:8px!important;align-items:center}#rvPrev{background:#fff!important;border-color:#1e3a8a!important;color:#1e3a8a!important}.rv-chgmark{outline:3px solid #16a34a!important;outline-offset:1px;background:rgba(22,163,74,.12)!important}.rv-chgcur{outline:4px solid #f59e0b!important;background:rgba(245,158,11,.22)!important}#rvChgNav{position:fixed;right:16px;bottom:16px;z-index:2147482100;background:#0f2040;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:6px;max-width:380px;font:14px/1.5 "Noto Sans JP",sans-serif}#rvChgNav span{color:#dbe3f3;font-size:13px}#rvChgNav div{display:flex;gap:6px;flex-wrap:wrap}#rvChgNav .btn{min-height:32px!important;padding:0 12px!important;border-radius:8px;border:1px solid #475569;background:#1e3a8a;color:#fff;font:700 13px sans-serif;cursor:pointer}#rvChgNav #rvCnX{background:transparent}[role="dialog"]{border-radius:16px!important;box-shadow:0 20px 50px rgba(15,23,42,.35)!important}/* ver.20261203.12: 担当者側の画面を見やすく（同じ形のカード・段階表示・ボタンの並び） */[role="dialog"]{border-radius:16px!important;box-shadow:0 24px 60px rgba(15,32,64,.35)}[role="dialog"] h2{font-size:19px!important;color:#0f172a;letter-spacing:.01em}.rvS-steps{display:flex;flex-wrap:wrap;gap:4px;font:700 11.5px/1 "Noto Sans JP",sans-serif;margin:-2px 0 2px}.rvS-steps span{padding:5px 10px;border-radius:999px;background:#eef2f7;color:#94a3b8}.rvS-steps span.on{background:#1e3a8a;color:#fff}.rvS-steps span.done{background:#dcfce7;color:#166534}.rvS-sec{font:800 12.5px/1.4 "Noto Sans JP",sans-serif;color:#475569;margin:6px 0 0;display:flex;align-items:center;gap:6px}.rvS-sec i{font-style:normal;background:#e2e8f0;color:#1e293b;border-radius:999px;padding:1px 8px;font-size:11.5px}.rvS-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;cursor:default}label.rvS-row{cursor:pointer}.rvS-row.ng{background:#fef2f2;border-color:#fecaca}.rvS-row.check{background:#fffbeb;border-color:#fde68a}.rvS-row.ok{background:#f7fdf9;border-color:#bbf7d0}.rvS-row input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:#1e3a8a}.rvS-k{font-size:11.5px;color:#64748b;line-height:1.4}.rvS-l{font-weight:800;color:#0f172a;font-size:14px;line-height:1.5}.rvS-ba{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:5px;font-size:13.5px;line-height:1.55}.rvS-ba .t{color:#94a3b8;font-size:11.5px;padding-top:2px;white-space:nowrap}.rvS-ba .b{color:#64748b}.rvS-ba .a{color:#1e3a8a;font-weight:800}.rvS-ai{margin-top:6px;font-size:12px;line-height:1.55;border-radius:6px;padding:3px 8px;display:inline-block}.rvS-ai.ok{background:#dcfce7;color:#166534}.rvS-ai.ng{background:#fee2e2;color:#991b1b}.rvS-ai.check{background:#fef3c7;color:#92400e}.rvS-who{display:inline-block;font-size:11px;font-weight:700;background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px}.rvS-note{font-size:12.5px;color:#475569;margin-top:4px}.rvS-info{border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7}.rvS-info.warn{background:#fff7e6;color:#78350f}.rvS-info.bad{background:#fef2f2;color:#991b1b}.rvS-info.good{background:#f0fdf4;color:#166534}.rvS-info.plain{background:#f8fafc;color:#334155}.rvS-main{display:flex!important;width:100%;min-height:48px!important;font-size:15.5px!important}.rvS-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px!important}.rvS-grid>button{width:100%;white-space:normal!important}.rvS-links{display:flex!important;flex-wrap:wrap;gap:2px 16px!important;justify-content:center;padding-top:2px}.rvS-links>button.btn{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#475569!important;text-decoration:underline;text-underline-offset:3px;min-height:30px!important;padding:0 4px!important;font-weight:600!important;font-size:13px!important}.rvS-links>button.btn:hover{color:#0f172a!important;background:transparent!important}.rvS-links #rvNoRev,.rvS-links #rvLater,.rvS-links #rvClose{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#475569!important;text-decoration:underline;text-underline-offset:3px;min-height:30px!important;padding:0 4px!important;font-weight:600!important;font-size:13px!important}.rvS-links #rvNoRev{color:#c2410c!important}#rvAnsBar #rvAnsMin{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#cbd5e1!important;min-height:30px!important;padding:0 10px!important;margin-left:auto!important}#rvAnsBar #rvAnsMin:hover{background:rgba(255,255,255,.1)!important;color:#fff!important}#rvAnsBar #rvAnsX{margin-left:0!important}#rvAnsBar{position:fixed;right:16px;top:64px;max-height:calc(100vh - 80px);width:460px;max-width:calc(100vw - 32px);z-index:2147481000;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,32,64,.32);display:flex;flex-direction:column;overflow:hidden;font:14px/1.6 "Noto Sans JP",system-ui,sans-serif;color:#1e293b}#rvAnsBar .hd{background:#13234a;color:#fff;padding:12px 14px 10px;display:flex;gap:8px;align-items:flex-start}#rvAnsBar .hd h3{margin:0;font-size:16px;line-height:1.4}#rvAnsBar .hd small{display:block;color:#cbd5e1;font-size:12px;font-weight:500;margin-top:2px}#rvAnsBar .bd{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;gap:6px;background:#f8fafc}#rvAnsBar .ft{padding:10px 14px 12px;border-top:1px solid #e2e8f0;display:flex;flex-direction:column;gap:6px;background:#fff}#rvAnsBar .ft>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#rvAnsBar .ft>div>button{flex:1}#rvAnsBar #rvAnsX{color:#cbd5e1!important;min-height:30px!important;padding:0 10px!important;margin-left:auto!important}#rvAnsBar #rvAnsX:hover{background:rgba(255,255,255,.1)!important;color:#fff!important}#rvAnsBar.min{top:auto;bottom:16px}#rvAnsBar.min .bd,#rvAnsBar.min .ft{display:none}#rvAnsBar #rvReopen{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:#92400e!important;text-decoration:underline;min-height:28px!important;font-size:12.5px!important;font-weight:600!important;flex:none!important}</style></head>
 <body>
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261203.12</div>
+    <div class="ver">ver.20261203.13</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -575,7 +575,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612030934"></script>
+<script src="ofusa_common.js?v=2612031859"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -3079,6 +3079,7 @@ if(!window._selectCaseListenerAdded){
             return '・第'+(x.version||1)+'版（'+(d.getMonth()+1)+'/'+d.getDate()+' 作成）'+esc((x.case_ids||[]).map(nm).join('・'))+(full?' → <b>新しいリンクを作ると使えなくなります</b>':' → <b style="color:#b45309">ほかの人も入っているので残ります（同じ人に2本届くので、企業に「新しい方で」と伝えてください）</b>'); }).join('<br>')
         +'</div>'; };
     box.querySelectorAll('[data-person]').forEach(function(c){ c.addEventListener('change', checkDup); }); checkDup();
+    if(opt.auto) setTimeout(function(){ var g=box.querySelector('#rvGo'); if(g&&!g.disabled) g.click(); }, 700);   // ver.20261203.13: 反映からそのまま修正版を作る
     box.querySelector('#rvGo').onclick=async function(){
       if(lockSet.err) return;
       var btn=this; btn.disabled=true; btn.textContent='作っています…';
@@ -3334,29 +3335,44 @@ if(!window._selectCaseListenerAdded){
       +(r.ai_judge&&r.ai_judge.error?'<div class="rvS-info bad" style="font-size:12px">🤖 AI判定ができませんでした。内容を見て判断してください。</div>':'')
       +'<div style="display:flex;flex-direction:column;gap:6px;">'+ch.map(function(c,i){ return RV.row(r,c,i,true); }).join('')+'</div>'
       +(ajOf(r)?'<div style="font-size:11.5px;color:#64748b;">🤖 AIが「反映できない」としたものは、最初からチェックを外しています。</div>':'')
+      +'<div id="rvBulk"></div>'
       +'<div class="rvS-info warn">'+(personal
         ? 'この人だけの変更があるので、雇用条件セットを作り直します：<b>「'+esc(setName)+'／'+esc(myName)+'さん用」</b>を新しく作り、この案件につなぎ替えます。ほかの人のセットは変わりません。'
         : '反映すると、雇用条件セット<b>「'+esc(setName)+'」</b>も更新します。同じセットを使っているほかの案件にも、この内容が入ります。')+'</div>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvNo" style="background:#e2e8f0;">やめる</button><button class="btn" id="rvYes" style="background:#1e3a8a;color:#fff;min-height:46px;font-size:15px;">反映して保存する</button></div></div>';
     document.body.appendChild(box);
     box.querySelector('#rvNo').onclick=function(){ box.remove(); };
+    RV.bulkInfo(r, me, personal).then(function(bi){ box._bi=bi; var el=box.querySelector('#rvBulk'); if(el&&bi){ el.innerHTML=bi.html; var ba=el.querySelector('[data-bulk-all]'); if(ba) ba.onchange=function(){ el.querySelectorAll('[data-bulk]').forEach(function(x){ x.checked=ba.checked; }); }; } });
     box.querySelector('#rvYes').onclick=async function(){
+      var _bi=box._bi||{}, bulkIds=[].slice.call(box.querySelectorAll('[data-bulk]')).filter(function(x){ return x.checked; }).map(function(x){ return x.getAttribute('data-bulk'); });
+      var autoRev=!!(box.querySelector('#rvAutoRev')||{}).checked;
       var all=ch; ch=all.filter(function(c,i){ var b=box.querySelector('[data-ci="'+i+'"]'); return !b||b.checked; });
       r._refused=all.filter(function(c){ return ch.indexOf(c)<0; }).map(function(c){ var j=ajItem(r,c); return { key:c.key, label:c.label, after:c.afterLabel||c.after, who:Array.isArray(c.who)?(c.whoLabel||''):'', reason:(j&&j.v!=='ok'&&j.r)||'' }; });
       personal=ch.some(function(c){ return Array.isArray(c.who); }) && (r.case_ids||[]).length>1;
+      if(personal) bulkIds=[];   // この人だけのセットを作るときは、ほかの人にはまとめて反映しない
       this.disabled=true; this.textContent='反映しています…';
       window._rvManual=[]; applyChanges(ch); if(typeof p==='function') p();
       this.textContent='訳を入れています…'; var trNeed=await trFix(ch);
+      // ver.20261203.13: 同じ雇用条件セットを使うほかの言語の訳も作って、ここでまとめて確認・直してから保存する
+      var _langs=personal?[]:RV.otherLangs(_bi, bulkIds), _ot=await RV.otherTr(_langs);
+      var _rv=await RV.trReview(box, _ot); trNeed=trNeed.filter(function(lb){ return _rv.stillPage.indexOf(lb)>=0; });
       this.textContent='保存しています…';
       window._empSaveNew = personal ? { name: setName+'／'+myName+'さん用' } : null;
       try{ await saveForm(); } finally { window._empSaveNew=null; }
-      var done=(r.applied_cases||[]).concat([me]); var allDone=(r.case_ids||[me]).every(function(x){ return done.indexOf(x)>=0; });
+      var _otSaved=await RV.saveOtherTr(_rv.other);
+      var done=(r.applied_cases||[]).concat([me]).concat(bulkIds.filter(function(x){ return (r.applied_cases||[]).indexOf(x)<0 && x!==me; })); var allDone=(r.case_ids||[me]).every(function(x){ return done.indexOf(x)>=0; });
       var refAll=(r.refused||[]).filter(function(x){ return !r._refused.some(function(y){ return y.key===x.key&&y.who===x.who; }); }).concat(r._refused); r.refused=refAll;
       try{ await sb('doc_reviews?id=eq.'+r.id, { method:'PATCH', body: JSON.stringify(Object.assign({ applied_cases:done, refused:refAll }, allDone?{ status:'applied', applied_at:new Date().toISOString() }:{})) }); }catch(e){}
       var left=(r.case_ids||[]).filter(function(x){ return done.indexOf(x)<0; });
       var rest=_rvAllCases().filter(function(c){ return left.indexOf(String(c.id))>=0; }).map(function(c){ return c.applicant||c.id; });
       var _man=(window._rvManual||[]).slice(); window._rvManual=[];
+      var _bulkNames=_rvAllCases().filter(function(c){ return bulkIds.indexOf(String(c.id))>=0; }).map(function(c){ return c.applicant||c.id; });
+      if(autoRev && !left.length && !_man.length && !trNeed.length && !_rv.otherMissing.length && !String((r.answers||{}).memo||'').trim() && !(r.refused||[]).length){
+        box.remove(); r._applied=ch; r.applied_cases=done; showToast('✅ 反映しました。修正版のリンクを作ります'); RV.openIssue({ revisionOf:r, auto:true }); return; }
       box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">✅ 反映して保存しました</h2>'+RV.steps(left.length?2:3)
+        +(_bulkNames.length?'<div class="rvS-info good">👥 同じ内容を <b>'+esc(_bulkNames.join('さん・'))+'さん</b> にもまとめて反映しました（同じ雇用条件セット）。</div>':'')
+        +(_langs.length?'<div class="rvS-info '+(_rv.otherMissing.length?'warn':'good')+'">🌐 '+esc(_langs.map(RV.langName).join('・'))+'の訳も入れ直しました'+(_otSaved?'':'（保存できませんでした。その人の案件を開いて確認してください）')+'。'+(_rv.otherMissing.length?'<br><b>訳が空の欄</b>：'+esc(_rv.otherMissing.join('、'))+'（その言語の人の案件を開いて入れてください）':'')+'</div>':'')
+        +(autoRev && (_man.length||trNeed.length||_rv.otherMissing.length||String((r.answers||{}).memo||'').trim()||(r.refused||[]).length)?'<div class="rvS-info plain">「そのまま修正版のリンクを作る」は、確認してほしいことがあるので止めました。下を見てから送ってください。</div>':'')
         +(_man.length?'<div class="rvS-info bad">✋ <b>手で直してください</b>（自動では直せない欄）：'+esc(_man.join('、'))+'</div>':'')
         +(trNeed.length?'<div class="rvS-info warn">🌐 <b>訳を確認してください</b>（自動で訳せなかったので前の訳のままです・オレンジの欄）：'+esc(trNeed.join('、'))+'</div>':'<div class="rvS-info good">🌐 変えた欄の訳も入れ直しました（AIの訳は念のため確認してください）。</div>')
         +(left.length?'<div class="rvS-info warn">まだ反映していない人：<b>'+esc((rest.length?rest:left).join('、'))+'</b><br>その人の案件をSaysayで開くと、同じように反映できます。全員の反映が終わると、修正版のリンクを送れます。</div>':'')
@@ -3380,7 +3396,9 @@ if(!window._selectCaseListenerAdded){
      名前・住所など自動で訳さない欄や、訳せなかった欄は前の訳に戻して「訳を確認」に出す */
   async function trFix(ch){
     var tg=[], has={}; ch.forEach(function(c){ if(c.type==='var') has[c.key]=1; });
-    var add=function(ja,en,given){ if(given) return; var je=document.getElementById(ja), ee=document.getElementById(en); if(!je||!ee) return; if(tg.some(function(t){ return t.en===en; })) return; tg.push({ ja:ja, en:en, el:ee, old:ee.value, je:je }); };
+    window._rvTrAll=[];   // ver.20261203.13: 変えた欄（日本語と訳の組）を全部控える。訳の確認画面と、ほかの言語の訳の入れ直しに使う
+    var add=function(ja,en,given){ var _j=document.getElementById(ja), _e=document.getElementById(en); if(_j&&_e&&!window._rvTrAll.some(function(t){ return t.en===_e; })) window._rvTrAll.push({ ja:_j, en:_e, given:!!given });
+      if(given) return; var je=document.getElementById(ja), ee=document.getElementById(en); if(!je||!ee) return; if(tg.some(function(t){ return t.en===en; })) return; tg.push({ ja:ja, en:en, el:ee, old:ee.value, je:je }); };
     ch.forEach(function(c){ var s=c.sub||{};
       if(c.type==='var'){ if(/En$/.test(c.key)) return; add(c.key, c.key+'En', has[c.key+'En']); return; }
       if(c.key==='flex'&&c.after==='yes') add('es_flexUnit','es_flexUnitEn', s.unitEn);
@@ -3400,6 +3418,95 @@ if(!window._selectCaseListenerAdded){
   }
   function labelOf(id){ var it=(typeof ITEMS!=='undefined'&&ITEMS[id])||null; if(it&&it.label) return it.label;
     try{ var e=document.getElementById(id), fg=e&&e.closest('.fg'), lb=fg&&fg.querySelector('label'); if(lb) return lb.textContent.replace(/\s*es\.[A-Za-z0-9_]+/g,'').replace(/\s+/g,' ').trim(); }catch(x){} return id; }
+  // ===== ver.20261203.13: 早く直す（一緒に確認した人にまとめて反映・ほかの言語の訳・訳の確認） =====
+  // 一緒に確認した人のうち、同じ雇用条件セットで「その人だけの変更」が無い人は、まとめて反映できる
+  RV.bulkInfo = async function(r, me, personal){
+    try{
+      var ids=(r.case_ids||[]).map(String);
+      var autoHtml='<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:700;color:#1e3a8a"><input type="checkbox" id="rvAutoRev" checked style="width:17px;height:17px">反映したら、そのまま修正版のリンクを作る（送付文をコピー）</label>'
+        +'<div class="rvS-note" style="margin-top:-4px">メモ・手で直す欄・訳の空欄・反映しない依頼があるときは止めて知らせます。</div>';
+      if(ids.length<2) return { html:autoHtml, ok:[], ng:[], lang:{} };
+      var rows=await sb('cases?select=id,applicant,nationality,emp_set_idx,company_id&id=in.('+ids.map(function(x){ return '"'+x.replace(/"/g,'')+'"'; }).join(',')+')')||[];
+      var by={}; rows.forEach(function(x){ by[String(x.id)]=x; });
+      var my=by[me]||{}, myIdx=String(window._empLoadedIdx!=null?window._empLoadedIdx:my.emp_set_idx), pl=RV.pageLang();
+      var pm=r.people_map||{}, toCase=function(w){ return String(pm[w]||w); };
+      var own=function(cid){ return ((r.answers||{}).changes||[]).some(function(c){ return Array.isArray(c.who) && c.who.map(toCase).indexOf(cid)>=0; }); };
+      var lang={}; ids.forEach(function(id){ lang[id]=RV.langFromNat((by[id]||{}).nationality)||'id'; });
+      var others=ids.filter(function(id){ return id!==me && (r.applied_cases||[]).map(String).indexOf(id)<0; });
+      var ok=[], ng=[];
+      others.forEach(function(id){ var x=by[id]||{};
+        if(!personal && String(x.emp_set_idx)===myIdx && String(x.company_id)===String(my.company_id) && !own(id)) ok.push(id);
+        else ng.push({ id:id, why: own(id)?'その人だけの変更があります':personal?'この人だけのセットを作るため':'雇用条件セットが違います' }); });
+      var nm=function(id){ return ((by[id]||{}).applicant)||id; };
+      var cnt={}; ids.forEach(function(id){ cnt[lang[id]]=(cnt[lang[id]]||0)+1; });
+      var diff=ids.some(function(id){ return lang[id]!==pl; });
+      var html='<div class="rvS-sec">👥 一緒に確認した人<i>'+ids.length+'</i></div>'
+        +'<div class="rvS-info plain" style="padding:8px 12px">'+Object.keys(cnt).map(function(l){ return '<span class="rvS-who" style="margin:0 6px 0 0">'+esc(RV.langName(l))+' '+cnt[l]+'人</span>'; }).join('')
+        +(diff?'<div style="margin-top:6px;color:#92400e"><b>⚠ 言語が違う人がいます。</b>反映のあと、ほかの言語の訳も作って、保存の前に確認できます。</div>':'')+'</div>'
+        +(ok.length?'<div class="rvS-row ok"><input type="checkbox" checked data-bulk-all><div style="flex:1"><div class="rvS-l">同じ内容を、ほかの人にもまとめて反映する</div>'
+          +ok.map(function(id){ return '<label style="display:flex;gap:6px;align-items:center;font-size:13.5px;margin-top:4px"><input type="checkbox" checked data-bulk="'+esc(id)+'" style="width:16px;height:16px">'+esc(nm(id))+'さん<span class="rvS-who">'+esc(RV.langName(lang[id]))+'</span></label>'; }).join('')
+          +'<div class="rvS-note">同じ雇用条件セットなので、書類の内容は同じです。開き直さなくても反映済みになります。</div></div></div>':'')
+        +(ng.length?'<div class="rvS-info warn">あとで1人ずつ開いて反映：'+ng.map(function(x){ return esc(nm(x.id))+'さん（'+esc(x.why)+'）'; }).join('、')+'</div>':'')
+        +autoHtml;
+      return { html:html, ok:ok, ng:ng, lang:lang };
+    }catch(e){ console.warn('[まとめて反映]', e); return null; }
+  };
+  RV.otherLangs = function(bi, bulkIds){
+    var pl=RV.pageLang(), set=window._empLoadedSet||{}, L={};
+    Object.keys(set).forEach(function(k){ var m=k.match(/^_tr_([a-z]{2})$/); if(m) L[m[1]]=1; });
+    if(bi&&bi.lang) (bulkIds||[]).forEach(function(id){ if(bi.lang[id]) L[bi.lang[id]]=1; });
+    delete L[pl]; return Object.keys(L);
+  };
+  RV.trPairs = function(){
+    var skip=window._trSkipRe||/$^/, num=function(v){ return /^[\d,.\s円¥％%]+$/.test(String(v||'').normalize('NFKC')); };
+    return (window._rvTrAll||[]).filter(function(t){ var j=String(t.ja.value||'').trim(); return j && !num(j) && !skip.test(t.en.id) && !/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(t.en.id); });
+  };
+  RV.otherTr = async function(langs){
+    var prs=RV.trPairs(), vals={};
+    for(var i=0;i<langs.length;i++){ try{ vals[langs[i]]= typeof window._trForLang==='function' ? await window._trForLang(langs[i], prs) : prs.map(function(){ return ''; }); }catch(e){ vals[langs[i]]=prs.map(function(){ return ''; }); } }
+    return { langs:langs, prs:prs, vals:vals };
+  };
+  // 訳の確認：変えた欄を「日本語 → この画面の言語 → ほかの言語」で並べて、その場で直せる
+  RV.trReview = function(box, ot){
+    var pl=RV.pageLang(), prs=ot.prs;
+    var res={ other:{}, otherMissing:[], stillPage:[] };
+    if(!prs.length) return Promise.resolve(res);
+    return new Promise(function(resolve){
+      var cols=[pl].concat(ot.langs), dk=function(el){ var k=String(el.id||'').replace(/^(es_|f_)/,''); try{ if(typeof formKeyToDb==='function') k=formKeyToDb(k)||k; }catch(e){} return k; };
+      var inp=function(v,l,i){ return '<textarea rows="2" data-tl="'+l+'" data-ti="'+i+'" style="width:100%;min-width:150px;padding:6px 8px;font-size:13px;border:1px solid '+(String(v||'').trim()?'#cbd5e1':'#f59e0b')+';border-radius:8px;background:'+(String(v||'').trim()?'#fff':'#fff7e6')+';line-height:1.5">'+esc(v||'')+'</textarea>'; };
+      box.firstChild.innerHTML='<h2 style="margin:0;font-size:18px;">🌐 訳を確認してください</h2>'+RV.steps(2)
+        +'<div class="rvS-info plain">変えた欄の訳です。直したいところは、ここで直してから保存できます。'+(ot.langs.length?'<br>'+esc(ot.langs.map(RV.langName).join('・'))+'の訳は、その言語の人の書類（同じ雇用条件セット）に入ります。':'')+'<br><span style="color:#92400e">オレンジの欄は訳せなかった所です。</span></div>'
+        +'<div style="overflow:auto;max-height:52vh"><table style="border-collapse:separate;border-spacing:0 6px;width:100%;font-size:13px"><thead><tr><th style="text-align:left;color:#64748b;font-size:11.5px;padding:0 6px">欄・日本語</th>'+cols.map(function(l){ return '<th style="text-align:left;color:#64748b;font-size:11.5px;padding:0 6px">'+esc(RV.langName(l))+(l===pl?'（この画面）':'')+'</th>'; }).join('')+'</tr></thead><tbody>'
+        +prs.map(function(t,i){ return '<tr><td style="vertical-align:top;padding:0 6px;min-width:150px"><div class="rvS-k">'+esc(labelOf(t.ja.id))+'</div><div style="font-weight:700">'+esc(t.ja.value)+'</div></td>'
+          +cols.map(function(l){ return '<td style="vertical-align:top;padding:0 6px">'+inp(l===pl?t.en.value:(ot.vals[l]||[])[i],l,i)+'</td>'; }).join('')+'</tr>'; }).join('')
+        +'</tbody></table></div>'
+        +'<button class="btn rvS-main" id="rvTrOk">この訳で保存する</button>';
+      var orig=prs.map(function(t){ return t.en.value; });
+      box.querySelector('#rvTrOk').onclick=function(){
+        this.disabled=true; this.textContent='保存しています…';
+        prs.forEach(function(t,i){ var v=String((box.querySelector('[data-tl="'+pl+'"][data-ti="'+i+'"]')||{}).value||'');
+          if(v!==orig[i]){ t.en.value=v; t.en.style.background=v.trim()?'#ecfdf5':''; }
+          else if(t.en.style.background==='rgb(255, 243, 214)') res.stillPage.push(labelOf(t.ja.id)); });
+        ot.langs.forEach(function(l){ var m={}; prs.forEach(function(t,i){ var v=String((box.querySelector('[data-tl="'+l+'"][data-ti="'+i+'"]')||{}).value||'').trim(); if(v) m[dk(t.en)]=v; else res.otherMissing.push(RV.langName(l)+'：'+labelOf(t.ja.id)); }); res.other[l]=m; });
+        if(typeof p==='function') p();
+        resolve(res); };
+    });
+  };
+  // ほかの言語の訳を、雇用条件セットの「言語ごとの訳」（_tr_xx）に入れる
+  RV.saveOtherTr = async function(map){
+    var ls=Object.keys(map||{}).filter(function(l){ return Object.keys(map[l]).length; }); if(!ls.length) return true;
+    try{
+      var info=window._lastCaseInfo||{}, coId=(window._empCtx&&window._empCtx.companyId)||info.companyId, idx=parseInt(window._empLoadedIdx,10);
+      if(!coId||isNaN(idx)||idx<0) return false;
+      var rr=await sb('companies?select=id,emp_sets&id=eq.'+encodeURIComponent(coId)), co=rr&&rr[0]; if(!co) return false;
+      var sets=Array.isArray(co.emp_sets)?co.emp_sets:[]; if(!sets[idx]) return false;
+      ls.forEach(function(l){ sets[idx]['_tr_'+l]=Object.assign({}, sets[idx]['_tr_'+l]||{}, map[l]); });
+      var w=await sb('companies?id=eq.'+encodeURIComponent(coId)+'&select=emp_sets',{ method:'PATCH', headers:{'Prefer':'return=representation'}, body:JSON.stringify({ emp_sets:sets }) });
+      if(!w||!w.length) return false;
+      try{ window._empLoadedSet=JSON.parse(JSON.stringify((w[0].emp_sets||[])[idx]||sets[idx])); if(window._empCtx) window._empCtx.empSets=w[0].emp_sets; }catch(e){}
+      return true;
+    }catch(e){ console.warn('[ほかの言語の訳の保存]', e); return false; }
+  };
   // ver.20261203.12: 担当者側の共通の見た目（段階表示・変更のカード）
   RV.steps=function(n){ var L=['① 回答を見る','② 反映する','③ 修正版を送る','④ サインへ']; return '<div class="rvS-steps">'+L.map(function(t,i){ return '<span class="'+(i+1<n?'done':i+1===n?'on':'')+'">'+(i+1<n?'✓ ':'')+t.slice(2)+'</span>'; }).join('')+'</div>'; };
   RV.row=function(r,c,i,chk){ var j=ajItem(r,c), tg=chk?'label':'div';

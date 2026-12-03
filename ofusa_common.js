@@ -5116,12 +5116,30 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     finally{ window._wlBusy=false; }
   }
   window._wlAutoFix=_wlAutoFix;
+  // ver.20261203.13: ほかの言語の訳を、画面の欄を変えずに作る（1-6確認リンクの反映で、同じ雇用条件セットを使うほかの言語の人の訳を入れ直すため）
+  //   prs：[{ja:日本語の欄, en:訳の欄}]（欄は読むだけ）。順番：前に確認した訳（共有の訳）→ 用語集 → AI翻訳。訳せなかったものは ''。
+  window._trForLang=async function(lang, prs){
+    var out=prs.map(function(){ return ''; }); if(!lang||!prs.length) return out;
+    try{ await _trdLoad(lang); }catch(_t){}
+    var gl=GLOSS[lang]||[], need=[];
+    prs.forEach(function(pr,i){ var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
+      for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
+      if(!hit && _TRD[lang]) hit=_TRD[lang][_trdKey(pr.ja.value)]||'';
+      if(hit) out[i]=hit; else if(String(pr.ja.value||'').trim()) need.push(i); });
+    var key=_apiKey();
+    if(need.length && _aiAvail(key)){
+      for(var k=0;k<need.length;k+=15){ var part=need.slice(k,k+15);
+        try{ var arr=await _callTranslate(part.map(function(i){ return prs[i]; }), lang, key, gl); part.forEach(function(i,j){ out[i]=String(arr[j]||'').trim(); }); }catch(e){ console.warn('[ほかの言語の訳]', lang, e); } }
+    }
+    return out;
+  };
   window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ var o=document.getElementById('trWrong'); if(o) o.remove(); setTimeout(_wlAutoFix, 5500); setTimeout(function(){ if(!document.getElementById('trWrong') && !window._wlBusy) _wlShow(); }, 12000); } }catch(_e){} });
   // ===== ver.20261116.12: 訳が空の欄を、開いたときに自動で入れる（1-5・1-6・1-16・重要事項説明書の言語版） =====
   //   雇用条件セットに、この言語の訳がまだ無い会社でも、訳の欄が空のまま書類にならないように。
   //   順番：前に確認した訳（共有の訳）→ 用語集 → AI翻訳（APIキーが無くてもログイン中ならサーバーで訳す）。
   //   入れた訳は、その雇用条件セットの「この言語用の訳」（_tr_<言語>）に保存し、次からはそのまま入る。人の名前・住所・電話などは訳さない。
   var _EF_SKIP=/(applicant|Applicant|rep|Rep|Mgr|mgr|Author|author|interp|Interp|staff|Staff|person|Person|resp|Resp|manager|Manager|contact|Contact|family|Family|kin|Kin)[A-Za-z0-9]*Name\d*En$|(Addr|addr|Address|address|Kana|kana|Mail|mail|Tel|tel)\d*En$/;
+  window._trSkipRe=_EF_SKIP;   // ver.20261203.13: 名前・住所・電話など自動で訳さない欄
   function _efIsLangDoc(){ return /^(1_5|1_6|15_6|15_7|1_16|15_9|juuyou)(_[a-z]{2})?\.html$/i.test(location.pathname.split('/').pop()||''); }
   function _efPairs(){ return _emptyPairs().filter(function(pr){ return !_EF_SKIP.test(pr.en.id) && !/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(pr.en.id); }); }
   window._efPairs=_efPairs;
