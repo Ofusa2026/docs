@@ -5119,19 +5119,25 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
   // ver.20261203.13: ほかの言語の訳を、画面の欄を変えずに作る（1-6確認リンクの反映で、同じ雇用条件セットを使うほかの言語の人の訳を入れ直すため）
   //   prs：[{ja:日本語の欄, en:訳の欄}]（欄は読むだけ）。順番：前に確認した訳（共有の訳）→ 用語集 → AI翻訳。訳せなかったものは ''。
   window._trForLang=async function(lang, prs){
-    var out=prs.map(function(){ return ''; }); if(!lang||!prs.length) return out;
+    var out=prs.map(function(){ return ''; }), src=prs.map(function(){ return ''; }); out.src=src; if(!lang||!prs.length) return out;
     try{ await _trdLoad(lang); }catch(_t){}
     var gl=GLOSS[lang]||[], need=[];
     prs.forEach(function(pr,i){ var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
       for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
       if(!hit && _TRD[lang]) hit=_TRD[lang][_trdKey(pr.ja.value)]||'';
-      if(hit) out[i]=hit; else if(String(pr.ja.value||'').trim()) need.push(i); });
+      if(hit){ out[i]=hit; src[i]='known'; } else if(String(pr.ja.value||'').trim()) need.push(i); });
     var key=_apiKey();
     if(need.length && _aiAvail(key)){
       for(var k=0;k<need.length;k+=15){ var part=need.slice(k,k+15);
-        try{ var arr=await _callTranslate(part.map(function(i){ return prs[i]; }), lang, key, gl); part.forEach(function(i,j){ out[i]=String(arr[j]||'').trim(); }); }catch(e){ console.warn('[ほかの言語の訳]', lang, e); } }
+        try{ var arr=await _callTranslate(part.map(function(i){ return prs[i]; }), lang, key, gl); part.forEach(function(i,j){ out[i]=String(arr[j]||'').trim(); if(out[i]) src[i]='ai'; }); }catch(e){ console.warn('[ほかの言語の訳]', lang, e); } }
     }
     return out;
+  };
+  // ver.20261203.15: 前に確認した訳（共有の訳・用語集）を返す。無ければ ''（AIは使わない）
+  window._trKnown=async function(lang, jas){
+    try{ await _trdLoad(lang); }catch(_t){}
+    var gl=GLOSS[lang]||[];
+    return (jas||[]).map(function(ja){ var jv=String(ja||'').replace(/[\s　]/g,''); for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv) return gl[gi][1]; } return (_TRD[lang]&&_TRD[lang][_trdKey(ja)])||''; });
   };
   window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ var o=document.getElementById('trWrong'); if(o) o.remove(); setTimeout(_wlAutoFix, 5500); setTimeout(function(){ if(!document.getElementById('trWrong') && !window._wlBusy) _wlShow(); }, 12000); } }catch(_e){} });
   // ===== ver.20261116.12: 訳が空の欄を、開いたときに自動で入れる（1-5・1-6・1-16・重要事項説明書の言語版） =====
