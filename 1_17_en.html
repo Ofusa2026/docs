@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261204.15</div>
+    <div class="ver">ver.20261204.16</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3322,6 +3322,18 @@ async function _p17Hearing(so, _s){
   var _jp = String(IS.japanese||'');
   if(((/教室|教材|オンライン|アプリ/.test(_jp) && !/教師|講習/.test(_jp)) || (_jp.trim() && /^(有)?[（(]?(適宜実施|適宜)?[）)]?$/.test(_jp.trim()))) && !/^無/.test(_jp)){   // ver.20261117.01: 「適宜実施」「有」だけ（フォームの最初の値）も標準どおり c＝無
    C.f220=false; C.f222=true; delete T.f221; T.f223='a,bで実施'; }
+  /* ver.20261204.16: 5 日本語学習を a〜c ごとに入れる。登録支援機関の extra.japaneseItems（{a:'無（bの方法により実施）', b:'有（適宜実施）', …}）に
+       値がある行だけ、上の決まり方を上書きする（8 の jobchangeItems と同じ仕組み）。値の無い行は今までどおり。 */
+  var JPI = (ex.japaneseItems && typeof ex.japaneseItems==='object') ? ex.japaneseItems : {};
+  var _jpRows = {a:['f205','f206','f207','f208'], b:['f213','f214','f215','f216'], c:['f220','f221','f222','f223']};
+  var _jpN = 0;
+  Object.keys(_jpRows).forEach(function(k){
+    var r = _jpRows[k];
+    if(!String(JPI[k]||'').trim()) return;
+    T[r[1]] = ''; T[r[3]] = '';
+    if(apply(JPI[k], [r])) _jpN++;
+  });
+  if(_jpN) used.push('日本語学習（a〜c別 '+_jpN+'行）');
   // 相談・苦情は回答が「直接面談・電話…」など方法の列挙なので、有にチェックだけ入れる（欄には「適宜実施」が印字済み）
   if(String(IS.consultation||'').trim()){ C.f235 = true; C.f237 = false; sch++; }
   if(apply(IS.exchange,    [['f271','f272','f273','f274']])) sch++;
