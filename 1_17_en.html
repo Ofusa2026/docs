@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261204.12</div>
+    <div class="ver">ver.20261204.13</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -4045,7 +4045,7 @@ window.addEventListener('beforeprint', function(){
 window.addEventListener('afterprint', function(){
   var snap=_p17PrintSnap; _p17PrintSnap=null; if(!snap) return;
   setTimeout(async function(){
-    if(snap.err){ _p17Notice('⚠ O-Link用の保存ができませんでした（'+(snap.err.message||snap.err)+'）。「🔗 O-Link開示」から保存し直してください。', true); return; }
+    if(snap.err){ _p17Notice('⚠ O-Linkへの公開ができませんでした（'+(snap.err.message||snap.err)+'）。「🔗 O-Link公開」から公開し直してください。', true); return; }
     try{
       if(!(await snap.can)) return;   // 公開できない人（カンボジアのスタッフなど）は保存しない
       var st=await snap.st;
@@ -4056,9 +4056,9 @@ window.addEventListener('afterprint', function(){
         return confirm('いま印刷・PDFにした1-17号を、O-Linkで登録支援機関に見せますか？\n（ステータスが「'+st+'」なので、すぐにO-Linkに出ます）'+mtxt+'\n\n［OK］'+(miss.length?'このまま':'')+'O-Linkに出す　［キャンセル］出さない（試しに開いただけ・印刷をやめた・埋めてから出す）');
       };
       var r=await _p17ShareSave(snap);
-      var msg={same:'',skip:'',draft:'📎 O-Link用に下書きを保存しました（サイン書類作成以降になると登録支援機関に出ます）',fixed:'🔗 O-Linkに出しました（登録支援機関が見られます）'}[r];
+      var msg={same:'',skip:'',draft:'📎 O-Link用に下書きを保存しました（サイン書類作成以降になると登録支援機関に出ます）',fixed:'🔗 O-Linkに公開しました（登録支援機関が見られます）'}[r];
       if(msg) _p17Notice(msg);
-    }catch(e){ console.warn('[O-Link保存]', e); _p17Notice('⚠ O-Link用の保存に失敗しました（'+(e.message||e)+'）。「🔗 O-Link開示」から保存し直してください。', true); }
+    }catch(e){ console.warn('[O-Link保存]', e); _p17Notice('⚠ O-Linkへの公開に失敗しました（'+(e.message||e)+'）。「🔗 O-Link公開」から公開し直してください。', true); }
   }, 300);
 });
 /* O-Linkに出すステータス（DBの _shared_doc_open_status と同じ。変えるときは両方） */
@@ -4105,7 +4105,7 @@ function OPEN_ST17(st){ return P17_OPEN_STATUSES.indexOf(String(st||''))>=0; }
     }
     try{
       if(!(await _p17CanPublish())){ tell({result:'denied', error:'公開できるのは日本のスタッフの個人アカウントだけです'}); return; }
-      if(!(await _p17CaseEnabled(cid))){ tell({result:'off', error:'この登録支援機関は、まだO-Link開示の対象外です（テスト中）'}); return; }
+      if(!(await _p17CaseEnabled(cid))){ tell({result:'off', error:'この登録支援機関は、まだO-Link公開の対象外です（テスト中）'}); return; }
       var miss=_p17Missing();
       if(miss.length && qs.get('force')!=='1'){ tell({result:'needs', missing:miss}); return; }   // ver.20261204.06: 埋めてから開示するか、このまま開示するかを案シスで聞く
       var r=await _p17ShareSave({cid:cid});
@@ -4120,12 +4120,12 @@ async function p17ShareOpen(){
   var dlg=document.createElement('div'); dlg.id='p17ShareDlg';
   dlg.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-family:sans-serif;';
   dlg.innerHTML='<div style="background:#fff;border-radius:12px;padding:18px 20px;width:min(580px,92vw);max-height:86vh;overflow:auto;font-size:13px;line-height:1.7;color:#1f2937;">'
-    +'<div style="font-size:15px;font-weight:700;margin-bottom:6px;">🔗 O-Linkへの開示</div>'
-    +'<div>「🖨️ 印刷・PDF」をすると、そのときの1-17号を保存します（サイン書類作成以降は、印刷画面を閉じたあとに「O-Linkに出しますか？」と聞きます）。案件のステータスが<b>「サイン書類作成」以降</b>の人だけ、登録支援機関のO-Link（案件のPDF欄）に一番新しいものが出ます。</div>'
+    +'<div style="font-size:15px;font-weight:700;margin-bottom:6px;">🔗 O-Linkへの公開</div>'
+    +'<div>「🖨️ 印刷・PDF」をすると、そのときの1-17号をO-Linkに公開します（サイン書類作成以降は、印刷画面を閉じたあとに「O-Linkに出しますか？」と聞きます。それより前は下書きとして持ちます）。案件のステータスが<b>「サイン書類作成」以降</b>の人だけ、登録支援機関のO-Link（案件のPDF欄）に一番新しいものが出ます。</div>'
     +'<div style="color:#475569;font-size:12px;margin-top:4px;">・サイン書類作成より前に印刷したものは下書きとして1件だけ持ち、印刷のたびに上書きします。<br>・サイン書類作成以降に保存したものは固定です。あとで名簿・様式・案件を直しても変わりません。直したら、もう一度印刷・PDFをしてください。<br>・Saysayの画面そのものは見せません。</div>'
     +'<div id="p17ShareList" style="margin:10px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">読み込み中…</div>'
     +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button type="button" id="p17ShareCancel" style="padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;">閉じる</button>'
-    +'<button type="button" id="p17ShareGo" style="padding:7px 16px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">印刷せずに今の内容で保存</button></div></div>';
+    +'<button type="button" id="p17ShareGo" style="padding:7px 16px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">今の内容でO-Linkに公開</button></div></div>';
   document.body.appendChild(dlg);
   dlg.querySelector('#p17ShareCancel').onclick=function(){ dlg.remove(); };
   dlg.addEventListener('click', function(e){ if(e.target===dlg) dlg.remove(); });
@@ -4136,10 +4136,10 @@ async function p17ShareOpen(){
       var st=''; try{ var cr=await sb('cases?select=status&id=eq.'+encodeURIComponent(cid)); st=(cr&&cr[0]&&cr[0].status)||''; }catch(e){}
       var rows=await _p17ShareList(cid);
       var head='今のステータス：<b>'+String(st||'—').replace(/[<>&]/g,'')+'</b>';
-      if(!rows.length){ box.innerHTML=head+'<br>まだ保存していません。'; return; }
+      if(!rows.length){ box.innerHTML=head+'<br>まだ公開していません。'; return; }
       rows.sort(function(a,b){ return String(b.updated_at||b.created_at).localeCompare(String(a.updated_at||a.created_at)); });
       box.innerHTML=head+'<br>'+rows.map(function(r,i){
-        var lab=r.fixed?'固定':'下書き';
+        var lab=r.fixed?'公開':'下書き';
         return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;'+(i?'color:#94a3b8;':'')+'"><span>'+(i?'':'👁 ')+fmt(r.updated_at||r.created_at)+'【'+lab+'】（'+String(r.created_by||'').replace(/@.*/,'').replace(/[<>&]/g,'')+'・'+Math.round((r.size_bytes||0)/1024)+'KB）</span>'
           +'<button type="button" data-id="'+r.id+'" style="font-size:11px;padding:2px 8px;border:1px solid #fca5a5;color:#b91c1c;background:#fff;border-radius:6px;cursor:pointer;">取り消す</button></div>';
       }).join('')+'<div style="font-size:11px;color:#64748b;margin-top:4px;">O-Linkに出るのは 👁 の1件です（ステータスがサイン書類作成以降のとき）。</div>';
@@ -4161,25 +4161,25 @@ async function p17ShareOpen(){
     var box=dlg.querySelector('#p17ShareList');
     var note=document.createElement('div'); note.style.cssText='background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:8px;padding:8px 10px;font-size:12px;margin-top:6px;';
     note.textContent= !ok ? 'O-Linkへの公開・取り消しは、日本のスタッフ（個人のアカウント）だけができます。このアカウントでは見るだけです。印刷しても保存されません。'
-      : 'この案件の登録支援機関は、まだO-Link開示の対象外です（テスト中で、一部の機関だけに出しています）。印刷しても保存されません。';
+      : 'この案件の登録支援機関は、まだO-Link公開の対象外です（テスト中で、一部の機関だけに出しています）。印刷しても保存されません。';
     box.parentNode.insertBefore(note, box.nextSibling);
     var hide=function(){ [].slice.call(dlg.querySelectorAll('button[data-id]')).forEach(function(b){ b.remove(); }); };
     hide(); setTimeout(hide,800); setTimeout(hide,2000);
   });
   dlg.querySelector('#p17ShareGo').onclick=async function(){
-    var btn=this; btn.disabled=true; btn.textContent='保存中…';
+    var btn=this; btn.disabled=true; btn.textContent='公開中…';
     try{
       var r=await _p17ShareSave();
-      btn.textContent={same:'前回と同じ内容です',skip:'保存しませんでした',draft:'✅ 下書きとして保存',fixed:'✅ 固定で保存（O-Linkに出ます）'}[r]; await render();
-    }catch(e){ alert('保存できませんでした：'+e.message); }
-    setTimeout(function(){ btn.disabled=false; btn.textContent='印刷せずに今の内容で保存'; }, 1800);
+      btn.textContent={same:'前回と同じ内容で公開中です',skip:'公開しませんでした',draft:'✅ 下書きとして保存（サイン書類作成以降になると公開されます）',fixed:'✅ O-Linkに公開しました'}[r]; await render();
+    }catch(e){ alert('公開できませんでした：'+e.message); }
+    setTimeout(function(){ btn.disabled=false; btn.textContent='今の内容でO-Linkに公開'; }, 1800);
   };
 }
 (function(){
   var add=function(){
     var bar=document.querySelector('.app-bar .bar-btns'); if(!bar || document.getElementById('p17ShareBtn')) return;
     var b=document.createElement('button'); b.id='p17ShareBtn'; b.className='btn'; b.type='button';
-    b.style.cssText='background:#0f766e;color:white;'; b.textContent='🔗 O-Link開示'; b.title='O-Linkに出している1-17号の確認・取り消し';
+    b.style.cssText='background:#0f766e;color:white;'; b.textContent='🔗 O-Link公開'; b.title='O-Linkに出している1-17号の確認・取り消し';
     b.onclick=function(){ p17ShareOpen(); };
     var pr=bar.querySelector('.btn-print'); if(pr && pr.nextSibling) bar.insertBefore(b, pr.nextSibling); else bar.appendChild(b);
   };
