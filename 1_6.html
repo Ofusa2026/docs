@@ -37,6 +37,8 @@
 .doc .ul-cell > .f,
 .doc .ul-cell > .id > .f{display:block;text-align:center;border-bottom:1px solid #333;padding-bottom:2px;margin-bottom:5px;min-height:1.2em;line-height:1.4;}
 .doc .ul-cell > .id{display:block;}
+/* ver.20261204.11: 空欄でも下線を残す。印刷のとき空欄の目印（es.xxx）は文字だけ消して、線は残す（以前は目印ごと隠していたので、就業の場所などの線も消えていた） */
+@media print{ .doc .ul-cell > span.f[style*="monospace"], .doc .ul-cell > .id > span.f[style*="monospace"]{display:block!important;visibility:visible!important;color:transparent!important;} .doc .hdr-ul span.f[style*="monospace"]{display:inline!important;visibility:visible!important;color:transparent!important;} }
 .doc .ul-label{vertical-align:top;line-height:1.4;padding-top:0;}
 .doc .ul-label .id{display:block;margin-top:7px;}
 /* 冒頭の所属機関ブロック：ラベルを折り返さない最小幅にし、値の欄を広く取る（中央寄せはしない） */
@@ -84,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261204.04</div>
+    <div class="ver">ver.20261204.11</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
