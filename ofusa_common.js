@@ -9895,3 +9895,580 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   window.addEventListener('load', function(){ setTimeout(addPickers, 1500); });
   window._ofPickRun=run;   // 試験用
 })();
+
+
+/* ============================================================
+   ver.20261204.10: 全書類の左の入力欄と右の書類に「メモ」を出す（__ofSide）
+     ⚠ 確認 … 日付の誤り・期限切れ・18歳未満・桁数（法人番号のチェック数字など）・電話番号・郵便番号。
+              1-6号はさらに最低賃金・休憩・週40時間・年休・年間日数・控除や手取りの合計（印刷前チェックと同じ計算）。直せるものは［直す］
+     📝 ヒアリング … 企業ヒアリング（co_<会社ID>）と申請人ヒアリング（案件ID）の答え。今の値と違えば［この値にする］、空欄なら［入れる］
+     🔗 O-Link … 登録支援機関が O-Link で入れた情報（support_org の回答）。名称・登録番号・代表者・電話・住所・支援責任者など。1-17号は O-Link の回答から入れた支援の実施予定にも印
+     🧮 自動計算 … 1-6号の支払概算総額・控除・手取り・税金・社保・雇用保険・換算時給・換算月給の式と数字。手で変えた欄は［計算に戻す］
+     🤖 自動で入れた値 … 画面が自動で入れた欄（理由つき）
+     ✋ 手入力 … この画面で手で入れた欄（案件を開き直すと消える）
+   左の上に件数のバー（押すとその欄へ移動）。右の書類には重ねた透明な層に枠と印（書類のHTMLには何も足さない）。
+   値を勝手に変えることはしない（ボタンを押したときだけ）。印刷には出ない
+   ============================================================ */
+(function(){
+  if(window.__ofSide) return; window.__ofSide=true;
+  if(/(^|\/)(index|sign|customer_flow)\.html/.test(location.pathname)) return;
+  var IS16=/(^|\/)1_6(_[a-z]+)?\.html/.test(location.pathname);
+  function $(id){ return document.getElementById(id); }
+  function V(id){ var e=$(id); return e?String(e.value==null?'':e.value).trim():''; }
+  function N(id){ var t=V(id).normalize('NFKC').replace(/[^0-9.\-]/g,''); var n=parseFloat(t); return isFinite(n)?n:0; }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function yen(n){ return Math.round(n).toLocaleString('ja-JP')+'円'; }
+  function nz(s){ return String(s==null?'':s).normalize('NFKC').replace(/[\s　]/g,'').replace(/[〜～~]/g,'～'); }
+  function lbl(id){ var e=$(id), g=e&&e.closest('.fg'), l=g&&g.querySelector('label'); if(!l){ var pv=null; try{ Object.keys(PROV).forEach(function(k){ if(PROV[k][0]===id || PROV[k][1]===id) pv=PROV[k][2]; }); }catch(_e){} return pv || (e && (e.getAttribute('data-label')||'').slice(0,40)) || id; } var t=''; l.childNodes.forEach(function(n){ if(n.nodeType===3) t+=n.nodeValue; else if(n.nodeType===1 && !/fid|of16/.test(n.className||'') && n.tagName!=='BUTTON') t+=n.textContent; }); return t.replace(/[●\s]+$/,'').replace(/\s+/g,' ').trim()||id; }
+  function jippi(id){ var e=$(id), j=$(id+'Jippi'), es=$(id+'Est'); return !!(j&&j.checked) || /実\s*費/.test((e&&e.value)||'') || /実\s*費/.test((es&&es.value)||''); }
+  function isTr(id){ return /En$|_en$/.test(id) || /（(ID|EN|英語|翻訳|DB訳)）|\((ID|EN)\)|ローマ字|英字|英語/.test(lbl(id)) && !/氏名（ローマ字）|氏名\(ローマ字\)/.test(lbl(id)); }
+
+  var st=document.createElement('style');
+  st.textContent=''
+    +'.of16box{margin-top:3px}.of16box .of16body{display:none;flex-wrap:wrap;gap:3px;margin-top:3px}.of16box.open .of16body{display:flex}'
+    +'.of16row{display:flex;flex-wrap:wrap;gap:3px;align-items:center;cursor:pointer;user-select:none}.of16row .of16tg{font-size:10px;color:#94a3b8;margin-left:2px;transition:transform .15s}.of16box.open .of16tg{transform:rotate(180deg)}'
+    +'.of16ch{font-size:10.5px;line-height:17px;padding:0 7px;border-radius:999px;border:1px solid;white-space:nowrap;font-weight:700;font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI",system-ui,sans-serif}'
+    +'.of16ch.k-out{color:#991b1b;background:#fef2f2;border-color:#fecaca}.of16ch.k-warn{color:#92400e;background:#fffbeb;border-color:#fde68a}.of16ch.k-diff,.of16ch.k-odiff{color:#9a3412;background:#fff7ed;border-color:#fdba74}'
+    +'.of16ch.k-hear{color:#1e40af;background:#eff6ff;border-color:#bfdbfe}.of16ch.k-ohear,.of16ch.k-oprov,.of16ch.k-osame{color:#0f766e;background:#f0fdfa;border-color:#99f6e4}.of16ch.k-same{color:#166534;background:#f0fdf4;border-color:#bbf7d0}'
+    +'.of16ch.k-hand{color:#5b21b6;background:#f5f3ff;border-color:#ddd6fe}.of16ch.k-calc{color:#334155;background:#f1f5f9;border-color:#e2e8f0}.of16ch.k-auto{color:#075985;background:#f0f9ff;border-color:#bae6fd}'
+    +'.of16n{flex:1 1 100%;font-size:11px;line-height:1.55;padding:3px 8px;border-radius:7px;word-break:break-word;border:1px solid transparent;font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI","Meiryo",system-ui,sans-serif}'
+    +'.of16n.pill{flex:0 0 auto;padding:0 7px;border-radius:999px;font-size:10.5px;line-height:18px}'
+    +'.of16n.calc{background:#f1f5f9;color:#334155;border-color:#e2e8f0}.of16n.hand{background:#f5f3ff;color:#5b21b6;border-color:#ddd6fe}.of16n.auto{background:#f0f9ff;color:#075985;border-color:#bae6fd}'
+    +'.of16n.hear{background:#eff6ff;color:#1e40af;border-color:#bfdbfe}.of16n.hear.same{background:#f0fdf4;color:#166534;border-color:#bbf7d0}.of16n.hear.diff{background:#fff7ed;color:#9a3412;border-color:#fed7aa}'
+    +'.of16n.warn{background:#fffbeb;color:#92400e;border-color:#fde68a}.of16n.out{background:#fef2f2;color:#991b1b;border-color:#fecaca}'
+    +'.of16n.ol{background:#f0fdfa;color:#115e59;border-color:#99f6e4}.of16n.ol.same{background:#f0fdfa;color:#0f766e;border-color:#99f6e4}.of16n.ol.diff{background:#fff7ed;color:#9a3412;border-color:#fdba74}'
+    +'.of16n b{font-weight:800}.of16n .of16why{display:block;color:inherit;opacity:.8;font-size:10.5px}.of16n .of16fix{display:block;margin-top:2px;font-weight:600}'
+    +'.of16n button{font-size:10.5px;line-height:17px;padding:0 9px;margin-left:6px;border-radius:999px;border:1px solid currentColor;background:#fff;color:inherit;cursor:pointer;font-weight:800;vertical-align:baseline}'
+    +'.of16n button:hover{background:currentColor}.of16n button:hover span{color:#fff}'
+    +'.of16flash{animation:of16fl 1.4s ease-out 1}@keyframes of16fl{0%{box-shadow:0 0 0 4px rgba(37,99,235,.55)}100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}}'
+    +'.of16sum{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px;font-family:system-ui,sans-serif}'
+    +'.of16sum .of16c,#_fpOrg .of16sum .of16c{font-size:11px!important;font-weight:800!important;border-radius:999px!important;padding:1px 9px!important;border:1px solid!important;cursor:pointer;line-height:18px!important;min-height:0!important;height:auto!important}'
+    +'.of16sum .of16c[data-k="out"]{color:#b91c1c!important;border-color:#fca5a5!important;background:#fef2f2!important}.of16sum .of16c[data-k="warn"]{color:#b45309!important;border-color:#fcd34d!important;background:#fffbeb!important}'
+    +'.of16sum .of16c[data-k="diff"]{color:#c2410c!important;border-color:#fdba74!important;background:#fff7ed!important}.of16sum .of16c[data-k="hand"]{color:#6d28d9!important;border-color:#c4b5fd!important;background:#f5f3ff!important}'
+    +'.of16sum .of16c[data-k="hear"]{color:#1d4ed8!important;border-color:#93c5fd!important;background:#eff6ff!important}'
+    +'.of16sum .of16c[data-k="odiff"]{color:#c2410c!important;border-color:#fdba74!important;background:#fff7ed!important}.of16sum .of16c[data-k="ohear"],.of16sum .of16c[data-k="oprov"]{color:#0f766e!important;border-color:#5eead4!important;background:#f0fdfa!important}'
+    +'.of16sum .of16t,#_fpOrg .of16sum .of16t{margin-left:auto;font-size:10.5px!important;color:#475569!important;background:#fff!important;border:1px solid #cbd5e1!important;border-radius:6px!important;padding:0 7px!important;cursor:pointer;line-height:18px!important;min-height:0!important;height:auto!important}'
+    +'.of16sum .of16ok{font-size:11px;color:#15803d;font-weight:700}'
+    +'@media print{.of16box,.of16sum,#of16layer,#of16pop,#of16nav,#of16leg,.of16pg{display:none!important}}';
+  (document.head||document.documentElement).appendChild(st);
+
+  /* ---------- ✋ この画面で手で入れた欄 ---------- */
+  var hand={};
+  function mark(e){ var t=e.target; if(e.isTrusted && t && t.id && t.closest && t.closest('.fp') && !/^(caseSelect|_fpOrg)/.test(t.id) && t.type!=='checkbox' && t.type!=='radio') hand[t.id]=true; }
+  document.addEventListener('input', mark, true); document.addEventListener('change', mark, true);
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ hand={}; HKEY=null; setTimeout(loadHear, 2500); } }catch(_e){} });
+
+  /* ---------- 🧮 自動計算の式（1-6号） ---------- */
+  var PAYN=[['es_salaryMonthly','基本給']].concat([1,2,3,4,5,6].map(function(i){ return ['es_a'+i+'Amt', null, 'es_a'+i+'Name']; })).concat([['es_fixedOTAmount',null,'es_fixedOTName']]);
+  var DEDN=[['es_deductTax','税金'],['es_deductSocialIns','社会保険料'],['es_deductEmpIns','雇用保険料'],['es_deductFood','食費'],['es_deductHousing','居住費'],['es_deductUtility','水道光熱費'],
+            ['es_deductOther1Amount',null,'es_deductOther1Name'],['es_deductOther2Amount',null,'es_deductOther2Name'],['es_deductOther3Amount',null,'es_deductOther3Name'],['es_deductOther4Amount',null,'es_deductOther4Name']];
+  function nm(x){ return x[1] || V(x[2]) || lbl(x[0]); }
+  function calcNotes(R){
+    if(!IS16) return;
+    var pay=0, pp=[];
+    PAYN.forEach(function(x){ var n=N(x[0]); if(!n) return; if(x[0]==='es_fixedOTAmount' && !V('es_fixedOTName')) x=[x[0],'固定残業代']; pay+=n; pp.push(esc(nm(x))+' '+n.toLocaleString('ja-JP')); });
+    if(!N('es_salaryMonthly') && N('es_calcMonthly')){ pay+=N('es_calcMonthly'); pp.unshift('換算月給 '+N('es_calcMonthly').toLocaleString('ja-JP')); }
+    var ded=0, dp=[], jp=[];
+    DEDN.forEach(function(x){ var n=N(x[0]); if(!n) return; if(jippi(x[0])){ jp.push(esc(nm(x))); return; } ded+=n; dp.push(esc(nm(x))+' '+n.toLocaleString('ja-JP')); });
+    function totalNote(id, val, formula){
+      var e=$(id); if(!e || !formula) return;
+      var cur=N(id), man=e.dataset.manual==='1' && V(id)!=='' && Math.round(cur)!==Math.round(val);
+      R.push([id, man ? 'hand' : 'calc', man ? '✋ <b>手入力</b>：計算では <b>'+yen(val)+'</b><span class="of16why">'+formula+'</span><span class="of16fix"><button data-of16act="retotal" data-id="'+id+'"><span>計算に戻す</span></button></span>'
+                      : '🧮 <b>自動計算</b> ＝ <b>'+yen(val)+'</b><span class="of16why">'+formula+'</span>']);
+    }
+    if(pp.length) totalNote('es_salaryTotal', pay, pp.join(' ＋ '));
+    if(dp.length) totalNote('es_deductTotal', ded, dp.join(' ＋ ')+(jp.length?'（実費の'+jp.join('・')+'は入れない）':''));
+    if(pp.length && (dp.length||N('es_deductTotal'))){ var dt=dp.length?ded:N('es_deductTotal'); totalNote('es_netPay', pay-dt, '支払概算 '+pay.toLocaleString('ja-JP')+' − 控除 '+dt.toLocaleString('ja-JP')); }
+    var r=null; try{ r=(typeof window._p16TaxCompute==='function') ? window._p16TaxCompute() : null; }catch(e){}
+    if(r && r.ok && r.gross && r.values){
+      [['es_deductTax','deductTax','所得税＋住民税'],['es_deductSocialIns','deductSocial','健康保険＋厚生年金（介護保険は40歳以上）'],['es_deductEmpIns','deductEmployment','雇用保険']].forEach(function(x){
+        var e=$(x[0]); if(!e || r.values[x[1]]==null) return;
+        if(/^(不要|-)$/.test(V(x[0]+'Est')) || (x[0]==='es_deductSocialIns' && ($('es_deductSocialInsNone')||{}).checked)) return;
+        var c=Math.round(+r.values[x[1]]||0), cur=N(x[0]), base='月の総支給 '+yen(r.gross)+' から'+x[2];
+        if(e.dataset.taxAuto!=='1' && V(x[0])!=='' && cur!==c) R.push([x[0], 'hand', '✋ <b>手入力</b>：計算では <b>'+yen(c)+'</b><span class="of16why">'+base+'</span><span class="of16fix"><button data-of16act="retax" data-id="'+x[0]+'"><span>計算に戻す</span></button></span>']);
+        else R.push([x[0], 'calc', '🧮 <b>自動計算</b> ＝ <b>'+yen(c)+'</b><span class="of16why">'+base+'</span>']);
+      });
+    }
+    try{
+      var A=(typeof _p16AvgMonthHours==='function') ? _p16AvgMonthHours() : {h:0}, mh=A.h, hv=(typeof _p16CalcHourlyValue==='function') ? _p16CalcHourlyValue() : 0;
+      if($('es_calcHourly') && hv && mh){
+        var ai=[], an=0; for(var i=1;i<=6;i++){ var a=N('es_a'+i+'Amt'); if(a && (typeof _p16AllowIn!=='function' || _p16AllowIn(i))){ an+=a; ai.push(esc(V('es_a'+i+'Name')||('手当'+i))); } }
+        var bs=N('es_salaryMonthly'), f='';
+        if(bs) f='（月給 '+bs.toLocaleString('ja-JP')+(an?' ＋ '+ai.join('・')+' '+an.toLocaleString('ja-JP'):'')+'）÷ 1か月平均 '+(Math.round(mh*100)/100)+'時間'+(A.year?'（年間 '+(Math.round(A.year*10)/10)+'時間÷12）':'')+'・1円未満切り捨て';
+        else if(N('es_salaryDaily')) f='日給 '+N('es_salaryDaily').toLocaleString('ja-JP')+' ÷ 1日の所定労働時間'+(an?' ＋ 手当 '+an.toLocaleString('ja-JP')+' ÷ 1か月平均 '+(Math.round(mh*100)/100)+'時間':'');
+        if(f){ var hc=N('es_calcHourly');
+          R.push(['es_calcHourly', (V('es_calcHourly')!=='' && Math.abs(hc-hv)>=1) ? 'hand' : 'calc', (V('es_calcHourly')!=='' && Math.abs(hc-hv)>=1) ? '✋ 計算では <b>'+yen(hv)+'</b><span class="of16why">'+f+'</span><span class="of16fix"><button data-of16act="sethourly"><span>計算の値にする</span></button></span>'
+            : '🧮 <b>自動計算</b> ＝ <b>'+yen(hv)+'</b><span class="of16why">'+f+'</span>']); }
+      }
+    }catch(e){}
+    if($('es_calcMonthly') && !N('es_salaryMonthly')){
+      var yh=N('es_yearlyH')+N('es_yearlyMin')/60, yd=N('es_yearlyDays'), cf='', cv=0;
+      if(N('es_salaryHourly') && yh){ cv=N('es_salaryHourly')*yh/12; cf='時給 '+N('es_salaryHourly').toLocaleString('ja-JP')+' × 年間 '+(Math.round(yh*10)/10)+'時間 ÷ 12'; }
+      else if(N('es_salaryDaily') && yd){ cv=N('es_salaryDaily')*yd/12; cf='日給 '+N('es_salaryDaily').toLocaleString('ja-JP')+' × 年間 '+yd+'日 ÷ 12'; }
+      if(cf) R.push(['es_calcMonthly', 'calc', '🧮 <b>自動計算</b> ＝ <b>'+yen(cv)+'</b><span class="of16why">'+cf+'</span>']);
+    }
+  }
+
+  /* ---------- 📝 ヒアリングの答え（企業・申請人） ---------- */
+  var HC=null, HP=null, HO=null, HD={}, HKEY=null;   // HO: 登録支援機関が O-Link で入れた回答
+  // [出どころ c=企業／p=申請人, キー, 欄, 形, 欄の名前の条件]
+  var HM=[['c','startTime',['es_startTime'],'time'],['c','endTime',['es_endTime'],'time'],['c','breakTime',['es_breakTime'],'num'],
+    ['c','dailyHours',['es_dailyHours','es_dailyMins'],'hm'],['c','weeklyH',['es_weeklyH','es_weeklyMin'],'hm'],['c','monthlyH',['es_monthlyH','es_monthlyMin'],'hm'],['c','yearlyH',['es_yearlyH','es_yearlyMin'],'hm'],
+    ['c','weeklyDays',['es_weeklyDays'],'num'],['c','monthlyDays',['es_monthlyDays'],'text'],['c','yearlyDays',['es_yearlyDays'],'num'],['c','annualHolidays',['es_annualHolidays'],'num'],
+    ['c','nonRegWeeklyDays',['es_nonRegWeeklyDays'],'num'],['c','nonRegMonthlyDays',['es_nonRegMonthlyDays'],'num'],['c','fixedHoliday',['es_fixedDay1'],'days'],
+    ['c','payCutoffDay',['es_payCutoff'],'digits'],['c','payDay',['es_payDay'],'digits'],
+    ['c','flexFlg',['es_flexFlg'],'sel'],['c','flexType',['es_flexUnit'],'text'],['c','shiftFlg',['es_shiftFlg'],'sel'],
+    ['c','bonus',['es_bonus'],'sel'],['c','bonusCond',['es_bonusCondition'],'text'],['c','retirement',['es_retirement'],'sel'],['c','retirementDetail',['es_retirementDetail'],'text'],
+    ['c','salaryRaiseCond',['es_raiseCondition'],'text'],['c','resignNoticeDays',['es_resignNoticeDays'],'num'],
+    ['c','fixedOTName',['es_fixedOTName'],'text'],['c','fixedOTAmount',['es_fixedOTAmount'],'num'],['c','fixedOTHours',['es_fixedOTHours'],'num'],
+    ['c','deductTax',['es_deductTax'],'num'],['c','deductSocial',['es_deductSocialIns'],'num'],['c','deductEmployment',['es_deductEmpIns'],'num'],
+    ['c','deductFood',['es_deductFood'],'num'],['c','deductHousing',['es_deductHousing'],'num'],['c','deductUtility',['es_deductUtility'],'num'],
+    ['c','deductOther1Name',['es_deductOther1Name'],'text'],['c','deductOther1Amount',['es_deductOther1Amount'],'num'],['c','deductOther2Name',['es_deductOther2Name'],'text'],['c','deductOther2Amount',['es_deductOther2Amount'],'num'],
+    ['c','contractStart',['es_contractStartY','es_contractStartM','es_contractStartD'],'date'],['c','contractEnd',['es_contractEndY','es_contractEndM','es_contractEndD'],'date'],
+    ['c','officeName',['es_officeName'],'text'],['c','officeAddress',['es_officeAddress'],'text'],['c','officeTel',['es_officeTel'],'tel'],
+    ['c','consultDept',['es_contactDept'],'text'],['c','consultName',['es_contactPerson'],'text'],['c','consultTel',['es_contactTel'],'tel'],
+    ['c','diffContactDept',['es_diffContactDept'],'text'],['c','diffContactPerson',['es_diffContactPerson'],'text'],['c','diffContactTel',['es_diffContactTel'],'tel'],
+    // 所属機関（会社）
+    ['c','name',['es_orgName'],'text'],['c','name',['f_coName'],'text',/名称/],['c','name',['f_company'],'text',/所属機関/],
+    ['c','repName',['es_repName'],'text'],['c','repName',['f_coRep','f_rep'],'text',/代表者/],['c','repTitle',['es_repTitle'],'text'],
+    ['c','tel',['es_orgTel'],'tel'],['c','tel',['f_coTel'],'tel',/電話/],
+    ['c','corpNo',['f_coCorp'],'digits',/法人番号/],['c','corpNo',['f_corpNo'],'digits',/法人番号/],['c','corpNo',['f_coLicense'],'digits',/法人番号/],
+    ['c','empInsNo',['f_coEi'],'digits',/雇用保険/],['c','capital',['f_capital'],'num',/資本金/],['c','annualSales',['f_sales'],'num',/売上/],
+    ['c','employees',['f_staff'],'num',/常勤/],['c','foreignEmployees',['f_staffFr'],'num',/外国人/],
+    // 申請人
+    ['p','applicantNameEn',['f_applicant'],'name',/氏名|applicant/],['p','applicantNameEn',['f_name'],'name',/ローマ字|申請人/],['p','applicantNameEn',['es_applicantNameEn'],'name'],
+    ['p','birthdate',['f_birthdate'],'dstr',/生年月日/],['p','birthdate',['f_birthDate'],'dstr',/^生年月日/],['p','birthdate',['f_birthY','f_birthM','f_birthD'],'date',/生年月日|birth/],['p','birthdate',['f_bYear','f_bMonth','f_bDay'],'date',/生年月日/],
+    ['p','nationality',['f_nationality'],'text',/国籍/],['p','gender',['f_gender'],'gender',/性別/],
+    ['p','passport',['f_passport'],'text',/番号|旅券/],['p','passportExpiry',['f_passExpY','f_passExpM','f_passExpD'],'date',/有効期限/],['p','passportExpiry',['f_passExp'],'dstr',/有効期限/],
+    ['p','residenceCard',['f_card'],'text',/在留カード/],['p','residenceCard',['f_cardNo'],'text',/在留カード/],
+    ['p','birthPlace',['f_birthPlace'],'text',/出生地/],['p','address',['f_address'],'text',/住居地/],
+    // 登録支援機関（O-Link の回答）
+    ['o','name',['es_soName'],'text'],['o','name',['f_roName'],'text',/名称/],['o','name',['f_soName'],'text',/名称|登録支援機関/],['o','name',['f_supName'],'text',/名称/],['o','nameKana',['es_soNameKana'],'text'],
+    ['o','regNo',['es_soRegNo'],'text'],['o','regNo',['f_roRegNo'],'text',/登録番号/],['o','regNo',['f_soNo'],'text',/登録番号/],
+    ['o','regDate',['es_soRegY','es_soRegM','es_soRegD'],'date'],['o','regDate',['f_roRegY','f_roRegM','f_roRegD'],'date',/登録年月日/],
+    ['o','corpNo',['f_roCorp'],'digits',/法人番号/],['o','empInsNo',['f_roEi'],'digits',/雇用保険/],
+    ['o','repName',['es_soRepName'],'text'],['o','repName',['f_roRep'],'text',/代表者/],['o','repName',['f_soRep'],'text',/代表者/],['o','repName',['f_supRep'],'text',/代表者/],['o','repNameKana',['es_soRepKana'],'text'],
+    ['o','tel',['es_soTel'],'tel'],['o','tel',['f_roTel'],'tel',/電話/],['o','tel',['f_soTel'],'tel',/電話/],['o','tel',['f_supTel'],'tel',/電話/],['o','zip',['es_soZip'],'digits'],
+    ['o','_addr',['es_soAddress'],'addr'],['o','_addr',['f_roAddr'],'addr',/住所/],['o','_addr',['f_soAddr'],'addr',/住所/],['o','_addr',['f_supAddr'],'addr',/所在地/],
+    ['o','supportManagerName',['es_soMgr'],'text'],['o','supportManagerName',['f_roSm'],'text',/支援責任者/],['o','supportManagerKana',['es_soMgrKana'],'text'],['o','supportManagerTitle',['es_soMgrTitle'],'text'],
+    ['o','supportStaffCount',['es_soSupportStaffCount'],'num'],['o','supporterCount',['es_soSupporterCount'],'num']];
+  [1,2,3,4,5,6].forEach(function(i){ HM.push(['c','allowance'+i+'Name',['es_a'+i+'Name'],'text'],['c','allowance'+i+'Amount',['es_a'+i+'Amt'],'num'],['c','allowance'+i+'Cond',['es_a'+i+'Calc'],'text']); });
+  [1,2,3,4,5,6,7,8,9,10].forEach(function(i){ HM.push(['c','shift'+i+'Start',['es_shift'+i+'Start'],'time'],['c','shift'+i+'End',['es_shift'+i+'End'],'time']); });
+  var DAYS=[['Mon','月'],['Tue','火'],['Wed','水'],['Thu','木'],['Fri','金'],['Sat','土'],['Sun','日']];
+  function src(m){ return m[0]==='p'?HP:m[0]==='o'?HO:HC; }
+  function hearVal(m){
+    var H=src(m); if(!H) return null; var k=m[1];
+    if(k==='fixedHoliday'){ var d=DAYS.filter(function(x){ return /休/.test(H['fixedHoliday'+x[0]]||''); }).map(function(x){ return x[1]+'曜日'; }); var hol=/休/.test(H.fixedHolidayHol||'');
+      if(!d.length && !hol) return null; return (d.length?'毎週'+d.join('・'):'')+(hol?(d.length?'、':'')+'日本の国民の祝日':''); }
+    if(k==='_addr'){ var ad=[H.pref,H.city,H.addressDetail].map(function(x){ return String(x||'').trim(); }).join(''); return ad||null; }
+    var v=H[k]; if(v==null) return null; v=String(v).trim(); if(v==='' || /^(なし|無し|-|ー)$/.test(v) && /residenceCard|address/.test(k)) return null; return v;
+  }
+  function minOf(s){ var m=nz(s).match(/^(\d{1,2})[:：時](\d{0,2})/); return m?(+m[1])*60+(+(m[2]||0)):null; }
+  function hmOf(v){ var d=parseFloat(nz(v)); if(!isFinite(d)) return null; var h=Math.floor(d+1e-9), mi=Math.round((d-h)*60); if(mi===60){h++;mi=0;} return [h,mi]; }
+  function dateOf(v){ var t=nz(v), m=t.match(/^(\d{4})\D(\d{1,2})\D(\d{1,2})/); if(m) return [+m[1],+m[2],+m[3]]; m=t.match(/^(\d{4})(\d{2})(\d{2})$/); return m?[+m[1],+m[2],+m[3]]:null; }
+  function gOf(s){ s=nz(s).toLowerCase(); return /^(男|male|m|nam|laki)/.test(s)?'男':/^(女|female|f|nữ|nu|perempuan)/.test(s)?'女':s; }
+  function show(m,v){ var t=m[3]; if(t==='hm'){ var x=hmOf(v); return x?x[0]+'時間'+(x[1]?x[1]+'分':''):v; } if(t==='date'||t==='dstr'){ var d=dateOf(v); return d?d[0]+'年'+d[1]+'月'+d[2]+'日':v; } if(t==='num'&&/^\d+$/.test(nz(v))&&nz(v).length>=4) return Number(nz(v)).toLocaleString('ja-JP'); return v; }
+  function same(m,v){
+    var f=m[2], t=m[3];
+    if(t==='num'){ var a=parseFloat(nz(v).replace(/[^0-9.\-]/g,'')); return isFinite(a) && a===N(f[0]); }
+    if(t==='digits'||t==='tel'){ return nz(v).replace(/\D/g,'')===nz(V(f[0])).replace(/\D/g,''); }
+    if(t==='time'){ var x=minOf(v); return x!=null && x===minOf(V(f[0])); }
+    if(t==='hm'){ var h=hmOf(v); return !!h && h[0]===N(f[0]) && h[1]===N(f[1]); }
+    if(t==='date'){ var d=dateOf(v); return !!d && d[0]===N(f[0]) && d[1]===N(f[1]) && d[2]===N(f[2]); }
+    if(t==='dstr'){ var d1=dateOf(v), d2=dateOf(V(f[0]).replace(/[年月]/g,'-').replace(/日/,'')); return !!d1 && !!d2 && d1.join()===d2.join(); }
+    if(t==='days'){ var ch=function(s){ return (nz(s).match(/[月火水木金土日祝]/g)||[]).sort().join(''); }; return ch(v)===ch(V(f[0])); }
+    if(t==='gender') return gOf(v)===gOf(V(f[0]));
+    if(t==='addr'){ var a1=nz(v).replace(/[－‐ー−-]/g,'-'), a2=nz(V(f[0])).replace(/[－‐ー−-]/g,'-').replace(/^〒?\d{3}-?\d{4}/,''); return !!a2 && (a1.indexOf(a2)>=0 || a2.indexOf(a1)>=0); }
+    if(t==='name') return nz(v).toUpperCase().replace(/[,.・]/g,'')===nz(V(f[0])).toUpperCase().replace(/[,.・]/g,'');
+    return nz(v)===nz(V(f[0]));
+  }
+  function optFor(sel, v){ if(!sel || !sel.options) return null; var w=nz(v); for(var i=0;i<sel.options.length;i++){ var o=sel.options[i]; if(nz(o.value)===w || nz(o.text)===w) return o.value; } return null; }
+  function canSet(m,v){ var f=m[2]; if(!f.every(function(id){ var e=$(id); return e && !e.readOnly && !e.disabled; })) return false; if($(f[0]).tagName==='SELECT') return optFor($(f[0]), m[3]==='gender'?gOf(v):v)!=null; if(m[3]==='hm') return !!hmOf(v); if(m[3]==='date') return !!dateOf(v); return true; }
+  function valsFor(m,v){
+    var t=m[3], e=$(m[2][0]);
+    if(e && e.tagName==='SELECT') return [optFor(e, t==='gender'?gOf(v):v)];
+    if(t==='hm'){ var x=hmOf(v); return [String(x[0]), x[1]?String(x[1]):'00']; }
+    if(t==='date'){ return dateOf(v).map(String); }
+    if(t==='dstr'){ var d=dateOf(v); return [d?d[0]+'年'+d[1]+'月'+d[2]+'日':v]; }
+    if(t==='time'){ var mi=minOf(v); return [mi==null ? nz(v) : (('0'+Math.floor(mi/60)).slice(-2)+':'+('0'+(mi%60)).slice(-2))]; }
+    if(t==='gender') return [gOf(v)];
+    if(t==='num' && /^\d+(\.\d+)?$/.test(nz(v).replace(/,/g,''))) { var n=nz(v).replace(/,/g,''); return [n.length>=4?Number(n).toLocaleString('ja-JP'):n]; }
+    return [v];
+  }
+  function list(){
+    var L=HM.slice();
+    if(HC && HC.salaryMonthly){ var t=String(HC.salaryType||''); L.unshift(['c','salaryMonthly',[/時給/.test(t)?'es_salaryHourly':/日給/.test(t)?'es_salaryDaily':'es_salaryMonthly'],'num']); }
+    return L;
+  }
+  function hearNotes(R){
+    if(!HC && !HP && !HO) return;
+    var done={};
+    list().forEach(function(m){
+      var f=m[2]; if(done[f[0]] || !$(f[0])) return;
+      if(m[4] && !m[4].test(lbl(f[0]))) return;
+      var v=hearVal(m); if(v==null) return; done[f[0]]=true;
+      var dk=m[1]==='fixedHoliday'?'fixedHolidaySun':m[1]==='_addr'?'city':m[1], d=HD[m[0]+':'+dk]||'', when=d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'', OL=m[0]==='o', who=m[0]==='p'?'申請人ヒアリング':OL?'O-Link（登録支援機関）':'ヒアリング', ic=OL?'🔗':'📝';
+      var sh=esc(show(m,v)); if(sh.length>160) sh=sh.slice(0,160)+'…';
+      var empty=f.every(function(id){ return V(id)===''; });
+      if(same(m,v)) R.push([f[0], OL?'osame':'same', ic+' '+who+'どおり'+(when?'（'+when+'）':''), true]);
+      else R.push([f[0], OL?(empty?'ohear':'odiff'):(empty?'hear':'diff'), ic+' '+who+(when?'（'+when+'）':'')+'：<b>'+sh+'</b>'+(canSet(m,v)?'<button data-of16act="hear" data-src="'+m[0]+'" data-k="'+esc(m[1])+'" data-f="'+esc(f[0])+'"><span>'+(empty?'入れる':'この値にする')+'</span></button>':'')]);
+    });
+  }
+  function merge(rows, tag){
+    var m={};
+    (rows||[]).forEach(function(r){ var o=r.response; if(typeof o==='string'){ try{ o=JSON.parse(o); }catch(e){ o={}; } } o=o||{};
+      Object.keys(o).forEach(function(k){ var v=o[k]; if(typeof v!=='string' && typeof v!=='number') return; v=String(v).trim(); if(v!=='' && !(k in m)){ m[k]=v; HD[tag+':'+k]=String(r.created_at||'').slice(0,10); } }); });
+    return Object.keys(m).length?m:null;
+  }
+  async function loadHear(){
+    var info=window._lastCaseInfo||{}, co=String(info.companyId||'').trim(), ca=String(info.caseId||'').trim(), on=String(info.orgName||info.org||'').trim(), key=co+'|'+ca+'|'+on;
+    if(key===HKEY) return; HKEY=key; HC=null; HP=null; HO=null; HD={};
+    if(typeof sb!=='function' || (!co && !ca && !on)){ render(); return; }
+    try{
+      var a=co ? sb('form_responses?select=response,created_at&form_type=in.(company,company_gijinkoku,company_tokutei2)&deleted_at=is.null&case_id=eq.'+encodeURIComponent('co_'+co)+'&order=created_at.desc&limit=30') : Promise.resolve([]);
+      var b=ca ? sb('form_responses?select=response,created_at&form_type=in.(tokutei_henkou,tokutei_koushin,tokutei_nintei,gijinkoku_henkou,gijinkoku_koushin,gijinkoku_nintei,tokutei2_person_henkou)&deleted_at=is.null&case_id=eq.'+encodeURIComponent(ca)+'&order=created_at.desc&limit=10') : Promise.resolve([]);
+      var c=(async function(){ var nm=on; if(!nm && ca){ try{ var cr=await sb('cases?select=org&id=eq.'+encodeURIComponent(ca)); nm=String((cr&&cr[0]&&cr[0].org)||'').trim(); }catch(e){} }
+        if(!nm || /^(なし|無し|自社支援|-)$/.test(nm) || typeof findSupportOrg!=='function') return []; var so=await findSupportOrg(nm,'id,name'); if(!so || !so.id) return [];
+        return await sb('form_responses?select=response,created_at&form_type=eq.support_org&deleted_at=is.null&case_id=eq.'+encodeURIComponent(so.id)+'&order=created_at.desc&limit=5'); })();
+      var res=await Promise.all([a.catch(function(){ return []; }), b.catch(function(){ return []; }), c.catch(function(){ return []; })]);
+      if(HKEY!==key) return;
+      HC=merge(res[0],'c'); HP=merge(res[1],'p'); HO=merge(res[2],'o');
+    }catch(e){ HC=null; HP=null; HO=null; }
+    render();
+  }
+
+  /* ---------- 🔗 1-17号：O-Link の回答から入れた支援の実施予定（1_17_en.html の window._p17OlProv） ---------- */
+  var PROV={orientation:['f185','f184','生活オリエンテーション'], housing:['f095','f094','住居確保'], procedures:['f145','f143','公的手続の補助'], japanese:['f207','f205','日本語学習'], exchange:['f273','f271','日本人との交流'], consultation:['f235','f235','相談・苦情']};
+  function provNotes(R){
+    var P=window._p17OlProv; if(!P || !P.items) return;
+    var at=String(P.at||''), when=at?(+at.slice(5,7))+'/'+(+at.slice(8,10)):'';
+    Object.keys(P.items).forEach(function(k){ var a=PROV[k]; if(!a) return; var id=$(a[0])?a[0]:($(a[1])?a[1]:null); if(!id) return;
+      R.push([id, 'oprov', '🔗 <b>O-Link（登録支援機関'+(when?'・'+when:'')+'）の回答から入れました</b><span class="of16why">'+esc(a[2])+'：'+esc(String(P.items[k]).slice(0,120))+'</span>']); });
+  }
+
+  /* ---------- 🤖 画面が自動で入れた値 ---------- */
+  function autoNotes(R){
+    document.querySelectorAll('.fp [data-autofill="1"]').forEach(function(e){
+      if(!e.id || hand[e.id] || String(e.value||'').trim()==='' || isTr(e.id)) return;
+      if(e.dataset.autoval!=null && String(e.value)!==String(e.dataset.autoval)) return;
+      var why=String(e.title||'').trim(); if(why.length>90) why=why.slice(0,90)+'…';
+      R.push([e.id, 'auto', '🤖 自動で入れた値'+(why && !/^(自動|自動計算)/.test(why)?'<span class="of16why">'+esc(why)+'</span>':''), !why]);
+    });
+  }
+
+  /* ---------- ⚠ 確認（全書類） ---------- */
+  var FIX=[];
+  function today(){ var d=new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function okDate(y,m,d){ var t=new Date(y,m-1,d); return t.getFullYear()===y && t.getMonth()===m-1 && t.getDate()===d; }
+  function corpOk(s){ if(!/^\d{13}$/.test(s)) return false; var b=s.slice(1), sum=0; for(var n=1;n<=12;n++){ var p=+b.charAt(12-n); sum+=p*(n%2?1:2); } return (9-(sum%9))===+s.charAt(0); }
+  function dateOfField(id){
+    var v=V(id); if(!v) return null; var t=nz(v);
+    var m=t.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/); if(m) return [+m[1],+m[2],+m[3]];
+    m=t.match(/^(令和|平成|昭和|R|H|S)(\d{1,2}|元)[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/); if(m){ var base={'令和':2018,'R':2018,'平成':1988,'H':1988,'昭和':1925,'S':1925}[m[1]]; return [base+(m[2]==='元'?1:+m[2]), +m[3], +m[4]]; }
+    return null;
+  }
+  function genericChecks(R){
+    var seen={};
+    document.querySelectorAll('.fp input[id], .fp textarea[id]').forEach(function(e){
+      var id=e.id; if(seen[id] || e.type==='hidden' || e.type==='checkbox' || e.type==='radio' || isTr(id)) return;
+      var v=V(id); if(!v) return; var L=lbl(id), t=nz(v);
+      // 桁数（ラベルに「（13桁）」など）
+      var dg=L.match(/[（(](\d{1,2})桁[）)]/);
+      if(dg && /^[\d\-－‐ ]+$/.test(t)){ var n=t.replace(/\D/g,'').length; if(n!==+dg[1]) R.push([id,'warn','⚠ <b>'+dg[1]+'桁ではありません</b>（今は'+n+'桁）']); }
+      if(/法人番号/.test(L)){ var cn=t.replace(/\D/g,''); if(cn.length===13 && !corpOk(cn)) R.push([id,'out','⚠ <b>法人番号の数字がちがうようです</b>（チェック用の数字が合いません）<span class="of16fix">👉 国税庁の法人番号公表サイトで確かめてください</span>']); }
+      if(/電話|TEL|携帯|連絡先電話/i.test(L) && /^0[\d\-－‐()（） ]+$/.test(t)){ var tn=t.replace(/\D/g,'').length; if(tn!==10 && tn!==11) R.push([id,'warn','⚠ <b>電話番号の桁数</b>が'+tn+'桁です（市外局番から10桁、携帯は11桁）']); }
+      if(/郵便番号|〒/.test(L) && /^[\d\-－‐〒 ]+$/.test(t)){ var zn=t.replace(/\D/g,'').length; if(zn!==7) R.push([id,'warn','⚠ <b>郵便番号は7桁</b>です（今は'+zn+'桁）']); }
+      var dd=dateOfField(id);
+      if(dd){ if(!okDate(dd[0],dd[1],dd[2])) R.push([id,'out','⚠ <b>ありえない日付</b>です（'+dd[0]+'年'+dd[1]+'月'+dd[2]+'日）']); else dateRules(R, id, L, new Date(dd[0],dd[1]-1,dd[2])); }
+      seen[id]=true;
+    });
+    // 年・月・日が別の欄（〇〇Y/M/D、〇〇Year/Month/Day）
+    document.querySelectorAll('.fp input[id]').forEach(function(e){
+      var m=e.id.match(/^(.*?)(Y|Year)$/); if(!m) return; var b=m[1], ym=$(b+(m[2]==='Y'?'M':'Month')), yd=$(b+(m[2]==='Y'?'D':'Day')); if(!ym || !yd) return;
+      var y=N(e.id), mo=N(ym.id), d=N(yd.id); if(!V(e.id) || !V(ym.id) || !V(yd.id)) return;
+      var L=lbl(e.id)+' '+lbl(ym.id);
+      if(/令和|R\b/.test(L) && y<100) y+=2018; else if(/平成/.test(L) && y<100) y+=1988;
+      if(y<1900 || y>2100){ return; }
+      if(!okDate(y,mo,d)){ R.push([e.id,'out','⚠ <b>ありえない日付</b>です（'+y+'年'+mo+'月'+d+'日）']); return; }
+      dateRules(R, e.id, L, new Date(y,mo-1,d));
+    });
+  }
+  function dateRules(R, id, L, dt){
+    var td=today();
+    if(/有効期限|満了日|在留期限|在留期間の満了/.test(L) && !/予定|延長後/.test(L) && dt<td) R.push([id,'warn','⚠ <b>期限が過ぎています</b>（'+dt.getFullYear()+'年'+(dt.getMonth()+1)+'月'+dt.getDate()+'日）']);
+    if(/生年月日/.test(L) && !/家族|配偶|子|fam|出産|代表者|親族|日本人/.test(L+id)){
+      var age=td.getFullYear()-dt.getFullYear()-((td.getMonth()<dt.getMonth()||(td.getMonth()===dt.getMonth()&&td.getDate()<dt.getDate()))?1:0);
+      if(age<0 || age>90) R.push([id,'out','⚠ <b>生年月日を確かめてください</b>（'+age+'歳になります）']);
+      else if(age<18 && /f_birth|f_b(Year|Month|Day)|applicant|birthdate|birthDate/.test(id)) R.push([id,'warn','⚠ <b>18歳未満</b>です（'+age+'歳）<span class="of16fix">👉 特定技能は18歳以上が要件です。生年月日を確かめてください</span>']);
+    }
+    if(/作成日|作成年月日|書類作成/.test(L)){ var diff=(dt-td)/864e5; if(diff>31) R.push([id,'warn','⚠ <b>作成日が1か月以上先</b>です']); }
+  }
+  /* 1-6号の法令チェック（印刷前チェックと同じ計算） */
+  var LAW={ '最低賃金':['es_salaryMonthly','es_salaryHourly','es_salaryDaily'], '建設報酬基準':['es_salaryMonthly','es_salaryHourly','es_salaryDaily'], '控除整合':['es_deductTotal'], '手取り整合':['es_netPay'],
+    '労働時間':['es_weeklyH','es_yearlyH'], '休憩':['es_breakTime'], '年休':['es_paidLeave'], '年間日数':['es_yearlyDays','es_annualHolidays'], '業務区分':['es_category'], '昇給':['es_raiseCondition'],
+    '時給換算':['es_calcHourly'], '固定残業代':['es_fixedOTAmount'], '契約期間':['es_contractStartY'], '変形労働':['es_flexUnit','es_flexFlg'] };
+  function anchor(cat){ var l=LAW[cat]||[]; for(var i=0;i<l.length;i++) if($(l[i]) && V(l[i])!=='') return l[i]; for(var j=0;j<l.length;j++) if($(l[j])) return l[j]; return null; }
+  function allowIn(){ var s=0; for(var i=1;i<=6;i++){ var a=N('es_a'+i+'Amt'); if(a && (typeof _p16AllowIn!=='function' || _p16AllowIn(i))) s+=a; } return s; }
+  function fixFor(c){
+    var t=c.title||'';
+    try{
+      if(c.category==='休憩'){ var need=/60/.test(t)?60:45; return {text:'休憩を <b>'+need+'分以上</b> に（労働基準法34条）', act:'set', id:'es_breakTime', val:String(need)}; }
+      if(c.category==='年休') return {text:'6か月勤務後の年次有給休暇を <b>10日</b> に（労働基準法39条）', act:'set', id:'es_paidLeave', val:'10'};
+      if(c.category==='年間日数'){ var yd=365-N('es_annualHolidays'); return {text:'年間所定労働日数を <b>'+yd+'日</b>（365−年間休日）に', act:'set', id:'es_yearlyDays', val:String(yd)}; }
+      if(c.category==='労働時間' && /乖離/.test(t)){ var w=(N('es_yearlyH')+N('es_yearlyMin')/60)/52.14, h=Math.floor(w), mi=Math.round((w-h)*60); if(mi===60){h++;mi=0;}
+        return {text:'週を <b>'+h+'時間'+(mi?mi+'分':'')+'</b>（年間÷52.14）に', act:'set2', id:'es_weeklyH', val:String(h), id2:'es_weeklyMin', val2:mi?String(mi):'00'}; }
+      if(c.category==='労働時間' && /40h/.test(t)){ var dh=(typeof _p16DayHours==='function')?_p16DayHours():0, nh=dh?Math.ceil(365-40*52.14/dh):0;
+        return {text:(nh>0?'年間休日を <b>'+nh+'日以上</b> にするか、':'')+'変形労働時間制（1年単位など）に（労働基準法32条）'}; }
+      if(c.category==='最低賃金' && (c.severity==='out' || /もうすぐ/.test(t))){
+        var pref=(typeof _mw16_pref==='function')?_mw16_pref():'', o=(pref&&typeof _mw16_minWage==='function')?_mw16_minWage(pref):null; if(!o||!o.v) return null;
+        var mw=(/もうすぐ/.test(t) && o.next && o.next.v) ? o.next.v : o.v, sfx=(/もうすぐ/.test(t) && o.next) ? '（次の最低賃金 '+mw+'円・'+(o.next.label||'')+'）' : '（'+pref+' '+mw+'円）';
+        if(N('es_salaryHourly')) return {text:'時給を <b>'+yen(mw+5)+'以上</b> に'+sfx+'。ぎりぎりだと入管から説明を求められるため5円の余裕を見ています', act:'set', id:'es_salaryHourly', val:String(mw+5)};
+        var A=(typeof _p16AvgMonthHours==='function')?_p16AvgMonthHours():{h:0}; if(!A.h || !N('es_salaryMonthly')) return null;
+        var nb=Math.ceil((mw+5)*A.h)-allowIn(); return {text:'基本給を <b>'+nb.toLocaleString('ja-JP')+'円以上</b> に'+sfx+'。ぎりぎりだと入管から説明を求められるため時給で5円の余裕を見ています。または所定労働時間を減らす', act:'set', id:'es_salaryMonthly', val:nb.toLocaleString('ja-JP')}; }
+      if(c.category==='控除整合') return {text:'控除合計を内訳の合計に', act:'retotal', id:'es_deductTotal'};
+      if(c.category==='手取り整合') return {text:'手取りを「支払概算−控除」に', act:'retotal', id:'es_netPay'};
+      if(c.category==='時給換算' && /合いません/.test(t)) return {text:'換算時給を計算の値に', act:'sethourly'};
+    }catch(e){}
+    return null;
+  }
+  function lawNotes(R){
+    if(!IS16 || typeof _aiCheck16Local!=='function') return;
+    var L=[]; try{ L=_aiCheck16Local(window._check16Rules||null)||[]; }catch(e){ return; }
+    L.forEach(function(c){
+      if(c.severity!=='out' && c.severity!=='warn') return;
+      if(/都道府県を判定できません/.test(c.title||'') && !V('es_officeAddress') && !V('es_orgAddress')) return;   // まだ住所が入っていない白紙の書類では出さない
+      var id=anchor(c.category); if(!id) return;
+      var fx=fixFor(c), bi='';
+      if(fx && fx.act){ FIX.push(fx); bi='<button data-of16act="fix" data-i="'+(FIX.length-1)+'"><span>直す</span></button>'; }
+      R.push([id, c.severity==='out'?'out':'warn', '⚠ <b>'+esc(c.title)+'</b><span class="of16why">'+esc(c.detail||'')+'</span>'+(fx?'<span class="of16fix">👉 '+fx.text+bi+'</span>':'')]);
+    });
+  }
+
+  /* ---------- 表示 ---------- */
+  var ORDER={out:0,warn:1,diff:2,odiff:3,hear:4,ohear:5,hand:6,oprov:7,calc:8,auto:9,same:10,osame:11};
+  var CAT={out:'chk',warn:'chk',diff:'hear',hear:'hear',odiff:'ol',ohear:'ol',oprov:'ol',hand:'hand',calc:'auto',auto:'auto'};
+  var SHORT={out:'要確認',warn:'注意',diff:'ヒアリングと違う',odiff:'O-Linkと違う',hear:'ヒアリングあり',ohear:'O-Linkあり',oprov:'O-Linkから',hand:'手入力',calc:'自動計算',auto:'自動',same:'ヒアリングどおり',osame:'O-Linkどおり'};
+  var ICON={out:'⚠',warn:'⚠',diff:'📝',hear:'📝',odiff:'🔗',ohear:'🔗',oprov:'🔗',hand:'✋',calc:'🧮',auto:'🤖',same:'📝',osame:'🔗'};
+  var LAST={}, KIND={}, OPEN={}, ALLOPEN=false;
+  try{ ALLOPEN=localStorage.getItem('ofSideOpen')==='1'; }catch(e){}
+  function chipText(k, html){
+    if(k==='out'||k==='warn'){ var m=html.match(/<b>([^<]{1,40})<\/b>/); return m?m[1].replace(/（.*$/,'').slice(0,16):SHORT[k]; }
+    if(k==='calc'){ var bs=html.match(/<b>([^<]*)<\/b>/g); var v=bs&&bs[1]?bs[1].replace(/<\/?b>/g,''):''; return v?'＝'+v:'自動計算'; }
+    return SHORT[k];
+  }
+  function render(){
+    if(!document.querySelector('.fp')) return;
+    var R=[]; FIX=[];
+    try{ lawNotes(R); }catch(e){}
+    try{ genericChecks(R); }catch(e){}
+    try{ calcNotes(R); }catch(e){}
+    try{ hearNotes(R); }catch(e){}
+    try{ provNotes(R); }catch(e){}
+    try{ autoNotes(R); }catch(e){}
+    Object.keys(hand).forEach(function(id){ if(!$(id) || isTr(id) || R.some(function(x){ return x[0]===id && x[1]==='hand'; })) return; R.push([id, 'hand', '✋ 手入力', true]); });
+    var by={}, kinds={}, chips={};
+    R.sort(function(a,b){ return ORDER[a[1]]-ORDER[b[1]]; });
+    var CLS={same:'hear same', diff:'hear diff', osame:'ol same', odiff:'ol diff', ohear:'ol', oprov:'ol'};
+    R.forEach(function(x){ (by[x[0]]=by[x[0]]||[]).push('<div class="of16n '+(CLS[x[1]]||x[1])+'">'+x[2]+'</div>'); (kinds[x[0]]=kinds[x[0]]||[]).push(x[1]);
+      (chips[x[0]]=chips[x[0]]||[]).push('<span class="of16ch k-'+x[1]+'">'+ICON[x[1]]+' '+esc(chipText(x[1], x[2]))+'</span>'); });
+    document.querySelectorAll('.of16box').forEach(function(b){ if(!by[b.getAttribute('data-for')]) b.remove(); });
+    Object.keys(by).forEach(function(id){
+      var e=$(id); if(!e || !e.closest('.fp')) return; var host=e.closest('.fg')||e.parentElement; if(!host) return;   // 書類の中の欄（1-17の実施予定など）は右の印だけ
+      var b=host.querySelector(':scope > .of16box[data-for="'+id+'"]');
+      if(!b){ b=document.createElement('div'); b.className='of16box'; b.setAttribute('data-for',id); host.appendChild(b); }
+      var onlyQuiet=kinds[id].every(function(k){ return /^(same|osame|auto|calc|hand)$/.test(k); });
+      var h='<div class="of16row" title="押すと開きます／たたみます">'+chips[id].join('')+(onlyQuiet?'':'<span class="of16tg">▾</span>')+'</div><div class="of16body">'+by[id].join('')+'</div>';
+      if(b._h!==h){ b.innerHTML=h; b._h=h; }
+      b.classList.toggle('open', !!(ALLOPEN ? OPEN[id]!==false : OPEN[id]));
+    });
+    LAST=by; KIND=kinds;
+    try{ summary(); }catch(e){ console.warn('[side summary]', e); }
+    try{ docMarks(); }catch(e){ console.warn('[side marks]', e); }
+  }
+  var _rt=null; function later(){ clearTimeout(_rt); _rt=setTimeout(function(){ render(); refreshPop(); }, 350); }
+  document.addEventListener('input', later, true); document.addEventListener('change', later, true);
+
+  /* ---------- 左の上の件数バー ---------- */
+  var SUMK=[['out','⚠ 要確認'],['warn','⚠ 注意'],['diff','📝 ヒアリングと違う'],['odiff','🔗 O-Linkと違う'],['hear','📝 未入力'],['ohear','🔗 O-Link未入力'],['oprov','🔗 O-Linkから'],['hand','✋ 手入力']];
+  var cyc={};
+  function idsOf(k){ var fields=[].slice.call(document.querySelectorAll('.fp input[id],.fp select[id],.fp textarea[id],#pageArea input[id],#pageArea textarea[id]')).map(function(e){ return e.id; }); return fields.filter(function(id, i){ return fields.indexOf(id)===i && (KIND[id]||[]).indexOf(k)>=0; }); }
+  function summary(){
+    var host=$('_fpOrg') || document.querySelector('.fp .fp-inner') || document.querySelector('.fp'); if(!host) return;
+    var bar=host.querySelector(':scope > .of16sum');
+    if(!bar){ bar=document.createElement('div'); bar.className='of16sum'; if(host.id==='_fpOrg') host.appendChild(bar); else host.insertBefore(bar, host.firstChild); }
+    var h=''; SUMK.forEach(function(x){ var n=idsOf(x[0]).length; if(n) h+='<button type="button" class="of16c" data-k="'+x[0]+'" title="押すと次の欄へ移ります">'+x[1]+' '+n+'</button>'; });
+    if(!h) h='<span class="of16ok">✓ 確認が必要な欄はありません</span>';
+    h+='<button type="button" class="of16t" title="欄の下のメモを全部開く／たたむ">'+(ALLOPEN?'メモをたたむ':'メモを開く')+'</button>';
+    if(bar._h!==h){ bar.innerHTML=h; bar._h=h; }
+  }
+  function goField(id){
+    var f=$(id); if(!f) return;
+    if(!f.closest('.fp')){ f.scrollIntoView({block:'center', behavior:'smooth'}); setTimeout(function(){ try{ docMarks(); }catch(e){} var bd=document.querySelector('#of16layer [data-of16doc="'+id+'"]'); if(bd) openPop(id, bd, true); }, 700); return; }   // 書類の中の欄
+    try{ var fs=f.closest('.fs'); if(fs && fs.classList.contains('fs-col')){ fs.classList.remove('fs-col'); var car=fs.querySelector(':scope > .fs-title .fs-car'); if(car) car.textContent='▼'; } }catch(e){}
+    OPEN[id]=true; var bx=document.querySelector('.of16box[data-for="'+id+'"]'); if(bx) bx.classList.add('open');
+    try{ f.focus({preventScroll:true}); }catch(e){}
+    f.scrollIntoView({block:'center', behavior:'smooth'});
+    var g=f.closest('.fg')||f; g.classList.remove('of16flash'); void g.offsetWidth; g.classList.add('of16flash');
+  }
+
+  /* ---------- 右の書類の上の印・案内・ページの印 ---------- */
+  var layer=null, pop=null, nav=null, HIDE={};
+  try{ HIDE=JSON.parse(localStorage.getItem('ofSideHide')||'{}')||{}; }catch(e){ HIDE={}; }
+  var SEV={out:['#dc2626','⚠'], warn:['#d97706','⚠'], diff:['#ea580c','📝'], odiff:['#ea580c','🔗'], hear:['#2563eb','📝'], ohear:['#0d9488','🔗'], oprov:['#0d9488','🔗'], hand:['#7c3aed','✋'], calc:['#64748b','🧮'], auto:['#0284c7','🤖']};
+  var NAVC=[['chk','⚠','確認','#dc2626'],['hear','📝','ヒアリング','#ea580c'],['ol','🔗','O-Link','#0d9488'],['hand','✋','手入力','#7c3aed'],['auto','🤖','自動','#0284c7']];
+  function sevOf(k){ var best=null; (k||[]).forEach(function(x){ if(x==='same' || x==='osame') return; if(best==null || ORDER[x]<ORDER[best]) best=x; }); return best; }
+  function findScroller(){ var e=$('pageArea'); while(e && e!==document.body){ var cs=getComputedStyle(e); if(/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight>e.clientHeight+4) return e; e=e.parentElement; } return null; }
+  function marksList(){   // 書類の中の印（上から順）
+    var area=$('pageArea'); if(!area) return [];
+    var docs=[].slice.call(area.querySelectorAll('.doc')), out=[];
+    Object.keys(KIND).forEach(function(id){
+      var sv=sevOf(KIND[id]); if(!sv) return;
+      var sp=[].slice.call(area.querySelectorAll('[data-bind="'+id+'"]')); var di=$(id); if(di && area.contains(di)) sp.push(di.type==='checkbox' && di.parentElement ? di.parentElement : di);
+      if(!sp.length) return; var r=sp[0].getBoundingClientRect(), d=sp[0].closest('.doc');
+      out.push({id:id, sv:sv, cat:CAT[sv], els:sp, y:r.top, page:d?docs.indexOf(d)+1:0});
+    });
+    out.sort(function(a,b){ return (a.page-b.page) || (a.y-b.y); });
+    return out;
+  }
+  function docMarks(){
+    var area=$('pageArea'); if(!area) return;
+    if(!layer){ layer=document.createElement('div'); layer.id='of16layer'; layer.style.cssText='position:fixed;pointer-events:none;overflow:hidden;z-index:50;left:0;top:0;width:0;height:0';
+      document.body.appendChild(layer);
+      var cs=document.createElement('style'); cs.textContent=''
+        +'#of16layer .of16bx{position:absolute;border-radius:4px;pointer-events:none;transition:box-shadow .2s}'
+        +'#of16layer .of16bx.cur{box-shadow:0 0 0 4px rgba(37,99,235,.35)}'
+        +'#of16layer .of16bd{position:absolute;pointer-events:auto;cursor:pointer;font-size:10px;line-height:16px;min-width:18px;height:18px;padding:0 3px;border-radius:9px;color:#fff;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35);border:1.5px solid #fff;font-family:system-ui,sans-serif;transition:transform .12s}'
+        +'#of16layer .of16bd:hover,#of16layer .of16bd.cur{transform:scale(1.25)}'
+        +'#of16pop{position:fixed;z-index:100050;width:340px;max-height:62vh;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-top:4px solid var(--c,#64748b);border-radius:12px;box-shadow:0 16px 40px rgba(15,23,42,.3);padding:8px 10px 8px;font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI",system-ui,sans-serif}'
+        +'#of16pop .of16hd{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#13234a;margin:0 0 6px}'
+        +'#of16pop .of16hd small{font-weight:700;color:#64748b;margin-left:6px;font-size:11px}'
+        +'#of16pop .of16hd button{font-size:11px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:1px 8px;cursor:pointer;font-weight:700}'
+        +'#of16pop .of16n{margin-bottom:4px;flex:none;display:block}'
+        +'#of16pop .of16ft{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:#64748b}'
+        +'#of16pop .of16ft button{font-size:11px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:1px 9px;cursor:pointer;font-weight:700;color:#13234a}'
+        +'#of16nav{position:fixed;z-index:60;display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.96);border:1px solid #cbd5e1;border-radius:999px;padding:3px 6px;box-shadow:0 6px 18px rgba(15,23,42,.18);font-family:system-ui,sans-serif}'
+        +'#of16nav .nc{font-size:11.5px;font-weight:800;border:1px solid transparent;border-radius:999px;padding:1px 8px;cursor:pointer;background:none;line-height:18px}'
+        +'#of16nav .nc.off{opacity:.35;text-decoration:line-through}'
+        +'#of16nav .na{font-size:13px;font-weight:900;border:1px solid #cbd5e1;background:#fff;border-radius:999px;width:24px;height:22px;cursor:pointer;color:#13234a;line-height:18px;padding:0}'
+        +'#of16nav .nl{font-size:11px;border:none;background:none;color:#475569;cursor:pointer;text-decoration:underline;padding:0 4px}'
+        +'#of16nav .ni{font-size:11px;color:#475569;min-width:34px;text-align:center}'
+        +'#of16leg{position:fixed;z-index:100040;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 14px 36px rgba(15,23,42,.25);padding:10px 12px;font-size:12px;width:270px;font-family:system-ui,sans-serif}'
+        +'#of16leg div{display:flex;align-items:center;gap:8px;margin:4px 0}#of16leg i{display:inline-block;width:22px;height:14px;border-radius:3px;border:2px solid}'
+        +'.pn-btn-page{position:relative;overflow:visible!important}.pn-btn-page .of16pg{position:absolute;top:-5px;right:-7px;min-width:13px;height:13px;border-radius:7px;font-size:8.5px;line-height:13px;color:#fff;font-weight:800;padding:0 2px;box-shadow:0 0 0 1.5px #1f2d45;pointer-events:none;text-align:center}'
+        +'@media print{#of16nav,#of16leg{display:none!important}}';
+      document.head.appendChild(cs);
+    }
+    var sc=findScroller(), R=sc ? sc.getBoundingClientRect() : {left:0, top:0, width:innerWidth, height:innerHeight, right:innerWidth};
+    var ar=area.getBoundingClientRect(), L=Math.max(R.left, ar.left), T=Math.max(R.top, ar.top), W=Math.min(R.left+R.width, ar.right)-L, H=Math.min(R.top+R.height, innerHeight)-T;
+    layer.style.left=L+'px'; layer.style.top=T+'px'; layer.style.width=Math.max(0,W)+'px'; layer.style.height=Math.max(0,H)+'px';
+    var ML=marksList(), html='', pages={};
+    ML.forEach(function(m){
+      if(HIDE[m.cat]) return;
+      if(m.page){ var pg=pages[m.page]=pages[m.page]||{n:0, top:null}; pg.n++; if(pg.top==null || ORDER[m.sv]<ORDER[pg.top]) pg.top=m.sv; }
+      var c=SEV[m.sv][0], first=true, cur=(pop && pop._id===m.id)?' cur':'';
+      m.els.forEach(function(e){ var r=e.getBoundingClientRect(); if(!r.width && !r.height) return;
+        var x=r.left-L, y=r.top-T; if(y<-40 || y>H+40) return;   // 見えていない所は描かない（見えている最初の所に印）
+        html+='<div class="of16bx'+cur+'" style="left:'+(x-2)+'px;top:'+(y-1)+'px;width:'+(r.width+4)+'px;height:'+(r.height+2)+'px;outline:2px '+(/^(calc|auto)$/.test(m.sv)?'dashed':'solid')+' '+c+';background:'+c+(/^(calc|auto)$/.test(m.sv)?'0d':'1a')+'"></div>';
+        if(first){ first=false; html+='<div class="of16bd'+cur+'" data-of16doc="'+m.id+'" title="'+esc(lbl(m.id))+'" style="left:'+Math.max(0, Math.min(W-20, x+r.width-5))+'px;top:'+Math.max(0, y-12)+'px;background:'+c+'">'+SEV[m.sv][1]+'</div>'; }
+      });
+    });
+    if(layer._h!==html){ layer.innerHTML=html; layer._h=html; }
+    // ページのボタンに件数
+    var pbs=[].slice.call(document.querySelectorAll('.pn-btn-page'));
+    pbs.forEach(function(b, i){ var pg=pages[i+1], s=b.querySelector('.of16pg');
+      if(!pg){ if(s) s.remove(); return; }
+      if(!s){ s=document.createElement('span'); s.className='of16pg'; b.appendChild(s); }
+      s.textContent=pg.n; s.style.background=SEV[pg.top][0]; b.title='このページの印 '+pg.n+'か所'; });
+    navBar(ML, R, sc);
+  }
+  var NAVI=-1;
+  function navBar(ML, R, sc){
+    if(!nav){ nav=document.createElement('div'); nav.id='of16nav'; document.body.appendChild(nav); }
+    var cnt={}; ML.forEach(function(m){ cnt[m.cat]=(cnt[m.cat]||0)+1; });
+    if(!ML.length){ nav.style.display='none'; return; }
+    var vis=ML.filter(function(m){ return !HIDE[m.cat]; });
+    var h='<button class="na" data-of16nav="prev" title="前の印へ">‹</button><span class="ni">'+(NAVI>=0 && NAVI<vis.length ? (NAVI+1)+'/'+vis.length : vis.length+'か所')+'</span><button class="na" data-of16nav="next" title="次の印へ">›</button>';
+    NAVC.forEach(function(x){ if(!cnt[x[0]]) return; h+='<button class="nc'+(HIDE[x[0]]?' off':'')+'" data-of16cat="'+x[0]+'" style="color:'+x[3]+';border-color:'+x[3]+'55" title="'+x[2]+'の印を'+(HIDE[x[0]]?'出す':'隠す')+'">'+x[1]+' '+cnt[x[0]]+'</button>'; });
+    h+='<button class="nl" data-of16leg="1">色の見方</button>';
+    if(nav._h!==h){ nav.innerHTML=h; nav._h=h; }
+    nav.style.display='flex';
+    var right=Math.max(8, innerWidth-(R.left+(R.width||innerWidth))+18), top=(R.top||0)+10;
+    nav.style.right=right+'px'; nav.style.top=top+'px';
+  }
+  function step(d){
+    var vis=marksList().filter(function(m){ return !HIDE[m.cat]; }); if(!vis.length) return;
+    NAVI=((NAVI<0 && d<0) ? vis.length-1 : (NAVI+d+vis.length)%vis.length);
+    var m=vis[NAVI], e=m.els[0]; e.scrollIntoView({block:'center', behavior:'smooth'});
+    setTimeout(function(){ try{ docMarks(); }catch(x){} var bd=document.querySelector('#of16layer [data-of16doc="'+m.id+'"]'); if(bd) openPop(m.id, bd, true); }, 520);
+  }
+  function legend(btn){
+    var old=$('of16leg'); if(old){ old.remove(); return; }
+    var L=document.createElement('div'); L.id='of16leg';
+    L.innerHTML='<b style="font-size:12.5px;color:#13234a">色の見方</b>'
+      +[['#dc2626','赤：要確認（違反の可能性・ありえない日付）'],['#d97706','黄：注意（期限切れ・桁数など）'],['#ea580c','オレンジ：ヒアリング／O-Linkの答えと違う'],['#2563eb','青：ヒアリングに答えがあるのに空欄'],['#0d9488','青緑：O-Link（登録支援機関）の情報'],['#7c3aed','紫：この画面で手入力'],['#0284c7','水色の点線：自動で入れた値'],['#64748b','灰色の点線：自動計算の式（1-6号）']].map(function(x){ return '<div><i style="border-color:'+x[0]+';background:'+x[0]+'1a"></i>'+x[1]+'</div>'; }).join('')
+      +'<div style="color:#64748b;font-size:11px;display:block;margin-top:6px">印を押すと中身とボタンが出ます。上の「⚠ 確認」などを押すと、その印を隠す／出すを切り替えます。</div>';
+    document.body.appendChild(L); var r=btn.getBoundingClientRect(); L.style.top=(r.bottom+8)+'px'; L.style.left=Math.max(8, Math.min(innerWidth-290, r.right-270))+'px';
+  }
+  var _raf=0; function relayout(){ if(_raf) return; _raf=requestAnimationFrame(function(){ _raf=0; try{ docMarks(); }catch(e){} }); }
+  document.addEventListener('scroll', relayout, true); window.addEventListener('resize', relayout);
+  function watchDoc(){ var a=$('pageArea'); if(!a || a._of16w) return; a._of16w=true; try{ new MutationObserver(function(){ relayout(); }).observe(a, {childList:true, subtree:true, characterData:true}); }catch(e){} }
+  var _pin=false, _hideT=null;
+  function closePop(){ if(pop){ pop.remove(); pop=null; _pin=false; relayout(); } }
+  function fillPop(){ if(!pop) return; var id=pop._id, h=(LAST[id]||[]).join(''); if(!h){ closePop(); return; }
+    var e=$(id), inFp=!!(e && e.closest('.fp')), sv=sevOf(KIND[id]), area=$('pageArea'), sp=area && (area.querySelector('[data-bind="'+id+'"]') || (e && area.contains(e) ? e : null)), d=sp && sp.closest('.doc'), pg=d ? [].slice.call(area.querySelectorAll('.doc')).indexOf(d)+1 : 0;
+    pop.style.setProperty('--c', sv ? SEV[sv][0] : '#64748b');
+    pop.innerHTML='<div class="of16hd"><span>'+(sv?SEV[sv][1]+' ':'')+esc(lbl(id))+(pg?'<small>P'+pg+'</small>':'')+'</span><span><button data-of16close="1" title="閉じる（Esc）">×</button></span></div>'+h
+      +'<div class="of16ft"><span>'+(_pin?'':'押すと固定します')+'</span><span>'+(inFp?'<button data-of16go="'+id+'">左の欄へ ›</button>':'')+'</span></div>'; }
+  function refreshPop(){ if(pop) fillPop(); }
+  function openPop(id, anchorEl, pin){
+    if(pop && pop._id===id){ if(pin){ _pin=true; fillPop(); } return; }
+    if(pop) pop.remove(); pop=document.createElement('div'); pop.id='of16pop'; pop._id=id; _pin=!!pin; document.body.appendChild(pop); fillPop(); if(!pop) return;
+    var r=anchorEl.getBoundingClientRect(), x=Math.min(innerWidth-352, Math.max(8, r.left-170)), y=r.bottom+8; if(y+pop.offsetHeight>innerHeight-8) y=Math.max(8, r.top-8-pop.offsetHeight);
+    pop.style.left=x+'px'; pop.style.top=y+'px';
+    pop.addEventListener('mouseenter', function(){ clearTimeout(_hideT); });
+    pop.addEventListener('mouseleave', function(){ if(!_pin){ clearTimeout(_hideT); _hideT=setTimeout(closePop, 350); } });
+    relayout();
+  }
+  document.addEventListener('mouseover', function(ev){ var bd=ev.target && ev.target.closest && ev.target.closest('#of16layer [data-of16doc]'); if(!bd) return; clearTimeout(_hideT); if(pop && _pin) return; openPop(bd.getAttribute('data-of16doc'), bd, false); }, true);
+  document.addEventListener('mouseout', function(ev){ var bd=ev.target && ev.target.closest && ev.target.closest('#of16layer [data-of16doc]'); if(!bd || _pin) return; clearTimeout(_hideT); _hideT=setTimeout(closePop, 350); }, true);
+
+  /* ---------- ボタン ---------- */
+  function put(id, val){ var e=$(id); if(!e) return; e.value=val; try{ e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }catch(x){} if(typeof window._ofMarkDirty==='function') window._ofMarkDirty(e); }
+  function rerender(){ try{ if(typeof p==='function') p(); }catch(e){} try{ if(typeof render_==='function') render_(); }catch(e){} later(); }
+  function retotal(id){ var e=$(id); if(e){ e.dataset.manual=''; e.value=''; } try{ ($('es_salaryMonthly')||$('es_salaryHourly')||document).dispatchEvent(new Event('input',{bubbles:true})); }catch(x){} if(e && typeof window._ofMarkDirty==='function') window._ofMarkDirty(e); }
+  document.addEventListener('click', function(ev){
+    var t=ev.target; if(!t || !t.closest) return;
+    var c=t.closest('.of16sum .of16c'); if(c){ ev.preventDefault(); var k=c.getAttribute('data-k'), ids=idsOf(k); if(!ids.length) return; cyc[k]=((cyc[k]==null?-1:cyc[k])+1)%ids.length; goField(ids[cyc[k]]); return; }
+    if(t.closest('.of16sum .of16t')){ ev.preventDefault(); ALLOPEN=!ALLOPEN; OPEN={}; try{ localStorage.setItem('ofSideOpen', ALLOPEN?'1':'0'); }catch(e){} document.querySelectorAll('.of16box').forEach(function(b){ b.classList.toggle('open', ALLOPEN); }); summary(); return; }
+    var row=t.closest('.of16box .of16row'); if(row){ ev.preventDefault(); var bx=row.parentElement, id0=bx.getAttribute('data-for'), on=!bx.classList.contains('open'); bx.classList.toggle('open', on); OPEN[id0]=on; return; }
+    var nv=t.closest('[data-of16nav]'); if(nv){ ev.preventDefault(); step(nv.getAttribute('data-of16nav')==='prev'?-1:1); return; }
+    var ct=t.closest('[data-of16cat]'); if(ct){ ev.preventDefault(); var k3=ct.getAttribute('data-of16cat'); HIDE[k3]=!HIDE[k3]; try{ localStorage.setItem('ofSideHide', JSON.stringify(HIDE)); }catch(e){} NAVI=-1; if(pop) closePop(); relayout(); return; }
+    var lg=t.closest('[data-of16leg]'); if(lg){ ev.preventDefault(); legend(lg); return; }
+    if($('of16leg') && !t.closest('#of16leg')) $('of16leg').remove();
+    var bd=t.closest('#of16layer [data-of16doc]'); if(bd){ ev.preventDefault(); ev.stopPropagation(); var id=bd.getAttribute('data-of16doc'); if(pop && pop._id===id && _pin) closePop(); else openPop(id, bd, true); return; }
+    if(t.closest('[data-of16close]')){ closePop(); return; }
+    var go=t.closest('[data-of16go]'); if(go){ var gid=go.getAttribute('data-of16go'); closePop(); goField(gid); return; }
+    var b=t.closest('button[data-of16act]');
+    if(!b){ if(pop && !t.closest('#of16pop')) closePop(); return; }
+    ev.preventDefault(); ev.stopPropagation();
+    var a=b.getAttribute('data-of16act');
+    if(a==='hear'){ var k2=b.getAttribute('data-k'), s2=b.getAttribute('data-src'), f0=b.getAttribute('data-f'), m=null; list().forEach(function(x){ if(!m && x[0]===s2 && x[1]===k2 && x[2][0]===f0) m=x; }); if(!m) return; var v=hearVal(m); if(v==null) return;
+      var vals=valsFor(m,v); m[2].forEach(function(id,i){ if(vals[i]!=null) put(id, vals[i]); }); rerender(); return; }
+    if(a==='retotal'){ retotal(b.getAttribute('data-id')); rerender(); return; }
+    if(a==='retax'){ var tx=$(b.getAttribute('data-id')); if(tx){ tx.value=''; tx.dataset.taxAuto='1'; try{ tx.dispatchEvent(new Event('input',{bubbles:true})); }catch(x){} if(typeof window._p16TaxRecalc==='function') window._p16TaxRecalc(); if(typeof window._ofMarkDirty==='function') window._ofMarkDirty(tx); } rerender(); return; }
+    if(a==='sethourly'){ var hv=(typeof _p16CalcHourlyValue==='function')?_p16CalcHourlyValue():0; if(hv) put('es_calcHourly', hv.toLocaleString('ja-JP')); rerender(); return; }
+    if(a==='fix'){ var fx=FIX[+b.getAttribute('data-i')]; if(!fx) return;
+      if(fx.act==='set') put(fx.id, fx.val);
+      else if(fx.act==='set2'){ put(fx.id, fx.val); put(fx.id2, fx.val2); }
+      else if(fx.act==='retotal') retotal(fx.id);
+      else if(fx.act==='sethourly'){ var hv2=(typeof _p16CalcHourlyValue==='function')?_p16CalcHourlyValue():0; if(hv2) put('es_calcHourly', hv2.toLocaleString('ja-JP')); }
+      rerender(); return; }
+  }, true);
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ closePop(); var lg=$('of16leg'); if(lg) lg.remove(); } });
+
+  function start(){ if(!document.querySelector('.fp')) return; watchDoc(); render(); }
+  setInterval(loadHear, 2000);
+  [1500, 4000, 8000].forEach(function(ms){ setTimeout(start, ms); });
+  setInterval(function(){ if(document.querySelector('.fp')){ watchDoc(); render(); } }, 6000);   // 読み込み（案シスから入る値）が後から来ても追いつく
+  window._ofSideRender=render; window._of16SideRender=render; window._ofSideHear=function(){ return {c:HC, p:HP}; };   // 試験用
+})();

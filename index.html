@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261203.11</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261204.10</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -595,8 +595,8 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <script>
 // ver.20260819.08: iframe内書類HTMLのグローバルキャッシュバスター
 //   index.htmlをリロードする度に変わり、案件変更や書類切替で毎回新しい版を要求
-window.__DOCS_CACHE_BUSTER__ = '2612040946';
-window.__DOCS_CACHE_BUSTER__ = '2612040946';
+window.__DOCS_CACHE_BUSTER__ = '2612041217';
+window.__DOCS_CACHE_BUSTER__ = '2612041217';
 // idx系グローバル変数を前置宣言（TDZ回避）
 // ※元の let 宣言は後段のidxInit周辺で行われるが、open_doc('1_4')がそれより先に
 //   実行されて idxSelectedCase / idxAllCases を参照するため、ここで var 宣言しておく
@@ -2248,6 +2248,20 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261204.10',
+    date: '2026-12-04',
+    notify: true,
+    items: [
+      '📝 全書類：左の入力欄の下に「メモ」が出るようになりました。企業ヒアリング・申請人ヒアリングの答えと違うときはオレンジで［この値にする］、空欄なら［入れる］。同じなら小さく「ヒアリングどおり」',
+      '⚠ 全書類：ありえない日付（2月30日など）・期限切れ・18歳未満・桁数（法人番号のチェック数字、電話番号、郵便番号）をその欄の下に出します。1-6号は最低賃金・休憩・週40時間・年休・年間日数・控除や手取りの合計も、直し方と［直す］つき',
+      '🔗 全書類：登録支援機関が O-Link で入れた情報（名称・登録番号・登録日・代表者・電話・住所・法人番号・支援責任者など）を、その欄の下に「🔗 O-Link（登録支援機関）」と出します。違えば［この値にする］。1-17号は O-Link の回答から入れた支援の実施予定（住居確保・生活オリエンテーション・公的手続など）にも🔗の印',
+      '🧮 1-6号：支払概算総額・控除合計・手取り・税金・社会保険料・雇用保険料・換算時給・換算月給の欄に「式と数字」。手で変えた欄は「計算では○円」と［計算に戻す］',
+      '🤖✋ 全書類：画面が自動で入れた欄には「自動で入れた値」、この画面で手で入れた欄には「手入力」と出ます',
+      '📊 全書類：左の上に「⚠ 要確認」「📝 ヒアリングと違う」などの件数ボタン。押すとその欄へ順に移ります。欄の下のメモはたたんで小さな印だけ出し、押すと開きます（「メモを開く」で全部開く）',
+      '📄 全書類：右の書類の上にも同じ色の枠と印。印にマウスを乗せると中身が出て、押すと固定（［直す］［この値にする］［左の欄へ］）。右上の案内で ‹ › 前後の印へ移動、⚠📝🔗 を押すとその種類の印を隠す／出す、「色の見方」つき。ページのボタン（P1・P2…）にそのページの印の数（印刷には出ません。書類のHTMLにも混ざりません）'
+    ]
+  },
   {
     version: 'ver.20261203.11',
     date: '2026-12-03',
