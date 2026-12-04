@@ -7532,6 +7532,7 @@ function _structNoticeShow(){
       if(otOn()){ var o=num((el('f_fixedOTAmount')||{}).value); if(o) tot+=o; }
       var ded=0, ok=true;
       DED.forEach(function(id){ var e=el(id); if(!e) return; var t=String(e.value||'').trim(); if(!t) return;
+        if(id==='f_deductOther1Amount' && /[\/／]/.test(t)){ t.split(/[\/／]/).forEach(function(pt){ pt=pt.trim(); if(!pt || /実費/.test(pt)) return; var n=num(pt); if(n==null) ok=false; else ded+=n; }); return; }   // ver.20261204.01: (g)その他を「10,000/5,000」のようにまとめたときは、1つずつ足す（実費の分は入れない）
         if(jip(id)) return;   // ver.20261118.01: 「実費（合計に含めない）」にした控除は、1-6号と同じく控除合計・手取りに入れない
         var n=num(t); if(n==null){ ok=false; } else ded+=n; });   // 「実費」など文字があるときは控除合計は計算しない
       return {total:tot, ded:ok?ded:null, net:ok?tot-ded:null};
@@ -7549,6 +7550,15 @@ function _structNoticeShow(){
         if((typeof _fixedOTState!=='undefined') && _fixedOTState!=='有' && typeof toggleFixedOT==='function') toggleFixedOT('有');
       }catch(e){}
     }
+    // ver.20261204.02: 訳の行（.vi）の控除の金額に「実費」と出るときは、その言語の訳（各言語版の _jSufLo の文言）に置き換える
+    (function(){
+      function word(){ try{ var m=String(window._jSufLo||'').match(/'（([^）']+)）'/); return m?m[1]:''; }catch(e){ return ''; } }
+      function fix(){ var w=word(); if(!w) return; var a=el('pageArea'); if(!a) return;
+        a.querySelectorAll('.vi [data-bind^="f_deduct"], .id [data-bind^="f_deduct"]').forEach(function(sp){ if(/実費/.test(sp.textContent)) sp.textContent=sp.textContent.replace(/実費/g, w); }); }
+      function start(){ var a=el('pageArea'); if(!a){ setTimeout(start,300); return; } new MutationObserver(fix).observe(a,{childList:true,subtree:true}); fix(); }
+      if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
+    })();
+    window._jyApply=function(){ apply(); };   // ver.20261204.01: 書類側（その他控除のまとめ）から計算し直せるように
     function apply(){
       try{
         fixOT();
