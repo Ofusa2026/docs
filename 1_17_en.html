@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261204.14</div>
+    <div class="ver">ver.20261204.15</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3975,6 +3975,18 @@ function _p17ShareBuild(){
 function _p17Missing(){
   try{ var seen={}; return (window._p17TodoItems ? window._p17TodoItems() : []).filter(function(x){ return x && !x.info; }).map(function(x){ return String(x.t||''); }).filter(function(t){ if(!t || seen[t]) return false; seen[t]=1; return true; }); }catch(e){ return []; }
 }
+/* ver.20261204.15: 申請人の国籍と、この1-17号の言語が合っているか。合っていなければ知らせる文を返す */
+var P17_NAT_LANG=[[/ベトナム|VIET/i,'vi'],[/インドネシア|INDONES/i,'id'],[/タイ|THAI/i,'th'],[/ネパール|NEPAL/i,'ne'],[/ミャンマー|MYANMAR|BURM/i,'my'],[/カンボジア|CAMBOD/i,'km'],[/中国|CHIN|台湾|TAIWAN/i,'zh'],[/韓国|KOREA/i,'ko'],[/モンゴル|MONGOL/i,'mn'],[/スリランカ|SRI ?LANKA/i,'si'],[/フィリピン|PHILIPP/i,'tl']];
+function _p17LangWarn(){
+  try{
+    var R=window._srcRows||{}; var nat=String(window._p17Nat||(R.persons&&(R.persons.nationality||R.persons.nationality_ja))||(R.cases&&R.cases.nationality)||'').trim(); if(!nat || typeof P17_LANG==='undefined') return '';
+    var want=''; P17_NAT_LANG.some(function(x){ if(x[0].test(nat)){ want=x[1]; return true; } return false; });
+    if(!want) want='en';
+    if(want===P17_LANG) return '';
+    var ja=function(c){ return (window.P17_LANG_JA&&P17_LANG_JA[c]) || ({ko:'韓国語',mn:'モンゴル語',si:'シンハラ語',tl:'タガログ語'})[c] || c; };
+    return '⚠ 申請人の国籍は「'+nat+'」ですが、この1-17号は'+ja(P17_LANG)+'版です（'+ja(want)+'版ではありません）。';
+  }catch(e){ return ''; }
+}
 function _p17ShareUser(){ try{ var p=_b64urlJson(String(_sbToken()).split('.')[1]); return (p && (p.email||p.sub)) || ''; }catch(e){ return ''; } }
 async function _p17ShareList(cid){
   return await sb('shared_docs?select=id,created_at,updated_at,created_by,size_bytes,content_hash,fixed,case_status&revoked_at=is.null&doc_key=eq.'+P17_SHARE_DOC+'&case_id=eq.'+encodeURIComponent(cid)+'&order=created_at.desc') || [];
@@ -4039,7 +4051,7 @@ window.addEventListener('beforeprint', function(){
   var A=document.getElementById('pageArea'); if(!A || !A.querySelector('.p17page')) return;
   try{
     var cid=_p17CaseId();
-    _p17PrintSnap={cid:cid, can:Promise.all([_p17CanPublish(), _p17CaseEnabled(cid)]).then(function(x){ return x[0] && x[1]; }), miss:_p17Missing(), b:_p17ShareBuild(), applicant:(document.getElementById('f_applicant')||{}).value||'',
+    _p17PrintSnap={cid:cid, lang:_p17LangWarn(), can:Promise.all([_p17CanPublish(), _p17CaseEnabled(cid)]).then(function(x){ return x[0] && x[1]; }), miss:_p17Missing(), b:_p17ShareBuild(), applicant:(document.getElementById('f_applicant')||{}).value||'',
       st: sb('cases?select=status&id=eq.'+encodeURIComponent(cid)).then(function(r){ return (r&&r[0]&&r[0].status)||''; }).catch(function(){ return ''; })};
   }catch(e){ _p17PrintSnap={err:e}; }
 });
@@ -4051,9 +4063,10 @@ window.addEventListener('afterprint', function(){
       if(!(await snap.can)) return;   // 公開できない人（カンボジアのスタッフなど）は保存しない
       var st=await snap.st;
       snap.confirmFixed=async function(){
-        if(HOLD_ST17(st)){ if(_p17AskFix(st, snap.miss||[])){ snap.fixConfirm=true; return true; } return false; }
+        if(HOLD_ST17(st)){ if(_p17AskFix(st, (snap.lang?[snap.lang.replace(/^⚠ /,'')]:[]).concat(snap.miss||[]))){ snap.fixConfirm=true; return true; } return false; }
         if(!st || !OPEN_ST17(st)) return true;   // 下書きは聞かずに保存
         var miss=snap.miss||[];
+        var lw=snap.lang||''; if(lw) miss=[lw.replace(/^⚠ /,'')].concat(miss);
         var mtxt=miss.length ? ('\n\n⚠ まだ埋まっていない項目があります（'+miss.length+'件）：\n・'+miss.slice(0,6).join('\n・')+(miss.length>6?'\n・ほか'+(miss.length-6)+'件':'')+'\n埋めてから開示するときは［キャンセル］→ 案シスやSaysayで埋めて、もう一度印刷・PDF。') : '';
         return confirm('いま印刷・PDFにした1-17号を、O-Linkで登録支援機関に見せますか？\n（ステータスが「'+st+'」なので、すぐにO-Linkに出ます）'+mtxt+'\n\n［OK］'+(miss.length?'このまま':'')+'O-Linkに出す　［キャンセル］出さない（試しに開いただけ・印刷をやめた・埋めてから出す）');
       };
@@ -4118,6 +4131,7 @@ function _p17AskFix(st, miss){
       if(!(await _p17CaseEnabled(cid))){ tell({result:'off', error:'この登録支援機関は、まだO-Link公開の対象外です（テスト中）'}); return; }
       try{ var crb=await sb('cases?select=status&id=eq.'+encodeURIComponent(cid)); var stb=(crb&&crb[0]&&crb[0].status)||'';
         if(HOLD_ST17(stb) && qs.get('fix')!=='1'){ tell({result:'needs_fix', error:'ステータスが「'+stb+'」なので、1-6がFIXしているかの確認が必要です（&fix=1 で開き直すと公開）'}); return; } }catch(_s){}
+      var lwb=_p17LangWarn(); if(lwb){ tell({result:'lang_mismatch', error:lwb.replace(/^⚠ /,'')}); return; }
       var miss=_p17Missing();
       if(miss.length && qs.get('force')!=='1'){ tell({result:'needs', missing:miss}); return; }   // ver.20261204.06: 埋めてから開示するか、このまま開示するかを案シスで聞く
       var r=await _p17ShareSave({cid:cid, fixConfirm: qs.get('fix')==='1'});
@@ -4148,6 +4162,9 @@ async function p17ShareOpen(){
       var st=''; try{ var cr=await sb('cases?select=status&id=eq.'+encodeURIComponent(cid)); st=(cr&&cr[0]&&cr[0].status)||''; }catch(e){}
       var rows=await _p17ShareList(cid);
       var head='今のステータス：<b>'+String(st||'—').replace(/[<>&]/g,'')+'</b>';
+      /* ver.20261204.15: O-Linkで開かれた記録（登録支援機関が開いた回数と最後の日時） */
+      try{ var vw=await sb('shared_doc_views?select=viewed_at,org_name&case_id=eq.'+encodeURIComponent(cid)+'&order=viewed_at.desc&limit=200')||[];
+        head+='<br>O-Linkで開かれた回数：<b>'+vw.length+'回</b>'+(vw.length?'（最後：'+fmt(vw[0].viewed_at)+'・'+String(vw[0].org_name||'').replace(/[<>&]/g,'')+'）':''); }catch(_v){}
       if(!rows.length){ box.innerHTML=head+'<br>まだ公開していません。'; return; }
       rows.sort(function(a,b){ return String(b.updated_at||b.created_at).localeCompare(String(a.updated_at||a.created_at)); });
       box.innerHTML=head+'<br>'+rows.map(function(r,i){
@@ -4157,9 +4174,16 @@ async function p17ShareOpen(){
       }).join('')+'<div style="font-size:11px;color:#64748b;margin-top:4px;">O-Linkに出るのは 👁 の1件です（ステータスがサイン書類作成以降のとき）。</div>';
       [].slice.call(box.querySelectorAll('button[data-id]')).forEach(function(b){
         b.onclick=async function(){
-          if(!confirm('これを取り消しますか？（O-Linkに出なくなります。ほかに残っているものがあれば、その中で一番新しいものが出ます）')) return;
+          /* ver.20261204.15: 取り消すと前の版がO-Linkに出てしまうので、前の版も全部取り消すか、この版だけかを聞く */
+          if(!confirm('この1-17号の公開を取り消しますか？')) return;
+          var others=rows.length-1, all=false;
+          if(others>0) all=confirm('前に公開した版が'+others+'件残っています。\n\n［OK］前の版も含めて全部取り消す（O-Linkには何も出なくなります）\n［キャンセル］この版だけ取り消す（残っている中で一番新しい版がO-Linkに出ます）');
           b.disabled=true;
-          try{ await sb('shared_docs?id=eq.'+b.getAttribute('data-id'),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({revoked_at:new Date().toISOString(),revoked_by:_p17ShareUser()})}); await render(); }
+          var body=JSON.stringify({revoked_at:new Date().toISOString(),revoked_by:_p17ShareUser()});
+          try{
+            if(all) await sb('shared_docs?case_id=eq.'+encodeURIComponent(cid)+'&doc_key=eq.'+P17_SHARE_DOC+'&revoked_at=is.null',{method:'PATCH',headers:{'Prefer':'return=minimal'},body:body});
+            else await sb('shared_docs?id=eq.'+b.getAttribute('data-id'),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:body});
+            await render(); }
           catch(e){ alert('取り消しできませんでした：'+e.message); b.disabled=false; }
         };
       });
@@ -4182,6 +4206,7 @@ async function p17ShareOpen(){
     var btn=this; btn.disabled=true; btn.textContent='公開中…';
     try{
       var pre={};
+      var lw2=_p17LangWarn(); if(lw2 && !confirm(lw2+'\n\nこのままO-Linkに公開しますか？')){ btn.disabled=false; btn.textContent='今の内容でO-Linkに公開'; return; }
       try{ var cr2=await sb('cases?select=status&id=eq.'+encodeURIComponent(cid)); var st2=(cr2&&cr2[0]&&cr2[0].status)||'';
         if(HOLD_ST17(st2)){ pre.confirmFixed=async function(){ if(_p17AskFix(st2, _p17Missing())){ pre.fixConfirm=true; return true; } return false; }; } }catch(_c){}
       var r=await _p17ShareSave(pre);
