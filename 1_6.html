@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261204.11</div>
+    <div class="ver">ver.20261207.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -185,6 +185,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
       <div class="fg"><label>所在地②（日）<span class="fid">es.subOfficeAddress</span></label><textarea id="es_subOfficeAddress" oninput="p()" rows="2"></textarea></div>
       <div class="fg"><label>所在地②（ID）<span class="fid">es.subOfficeAddressEn</span></label><textarea id="es_subOfficeAddressEn" oninput="p()" rows="2"></textarea></div>
       <div class="fg"><label>連絡先②<span class="fid">es.subOfficeTel</span></label><input id="es_subOfficeTel" oninput="p()"></div>
+      <div class="fg" id="plzSwapWrap" style="display:none;"><button type="button" onclick="plzSwapOffices()" style="width:100%;background:#0f766e;color:#fff;padding:7px 4px;border:none;border-radius:4px;cursor:pointer;font-size:12px;">⇄ 左右を入れ替え（直接雇用 ⇄ 変更の範囲）</button><div id="plzSwapNow" style="font-size:12px;font-weight:bold;color:#0f766e;margin-top:4px;"></div><div style="font-size:11px;color:#0f766e;margin-top:3px;">【プレジィールのみ】就業の場所を左（直接雇用）と右（変更の範囲）に分けて表記し、左右を入れ替えできます。左右は人ごとに保存され、雇用条件セットの中身は変わりません。ほかの会社には出ません。</div></div>
     </div>
     <div class="fs"><div class="fs-title">Ⅱ 就業の場所（派遣雇用）</div>
       <div class="fg"><button type="button" onclick="moveOfficeToDispatch()" style="width:100%;background:#7c3aed;color:#fff;padding:7px 4px;border:none;border-radius:4px;cursor:pointer;font-size:12px;">⇄ 直接雇用⇄派遣雇用を切替（内容を移動）</button></div>
@@ -636,6 +637,78 @@ function _syncSubOfficeSection(){
   // ver.20261028.02: ②があるときは「直接雇用⇄派遣雇用を切替」を押せなくする（押すと1つ目が書類から消えるため）
   var bt=document.querySelector('button[onclick="moveOfficeToDispatch()"]');
   if(bt){ bt.disabled=on; bt.style.opacity=on?'.45':''; bt.style.cursor=on?'not-allowed':'pointer'; bt.title=on?'直接雇用②（2つ目の就業先）がある人は切り替えられません':''; }
+  var pw=document.getElementById('plzSwapWrap'); if(pw){ var po=on && _plzCo(); pw.style.display=po?'':'none';   // ver.20261207.01
+    var ps=document.getElementById('plzSwapNow'); if(ps && po){ var sw=_plzSwapped(), l=sw?v('es_subOfficeName'):v('es_officeName'), r=sw?v('es_officeName'):v('es_subOfficeName'); ps.textContent='この人の書類：左（直接雇用）＝'+(l||'—')+'／右（変更の範囲）＝'+(r||'—'); } }
+}
+// ver.20261207.01: 株式会社プレジィールだけの扱い（PLZ_CO_IDS の会社だけ。ほかの会社は今までどおり）
+//   ① 就業先が「別紙」で、就業先セットに2か所以上あるときは、別紙のページを付けずに
+//      1つ目を左（直接雇用）の上の行、2つ目を右（変更の範囲）の上の行に入れる（下の空の行は使わない）
+//   ② 左右は【人ごと】に決める（同じ雇用条件セットを桑名の人と名古屋の人が一緒に使っているため、セットの中身は入れ替えない）。
+//      書類に出すときだけ入れ替える。決め方：案件ごとに保存した向き（saysay_form_state・doc_file='1_6_plz'）→ なければ案件名に入っている工場を左
+//   ③ 「⇄ 左右を入れ替え」ボタンで、その人だけ入れ替えて保存する
+var PLZ_CO_IDS=['c1772513791764_225','c1786093370432_fz7sbj'];
+var PLZ_DOC='1_6_plz';
+function _plzCo(){ var co=window._p16Co||{}; return PLZ_CO_IDS.indexOf(String(co.id||''))>=0; }
+var PLZ_KEYS=['Name','NameEn','Address','AddressEn','Tel'];
+function _plzVal(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; }
+function _plzFromAnnex(){
+  if(window._oaStandalone || !_plzCo()) return false;
+  if(!['es_officeName','es_officeAddress','es_officeTel'].some(function(id){ return /別紙/.test(_plzVal(id)); })) return false;
+  var L=_oaList(); if(L.length<2) return false;
+  var sn=String((window._lastEmpSet&&window._lastEmpSet.setName)||'');
+  var i=L.findIndex(function(o){ var n=String(o.name||'').trim(); return n && sn.indexOf(n)>=0; }); if(i<0) i=0;
+  var a=L[i], b=L.filter(function(o,k){ return k!==i; })[0];
+  var s=function(id,val){ var e=document.getElementById(id); if(e) e.value=String(val||''); };
+  [[a,'es_office'],[b,'es_subOffice']].forEach(function(x){ var o=x[0], pre=x[1];
+    s(pre+'Name',o.name); s(pre+'NameEn',o.nameEn); s(pre+'Address',o.addr); s(pre+'AddressEn',o.addrEn); s(pre+'Tel',o.tel); });
+  return true;
+}
+// この人は左右を入れ替えて出すか
+function _plzSwapped(){
+  if(!_plzCo() || !_hasSubOffice()) return false;
+  if(typeof window._plzSwap==='boolean') return window._plzSwap;
+  var cn=String(window._p16CaseName||''), a=_plzVal('es_officeName'), b=_plzVal('es_subOfficeName');
+  return !!(b && cn.indexOf(b)>=0 && !(a && cn.indexOf(a)>=0));
+}
+// 書類の「就業の場所」の欄（td.ul-cell）だけ、左右の事業所を入れ替える。fill=true は中身も描き直す（p() のあと）、false は data-bind だけ（直接編集版：このあと applyBindings が中身を入れる）
+function _plzApplyDom(area, fill){
+  if(!area || !_plzCo() || !_hasSubOffice()) return;
+  var sw=_plzSwapped();
+  area.querySelectorAll('td.ul-cell span[data-bind]').forEach(function(sp){
+    var pos=sp.getAttribute('data-plz'), b=sp.getAttribute('data-bind')||'', m;
+    if(!pos){
+      if((m=b.match(/^es_office(Name|NameEn|Address|AddressEn|Tel)$/))) pos='L'+m[1];
+      else if((m=b.match(/^es_subOffice(Name|NameEn|Address|AddressEn|Tel)$/))) pos='R'+m[1];
+      else return;
+      sp.setAttribute('data-plz',pos);
+    }
+    var left=(pos.charAt(0)==='L')!==sw, want=(left?'es_office':'es_subOffice')+pos.slice(1);
+    if(fill){
+      var t=document.createElement('span'); t.innerHTML=f(want); var n=t.firstElementChild; if(!n) return;
+      n.setAttribute('data-plz',pos); Array.prototype.forEach.call(sp.attributes,function(at){ if(at.name==='class'&&n.className) return; if(!n.hasAttribute(at.name)) n.setAttribute(at.name,at.value); });
+      sp.replaceWith(n);
+    } else sp.setAttribute('data-bind',want);
+  });
+}
+async function _plzLoadState(caseId){
+  window._plzSwap=undefined;
+  if(!caseId || !_plzCo()) return;
+  try{
+    var r=await sb('saysay_form_state?select=state&case_id=eq.'+encodeURIComponent(caseId)+'&doc_file=eq.'+PLZ_DOC+'&order=saved_at.desc&limit=1');
+    var st=r&&r[0]&&r[0].state; if(st && typeof st.swap==='boolean') window._plzSwap=st.swap;
+  }catch(e){ console.warn('[プレジィール] 左右の読み込み',e); }
+}
+async function plzSwapOffices(){
+  window._plzSwap=!_plzSwapped();
+  if(window._editMode||(typeof _editMode!=='undefined'&&_editMode)){ try{ if(typeof applyBindings==='function') applyBindings(); }catch(e){} } else p();
+  _syncSubOfficeSection();
+  var cid=(window._lastCaseInfo&&window._lastCaseInfo.caseId)||'';
+  if(!cid){ if(typeof showToast==='function') showToast('⇄ 左右を入れ替えました（案件を開いていないので保存はしていません）'); return; }
+  try{
+    var by=(typeof _slogUserName==='function'&&_slogUserName())||(typeof _slogUser==='function'&&_slogUser())||null;
+    await sb('saysay_form_state',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({case_id:cid,doc_file:PLZ_DOC,state:{swap:window._plzSwap},saved_by:by})});
+    if(typeof showToast==='function') showToast('⇄ この人だけ左右を入れ替えて保存しました');
+  }catch(e){ console.error(e); alert('左右の保存に失敗しました: '+e.message); }
 }
 function fDO(id){ return f(_hasSubOffice() ? id.replace('es_dispatchOffice','es_subOffice') : id); }
 // ver.20261028.03: 直接編集版（保存したHTML）を戻したときも②を出す。右側の欄の変数（data-bind）を、②があれば es_subOffice*、なければ es_dispatchOffice* に付け替えてから流し込む
@@ -647,7 +720,7 @@ function _subOfficeRebind(){
 }
 (function(){
   var _ab=window.applyBindings; if(typeof _ab!=='function' || _ab._subOfficeWrapped) return;
-  var w=function(){ try{ _syncSubOfficeSection(); _subOfficeRebind(); }catch(e){} return _ab.apply(this, arguments); };
+  var w=function(){ try{ if(typeof _plzFromAnnex==='function') _plzFromAnnex(); }catch(e){} try{ _syncSubOfficeSection(); _subOfficeRebind(); }catch(e){} try{ if(typeof _plzApplyDom==='function') _plzApplyDom(document.getElementById('pageArea'), false); }catch(e){} return _ab.apply(this, arguments); };   // ver.20261207.01: 直接編集版でもプレジィールの別紙を左右に入れる
   w._subOfficeWrapped=true; window.applyBindings=w;
 })();
 function moveOfficeToDispatch(){
@@ -1641,6 +1714,8 @@ function _oaBoxUpdate(says, list){
 function _officeAnnex(){
   const area=document.getElementById('pageArea'); if(!area) return;
   const old=area.querySelectorAll('.doc[data-oa="1"]'); old.forEach(function(x){ x.remove(); });
+  try{ if(_plzFromAnnex()){ setTimeout(function(){ p(); },0); return; } }catch(_pz){ console.warn('[プレジィール]',_pz); }   // ver.20261207.01
+  try{ _plzApplyDom(area, true); }catch(_pz){ console.warn('[プレジィール]',_pz); }
   const refs=['es_officeName','es_officeAddress','es_officeTel','es_subOfficeName','es_subOfficeAddress','es_subOfficeTel'];
   const says=refs.some(function(id){ return /別紙/.test(v(id)); });
   const list=_oaList();
@@ -2030,7 +2105,8 @@ async function loadFromDB(passedInfo){
       sb('persons?select=*&case_id=eq.'+caseId)
     ]);
     const cas = cases && cases[0];
-    window._p16CaseStatus = (cas && cas.status) || '';   // ver.20261116.02: 建設フォーマットの確認を出すかに使う
+    window._p16CaseStatus = (cas && cas.status) || '';
+    window._p16CaseName = (cas && cas.name) || ''; window._plzSwap = undefined;   // ver.20261207.01: プレジィールの左右（人ごと）   // ver.20261116.02: 建設フォーマットの確認を出すかに使う
     const _pdRaw = persons && persons[0];
     // personsはdataカラム（JSONB）かフラット形式かを両方対応
     const pd = (_pdRaw && _pdRaw.data) || _pdRaw;
@@ -2050,6 +2126,7 @@ async function loadFromDB(passedInfo){
       const cos = await sb(_coQuery);
       const co = cos && cos[0];
       window._p16Co = co || null;   // ver.20261112.13: 下で会社の英語を使うため
+      try{ await _plzLoadState(caseId); }catch(_pz){}   // ver.20261207.01: プレジィールの左右（人ごと）
       if(co){
         // 所属機関基本情報をセット
         // ver.20260819.03: 空値でも必ずセットしてクリアする。従来は `if(e && val)` で
