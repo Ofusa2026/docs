@@ -10735,3 +10735,53 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ [6200, 10500].forEach(function(ms){ setTimeout(sync, ms); }); } }catch(_e){} });
   window._ofTrSync16=sync;   // 試験用
 })();
+
+/* ============================================================
+   ver.20261208.17: 1-6号 支払概算総額・控除合計・手取り を手で入れたら、それを残す
+   これまで：サイドで手入力しても、開き直したあと別の欄を1つでも触ると、自動計算で上書きされて消えていた
+     （手入力のしるしが画面の中だけで、保存されていなかった）→ 担当が書類を直接編集して直していた（3週間で約10件）
+   これから：手入力した欄を雇用条件セットに覚える（totalsManual）。開き直しても手入力のまま。欄の下に「✋ 手入力」と［計算に戻す］
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofTotManual) return; window.__ofTotManual=true;
+  var IDS=['es_salaryTotal','es_deductTotal','es_netPay'];
+  var $=function(id){ return document.getElementById(id); };
+  function hid(){
+    var h=$('es_totalsManual'); if(h) return h;
+    var host=($('es_salaryTotal')||{}).parentNode; if(!host) return null;
+    h=document.createElement('input'); h.type='hidden'; h.id='es_totalsManual'; host.appendChild(h); return h;
+  }
+  function list(){ var h=hid(); var s=String(h&&h.value||''); return s && s!=='none' ? s.split(',').filter(function(x){ return IDS.indexOf(x)>=0; }) : []; }
+  function save(arr){ var h=hid(); if(!h) return; var v=arr.length?arr.join(','):'none'; if(h.value!==v){ h.value=v; try{ if(window._ofMarkDirty) window._ofMarkDirty(h); }catch(e){} } }
+  function badge(){
+    IDS.forEach(function(id){
+      var e=$(id); if(!e) return; var g=e.closest('.fg')||e.parentNode, b=g.querySelector('._totMan'), on=e.dataset.manual==='1' && String(e.value||'').trim()!=='';
+      if(!on){ if(b) b.remove(); return; }
+      if(!b){ b=document.createElement('div'); b.className='_totMan'; b.style.cssText='font-size:10.5px;color:#7c3aed;margin-top:2px;font-weight:600;font-family:inherit;';
+        b.innerHTML='✋ 手入力（自動計算しません） <a href="javascript:void(0)" style="color:#2563eb;">計算に戻す</a>'; g.appendChild(b);
+        b.querySelector('a').onclick=function(){ e.dataset.manual=''; save(list().filter(function(x){ return x!==id; })); e.value=''; e.dispatchEvent(new Event('input',{bubbles:true}));
+          var k=$('es_salaryMonthly')||$('es_calcMonthly'); if(k) k.dispatchEvent(new Event('input',{bubbles:true})); try{ if(typeof window.p==='function') window.p(); }catch(_e){} badge(); };
+      }
+    });
+  }
+  function restore(){   // 保存してある手入力のしるしを、欄に戻す（ほかの案件に切り替えたときは消す）
+    var L=list(); IDS.forEach(function(id){ var e=$(id); if(e) e.dataset.manual = (L.indexOf(id)>=0 && String(e.value||'').trim()!=='') ? '1' : ''; });
+    badge();
+  }
+  document.addEventListener('input', function(ev){
+    var e=ev.target; if(!ev.isTrusted || !e || IDS.indexOf(e.id)<0) return;
+    var L=list().filter(function(x){ return x!==e.id; }); if(String(e.value||'').trim()!=='') L.push(e.id);
+    save(L); setTimeout(badge, 0);
+  }, true);
+  function wrap(){
+    hid();
+    if(typeof window.setFormValues!=='function' || window.setFormValues._tot) return;
+    var o=window.setFormValues;
+    window.setFormValues=function(es){ var h=hid(); if(h) h.value=''; var r=o.apply(this, arguments); try{ if(h && es && es.totalsManual) h.value=String(es.totalsManual); restore(); }catch(e){} return r; };
+    window.setFormValues._tot=true; try{ Object.keys(o).forEach(function(k){ window.setFormValues[k]=o[k]; }); }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(wrap, 0); }); else setTimeout(wrap, 0);
+  setTimeout(wrap, 1500);
+  window._ofTotRestore=restore;   // 試験用
+})();
