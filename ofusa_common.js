@@ -10542,7 +10542,9 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
         var he=$('es_'+k+'H'), me=$('es_'+k+'Min'); if(!he || !me) return;
         var hs=String(he.value||'').normalize('NFKC').trim(), ms=String(me.value||'').trim();
         if(!hs){ if(v['es_'+k+'H']){ put['es_'+k+'H']=v['es_'+k+'H']; put['es_'+k+'Min']=v['es_'+k+'Min']; } return; }
-        var m=hs.match(/^(\d+)\.(\d+)$/); if(!m || (ms && !/^0+$/.test(ms))) return;   // 小数で、分が空か0のときだけ
+        // 小数で、分が空・0・「小数の端数を分にしただけ」（案シスの取込が 173.25→15分 のように入れる）のときだけ。173.25時間15分のように二重に出ていた
+        var m=hs.match(/^(\d+)\.(\d+)$/); if(!m) return;
+        if(ms && !/^0+$/.test(ms) && Number(ms)!==Math.round(Number('0.'+m[2])*60)) return;
         var h=Number(hs), c=v['es_'+k+'H']!=null ? Number(v['es_'+k+'H'])+Number(v['es_'+k+'Min'])/60 : NaN;
         var a=(!isNaN(c) && Math.abs(c-h)<0.06) ? [Number(v['es_'+k+'H']), Number(v['es_'+k+'Min'])] : hm(h);   // 計算と同じ数（丸めただけ）なら計算の値（173.3→173時間20分）
         put['es_'+k+'H']=String(a[0]); put['es_'+k+'Min']=pad(a[1]);
@@ -10592,4 +10594,86 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ [4500, 9000].forEach(function(ms){ setTimeout(function(){ fixField(); note(); }, ms); }); } }catch(_e){} });
   setInterval(note, 5000);
   window._ofBunyaFix=function(){ fixField(); note(); };   // 試験用
+})();
+
+/* ============================================================
+   ver.20261208.11: 1-6号 ヒアリングから取り込んだら、そのまま出せるように
+   ① 初回の定期健康診断の「年」：月（ヒアリングの実施月。「5,10」なら最初の月）を見て、今日以降でいちばん近い年
+       （空のとき、または入っている年月がもう過ぎているときだけ。月を手で変えたら計算し直す）。雇入れ時の健診は入れない（更新は空でOK）
+   ② 所定時間外労働：ヒアリングで「無」なのに書類が「有」のままだった（チェックは書類の□でしか変わらなかった）
+       → 雇用条件セットの時間外労働が「無」で、書類の□をまだ触っていなければ「無」に■
+   ③ 時間外労働が「無」なら、割増率（所定外60H以内・60H超・所定超・法定休日・法定外休日）を 0 に（深夜はそのまま）
+       「有」に戻したら、0 のままの欄は 25／50／25／35／25 に戻す
+   ④ 時刻の書き方：「8:00」→「08:00」、終業の「00:00」→「24:00」（ヒアリングの答えの形のまま入っていた）
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofHear11) return; window.__ofHear11=true;
+  var $=function(id){ return document.getElementById(id); };
+  function g(id){ var e=$(id); return e?String(e.value||'').normalize('NFKC').trim():''; }
+  function rerender(){ try{ if(typeof window.p==='function') window.p(); }catch(e){} }
+  function put(e, val, why){ if(!e || String(e.value)===String(val)) return false; e.value=String(val); e.setAttribute('data-autofill','1'); e.title=why; try{ if(window._ofMarkDirty) window._ofMarkDirty(e); }catch(_e){} return true; }
+  // ① 健診の年
+  function hcYear(force){
+    try{
+      var ye=$('es_healthCheckY'), m=parseInt((g('es_healthCheckM').split(/[,、，・\s]+/)[0]||'').replace(/月$/,''),10);
+      if(!ye || !(m>=1 && m<=12)) return false;
+      var now=new Date(), y=now.getFullYear(), cm=now.getMonth()+1, want=(m>=cm)?y:y+1;
+      var cur=parseInt(g('es_healthCheckY').replace(/年$/,''),10);
+      if(!force && cur && (cur*12+m)>=(y*12+cm)) return false;   // 入っていて、まだ先の年月ならそのまま
+      return put(ye, want, '実施月を見て、今日以降でいちばん近い年を入れました');
+    }catch(e){ return false; }
+  }
+  // ② ③ 時間外労働
+  var RATES=[['es_ot60under','25'],['es_ot60over','50'],['es_otPrescribed','25'],['es_holidayLegal','35'],['es_holidayNonLegal','25']];
+  function otNo(){ var cs=window.cbState||{}; return cs.overtime_no===true && cs.overtime_yes===false; }   // 「有」の□は何もしていないと■（既定）なので、□にしたときだけ
+  function ratesZero(){ var ch=false; RATES.forEach(function(r){ if(put($(r[0]), '0', '時間外労働が「無」なので0にしました')) ch=true; }); return ch; }
+  function ratesBack(){ var ch=false; RATES.forEach(function(r){ var e=$(r[0]); if(e && /^0+$/.test(g(r[0]))) { if(put(e, r[1], '時間外労働が「有」なので元の割増率に戻しました')) ch=true; } }); return ch; }
+  function otFromHearing(){
+    try{
+      var es=(typeof _srcEmpSet==='function')?_srcEmpSet():null; if(!es) return false;
+      if(!/^(無|なし|無し)$/.test(String(es.overtimeFlg||'').trim())) return false;
+      var saved=es.cbState||{}; if('overtime_no' in saved || 'overtime_yes' in saved) return false;   // 書類の□を触って保存したものはそのまま
+      var cs=window.cbState=window.cbState||{}; if(cs.overtime_no===true) return false;
+      cs.overtime_yes=false; cs.overtime_yes_id=false; cs.overtime_no=true; cs.overtime_no_id=true;
+      return true;
+    }catch(e){ return false; }
+  }
+  // ④ 時刻の書き方：「8:00」→「08:00」（全角も半角に）。終業の「0:00／00:00」→「24:00」
+  function timeFmt(){
+    var ch=false, ids=['es_startTime','es_endTime'];
+    for(var i=1;i<=10;i++){ ids.push('es_shift'+i+'Start','es_shift'+i+'End'); }
+    ids.forEach(function(id){
+      var e=$(id); if(!e) return; var s=g(id).replace(/[：]/g,':'), m=s.match(/^(\d{1,2}):(\d{2})$/); if(!m) return;
+      var h=parseInt(m[1],10); if(h>48) return;
+      var out=('0'+h).slice(-2)+':'+m[2];
+      if(/End$|endTime$/.test(id) && out==='00:00') out='24:00';
+      if(put(e, out, '時刻の書き方をそろえました')) ch=true;
+    });
+    return ch;
+  }
+  var lastNo=null;
+  function onLoad(){
+    try{
+      if(!$('es_healthCheckY')) return;
+      var msgs=[];
+      if(timeFmt()) msgs.push('時刻の書き方');
+      if(hcYear(false)) msgs.push('初回の定期健診の年');
+      if(otFromHearing()) msgs.push('時間外労働「無」');
+      if(otNo() && ratesZero()) msgs.push('割増率を0');
+      lastNo=otNo();
+      if(msgs.length){ rerender(); try{ if(typeof showToast==='function') showToast('✅ ヒアリングの答えから入れました：'+msgs.join('・')); }catch(_e){} }
+    }catch(e){ console.warn('[1-6 ヒアリングから]', e); }
+  }
+  document.addEventListener('input', function(e){ if(e.isTrusted && e.target && e.target.id==='es_healthCheckM'){ setTimeout(function(){ if(hcYear(true)) rerender(); }, 600); } }, true);
+  setInterval(function(){   // 書類の□で「有／無」を切り替えたとき
+    try{
+      if(!$('es_ot60under')) return;
+      var n=otNo(); if(lastNo===null){ lastNo=n; return; }
+      if(n===lastNo) return; lastNo=n;
+      if(n ? ratesZero() : ratesBack()) rerender();
+    }catch(e){}
+  }, 1200);
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ lastNo=null; [4700, 9200].forEach(function(ms){ setTimeout(onLoad, ms); }); } }catch(_e){} });
+  window._ofHear11=onLoad; window._ofHcYear=hcYear;   // 試験用
 })();
