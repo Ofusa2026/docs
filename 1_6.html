@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261208.15</div>
+    <div class="ver">ver.20261208.16</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -578,7 +578,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612081632"></script>
+<script src="ofusa_common.js?v=2612081644"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -786,10 +786,12 @@ function p(){
   for(let i=1;i<=10;i++){   // ver.20261118.02: 10パターンまで（5つ目からは別紙）
     const s=v('es_shift'+i+'Start'),e=v('es_shift'+i+'End');
     if(s||e){
+      // ver.20261208.16: 値を欄と結びつけて出す（ほかの欄と同じく画面で黄色になり、押すと左の欄へ飛べる）
+      const _sf=(k)=>{ const x=v('es_shift'+i+k)||''; return x?'<span class="f" data-bind="es_shift'+i+k+'">'+esc(x)+'</span>':''; };
       shifts.push({
-        start:s||'',end:e||'',
-        h:v('es_shift'+i+'H')||'',min:v('es_shift'+i+'Min')||'',
-        days:v('es_shift'+i+'Days')||'',daysEn:v('es_shift'+i+'DaysEn')||''
+        start:_sf('Start'),end:_sf('End'),
+        h:_sf('H'),min:_sf('Min'),
+        days:_sf('Days'),daysEn:_sf('DaysEn')
       });
     }
   }
