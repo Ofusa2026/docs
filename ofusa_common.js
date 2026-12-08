@@ -10472,3 +10472,124 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   setInterval(function(){ if(document.querySelector('.fp')){ watchDoc(); render(); } }, 6000);   // 読み込み（案シスから入る値）が後から来ても追いつく
   window._ofSideRender=render; window._of16SideRender=render; window._ofSideHear=function(){ return {c:HC, p:HP}; };   // 試験用
 })();
+
+/* ============================================================
+   ver.20261208.10: 1-6号 労働時間・日数の自動計算（ヒアリングフォームと同じ式）
+   ・年間休日・1日の時間（時間・分）を手で変えたら、年・月・週の日数と時間を計算し直す（［元に戻す］あり）
+       年の日数＝365−年間休日／月の日数＝年÷12／週の日数＝年÷52.14（日数は小数1けた）
+       年の時間＝年の日数×1日の時間／月＝年÷12／週＝年÷52.14（時間と分に分けて入れる）
+   ・案件を開いたとき：空いている欄だけ埋める。ヒアリングから入った「173.3時間」のような小数の時間は「173時間20分」に直す
+   ・1日の時間が空（シフトで日によって違う等）のときは、日数だけ
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofHoursAuto) return; window.__ofHoursAuto=true;
+  var $=function(id){ return document.getElementById(id); };
+  var BASE=['es_annualHolidays','es_dailyHours','es_dailyMins'];
+  var DAYS=['es_yearlyDays','es_monthlyDays','es_weeklyDays'], HRS=['yearly','monthly','weekly'];
+  function num(id){ var e=$(id); if(!e) return NaN; var s=String(e.value||'').normalize('NFKC').replace(/[,\s]/g,''); return /^\d+(\.\d+)?$/.test(s)?Number(s):NaN; }
+  function r1(x){ return Math.round(x*10)/10; }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function hm(h){ var m=Math.round(h*60); return [Math.floor(m/60), m%60]; }
+  // 計算した値 {id:値}。年間休日が無ければ null
+  function calc(){
+    var ah=num('es_annualHolidays'); if(isNaN(ah) || ah<0 || ah>=365) return null;
+    var yd=365-ah, o={es_yearlyDays:String(yd), es_monthlyDays:String(r1(yd/12)), es_weeklyDays:String(r1(yd/52.14))};
+    var dh=num('es_dailyHours'), dm=num('es_dailyMins'); if(isNaN(dh) || dh<=0) return o;
+    var yh=yd*(dh+(isNaN(dm)?0:dm)/60);
+    [[HRS[0],yh],[HRS[1],yh/12],[HRS[2],yh/52.14]].forEach(function(x){ var a=hm(x[1]); o['es_'+x[0]+'H']=String(a[0]); o['es_'+x[0]+'Min']=pad(a[1]); });
+    return o;
+  }
+  function mark(el){ try{ el.setAttribute('data-autofill','1'); el.style.transition='background .6s'; var bg=el.style.background; el.style.background='#dcfce7'; setTimeout(function(){ el.style.background=bg; }, 1800); }catch(e){} }
+  function setAll(vals){   // 変わった欄の前の値を返す
+    var prev={};
+    Object.keys(vals).forEach(function(id){ var e=$(id); if(!e || String(e.value)===vals[id]) return; prev[id]=e.value; e.value=vals[id]; mark(e); try{ if(window._ofMarkDirty) window._ofMarkDirty(e); }catch(_e){} });
+    if(Object.keys(prev).length){ try{ if(typeof window.p==='function') window.p(); }catch(_e){} }
+    return prev;
+  }
+  function toast(msg, prev){   // 書類ごとの showToast は戻り値が無いものがあるので、自分で出す
+    try{
+      var old=document.getElementById('_ofHrsToast'); if(old) old.remove();
+      var t=document.createElement('div'); t.id='_ofHrsToast'; t.className='__toast';
+      t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.3);font-family:sans-serif;max-width:92vw;';
+      t.textContent=msg; document.body.appendChild(t);
+      setTimeout(function(){ t.remove(); }, prev?9000:4500);
+      if(!prev) return;
+      var b=document.createElement('button'); b.type='button'; b.textContent='元に戻す';
+      b.style.cssText='margin-left:12px;background:#fff;color:#1e293b;border:0;border-radius:6px;padding:3px 10px;font-weight:800;cursor:pointer;font-size:12px;';
+      b.onclick=function(){ setAll(prev); t.remove(); };
+      t.appendChild(b);
+    }catch(e){}
+  }
+  // ① 年間休日・1日の時間を手で変えたら、計算し直す
+  var tm=null;
+  document.addEventListener('input', function(e){
+    if(!e.isTrusted || !e.target || BASE.indexOf(e.target.id)<0) return;
+    clearTimeout(tm);
+    tm=setTimeout(function(){
+      var v=calc(); if(!v) return;
+      var prev=setAll(v), n=Object.keys(prev).length;
+      if(n) toast('🧮 年間休日・1日の時間から、年・月・週の日数と時間を計算し直しました（'+n+'か所）', prev);
+    }, 700);
+  }, true);
+  // ② 案件を開いたとき：空いている欄を埋める・小数の時間を「時間＋分」に
+  function fillOnLoad(){
+    try{
+      if(!$('es_yearlyDays')) return;
+      var v=calc()||{}, put={};
+      DAYS.forEach(function(id){ var e=$(id); if(e && !String(e.value||'').trim() && v[id]) put[id]=v[id]; });
+      HRS.forEach(function(k){
+        var he=$('es_'+k+'H'), me=$('es_'+k+'Min'); if(!he || !me) return;
+        var hs=String(he.value||'').normalize('NFKC').trim(), ms=String(me.value||'').trim();
+        if(!hs){ if(v['es_'+k+'H']){ put['es_'+k+'H']=v['es_'+k+'H']; put['es_'+k+'Min']=v['es_'+k+'Min']; } return; }
+        var m=hs.match(/^(\d+)\.(\d+)$/); if(!m || (ms && !/^0+$/.test(ms))) return;   // 小数で、分が空か0のときだけ
+        var h=Number(hs), c=v['es_'+k+'H']!=null ? Number(v['es_'+k+'H'])+Number(v['es_'+k+'Min'])/60 : NaN;
+        var a=(!isNaN(c) && Math.abs(c-h)<0.06) ? [Number(v['es_'+k+'H']), Number(v['es_'+k+'Min'])] : hm(h);   // 計算と同じ数（丸めただけ）なら計算の値（173.3→173時間20分）
+        put['es_'+k+'H']=String(a[0]); put['es_'+k+'Min']=pad(a[1]);
+      });
+      var prev=setAll(put), n=Object.keys(prev).length;
+      if(n) toast('🧮 労働時間・日数を'+n+'か所、自動で入れました（年間休日・1日の時間から計算／小数の時間は時間と分に）');
+    }catch(e){ console.warn('[労働時間の自動計算]', e); }
+  }
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ [4500, 9000].forEach(function(ms){ setTimeout(fillOnLoad, ms); }); } }catch(_e){} });
+  window._ofHoursCalc=calc; window._ofHoursFill=fillOnLoad;   // 試験用
+})();
+
+/* ============================================================
+   ver.20261208.10: 1-6号 分野・業務区分の後ろ書き「（○○分野・特定技能１号）」
+   ・分野：案件を開いたとき、欄の「建設分野（特定技能１号）」を「建設分野」に（訳の末尾の括弧も外す）。
+           書類にそのまま出ていたため。案件の分野（cases）から入れるときは前から外していて、それと同じ形にそろえる
+   ・業務区分：書類には前から出していない（案シスの選択肢の値を変えないよう、欄はそのまま）。
+           手で消さなくてよいことが分かるよう、欄の下に「書類には出ません」と出す
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofBunyaTail) return; window.__ofBunyaTail=true;
+  var $=function(id){ return document.getElementById(id); };
+  var TAIL=/\s*[（(][^（）()]*(分野|特定技能)[^（）()]*[）)]\s*$/;
+  function fixField(){
+    try{
+      var ja=$('es_applicantField'); if(!ja) return;
+      var s=String(ja.value||''); if(!TAIL.test(s)) return;
+      ja.value=s.replace(TAIL,'').trim();
+      var en=$('es_applicantFieldEn'); if(en && /[)）]\s*$/.test(String(en.value||''))) en.value=String(en.value).replace(/\s*[（(][^（）()]*[)）]\s*$/,'').trim();
+      [ja,en].forEach(function(e){ if(e){ e.setAttribute('data-autofill','1'); try{ if(window._ofMarkDirty) window._ofMarkDirty(e); }catch(_e){} } });
+      try{ if(typeof window.p==='function') window.p(); }catch(_e){}
+    }catch(e){ console.warn('[分野の後ろ書き]', e); }
+  }
+  function note(){
+    try{
+      ['es_category','es_category2'].forEach(function(id){
+        var e=$(id); if(!e) return; var g=e.closest('.fg'); if(!g) return;
+        var n=g.querySelector('._ofCatNote'), on=TAIL.test(String(e.value||'')) || /[（(][^（）()]*(分野|特定技能)/.test(String(e.value||''));
+        if(!on){ if(n) n.remove(); return; }
+        if(!n){ n=document.createElement('div'); n.className='_ofCatNote'; n.style.cssText='font-size:10.5px;color:#047857;margin-top:2px;line-height:1.4;font-family:inherit;font-weight:600;'; g.appendChild(n); }
+        n.textContent='✓ 書類には（○○分野・特定技能１号）は出ません。消さなくてOK';
+      });
+    }catch(e){}
+  }
+  document.addEventListener('input', function(e){ if(e.target && /^es_category2?$/.test(e.target.id)) note(); }, true);
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ [4500, 9000].forEach(function(ms){ setTimeout(function(){ fixField(); note(); }, ms); }); } }catch(_e){} });
+  setInterval(note, 5000);
+  window._ofBunyaFix=function(){ fixField(); note(); };   // 試験用
+})();
