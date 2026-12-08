@@ -524,15 +524,15 @@ function _aiCheck16Local(rules){
   var ch=_mw16_num('es_calcHourly');
   if(ch && monthly && th>0){
     var expH=(monthly+allowIn)/th;
-    if(Math.abs(expH-ch)>1) add('warn','時給換算','換算時給が計算と合いません','（月給 '+monthly+(allowIn?' ＋ 手当 '+allowIn+'［'+allowInNames.join('・')+'］':'')+'）÷ 1か月平均の所定 '+th.toFixed(1)+'h ＝ '+expH.toFixed(1)+'円 に対し、換算時給欄は '+ch+'円。入れる手当の範囲を確認してください（固定残業・夜勤など割増の手当、通勤・家族・住宅・精皆勤などは除いて計算）。'+(window._docCheckMode?'（書類を開くと、計算どおりに直ります）':''),'P5');
+    if(Math.abs(expH-ch)>1) add('warn','時給換算','換算時給が計算と合いません','（月給 '+monthly+(allowIn?' ＋ 手当 '+allowIn+'［'+allowInNames.join('・')+'］':'')+'）÷ 1か月平均の所定 '+th.toFixed(1)+'h ＝ '+Math.floor(expH+1e-9)+'円（1円未満切り捨て） に対し、換算時給欄は '+ch+'円。入れる手当の範囲を確認してください（固定残業・夜勤など割増の手当、通勤・家族・住宅・精皆勤などは除いて計算）。'+(window._docCheckMode?'（書類を開くと、計算どおりに直ります）':''),'P5');
     else add('ok','時給換算','換算時給は（月給＋手当）÷1か月平均の所定労働時間と一致','換算時給 '+ch+'円。','P5');
   }
   var foA=_mw16_num('es_fixedOTAmount'), foH=_mw16_num('es_fixedOTHours');
   if(foA && fixedInAllow.length) add('out','固定残業代','固定残業代が手当欄にも入っています','手当欄の「'+fixedInAllow.join('・')+'」と固定残業代欄（'+foA+'円）の両方にあります。固定残業代欄だけに書き、手当からは外してください。','P5');
-  var baseH=ch||((monthly&&th>0)?monthly/th:0);
+  var baseH=ch||((monthly&&th>0)?Math.floor(monthly/th+1e-9):0);   // ver.20261208.12: 時給は1円未満切り捨て
   if(foA && foH && baseH){
     var expFo=foH*baseH*1.25;
-    if(foA+1<Math.floor(expFo)) add('warn','固定残業代','固定残業代が割増（1.25倍）の計算より少ない','固定残業 '+foH+'h × 時給 '+baseH.toFixed(1)+'円 × 1.25 ＝ '+Math.floor(expFo)+'円 に対し、固定残業代は '+foA+'円。','P5');
+    if(foA+1<Math.floor(expFo)) add('warn','固定残業代','固定残業代が割増（1.25倍）の計算より少ない','固定残業 '+foH+'h × 時給 '+baseH+'円 × 1.25 ＝ '+Math.floor(expFo)+'円 に対し、固定残業代は '+foA+'円。','P5');
     else add('ok','固定残業代','固定残業代は時間×時給×1.25以上','固定残業 '+foH+'h／'+foA+'円。','P5');
   }
   // 契約期間：作成日 ≦ 開始日 ＜ 終了日（年が空なら判定しない）
@@ -10677,3 +10677,4 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ lastNo=null; [4700, 9200].forEach(function(ms){ setTimeout(onLoad, ms); }); } }catch(_e){} });
   window._ofHear11=onLoad; window._ofHcYear=hcYear;   // 試験用
 })();
+
