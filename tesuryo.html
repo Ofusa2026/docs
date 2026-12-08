@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 手数料納付書（別記第84号様式）</div>
-    <div class="ver">ver.20261005.03</div>
+    <div class="ver">ver.20261208.13</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -60,24 +60,7 @@
       <div class="fg"><label>番号（申請受付番号）</label><input id="f_no" oninput="p()"></div>
       <div class="fg"><label>納付者氏名（申請人名）</label><input id="f_applicant" oninput="p()"></div>
     </div>
-    <div class="fs"><div class="fs-title">丸を付ける番号（ふだんは付けない）</div>
-      <div class="fg"><label>付けたいときだけ選ぶ</label>
-        <select id="f_kind" onchange="p()">
-          <option value="">（丸を付けない）</option>
-          <option value="1">1　在留資格の変更許可</option>
-          <option value="2">2　在留期間の更新許可</option>
-          <option value="3">3　永住許可</option>
-          <option value="4">4　再入国の許可</option>
-          <option value="5">5　特定登録者カードの交付</option>
-          <option value="6">6　特定登録者カードの再交付</option>
-          <option value="7">7　就労資格証明書の交付</option>
-          <option value="8">8　在留カードの再交付</option>
-          <option value="9">9　難民旅行証明書の交付</option>
-        </select></div>
-    </div>
-    <div class="fs"><div class="fs-title">金額（ふだんは空欄）</div>
-      <div class="fg"><label>金額（円・数字だけ。空欄のままでOK）</label><input id="f_amount" oninput="p()" placeholder="空欄"></div>
-    </div>
+    <!-- ver.20261208.13: 丸を付ける番号・金額の欄は外した（どちらも印字しない＝空欄のまま出す） -->
   </div>
 </div>
 <div class="pp">
@@ -93,7 +76,7 @@
 // ===== 手数料納付書（別記第八十四号様式）=====
 //   公式のPDF（入管庁 930002849.pdf）の文字と枠の位置を測り、ミリ単位で同じ場所に置いている
 //   案件から入れるもの：番号（申請受付番号）・納付者氏名（申請人名）・年月日（作成日＝今日）。丸は自動では付けない
-//   金額は空欄のまま（必要なときだけ手で入れる）
+//   ver.20261208.13: 金額と1〜9の丸は印字しない（欄も外した）
 var TS_ROWS=[
   ['１','在留資格の変更許可','Change of status of residence'],
   ['２','在留期間の更新許可','Extension of period of stay'],
@@ -114,7 +97,8 @@ function tsFit(text, base, per, maxMm){   // 長い文字は、欄に収まる�
 }
 // 1人ぶん（1枚）の納付書。bind=true のときは、左の入力欄とつながる（1件ずつ作るとき）
 function tsPageHtml(no, nm, bind, pn){
-  const kind=String(v('f_kind')||''), amt=tsComma(v('f_amount'));
+  // ver.20261208.13: 1〜9の丸と金額は印字しない（欄も外した）。前に保存した値（会社ごとに残っている f_kind / f_amount）が戻ってきても出さない
+  const kind='', amt='';
   no=String(no||''); nm=String(nm||'');
   const fb=function(id,txt){ return bind?('<span class="f" data-bind="'+id+'">'+esc(txt)+'</span>'):esc(txt); };
   const J=-0.3, E=-0.5;   // 文字の上端 → 行の上端 の補正（日本語／英語）
@@ -246,8 +230,8 @@ async function loadFromDB(passedInfo){
       if(!(cas.receipt_no||cas.case_no)) showToast('⚠️ この案件には申請受付番号が入っていません');
       else if(st && st.indexOf('郵送交付')<0) showToast('⚠️ この案件のステータスは「'+st+'」です（郵送交付ではありません）');
     }
-    // 年月日＝作成日（今日）。未入力のときだけ入れる
-    if(!v('f_docY')){const n=new Date();document.getElementById('f_docY').value=n.getFullYear();document.getElementById('f_docM').value=n.getMonth()+1;document.getElementById('f_docD').value=n.getDate();}
+    // 年月日＝作成日（今日）。ver.20261208.13: 案件を開くたびに今日にする（前は空のときだけだったので、同じ会社の別の人を前に保存した日付のまま出ていた）
+    {const n=new Date();document.getElementById('f_docY').value=n.getFullYear();document.getElementById('f_docM').value=n.getMonth()+1;document.getElementById('f_docD').value=n.getDate();}
     p(); showToast('✅ データを読み込みました');
   }catch(e){showToast('⚠️ 読込エラー: '+e.message);console.error(e);}
 }
