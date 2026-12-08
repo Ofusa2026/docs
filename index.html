@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261208.17</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261208.18</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -595,8 +595,8 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <script>
 // ver.20260819.08: iframe内書類HTMLのグローバルキャッシュバスター
 //   index.htmlをリロードする度に変わり、案件変更や書類切替で毎回新しい版を要求
-window.__DOCS_CACHE_BUSTER__ = '2612081703';
-window.__DOCS_CACHE_BUSTER__ = '2612081703';
+window.__DOCS_CACHE_BUSTER__ = '2612081803';
+window.__DOCS_CACHE_BUSTER__ = '2612081803';
 // idx系グローバル変数を前置宣言（TDZ回避）
 // ※元の let 宣言は後段のidxInit周辺で行われるが、open_doc('1_4')がそれより先に
 //   実行されて idxSelectedCase / idxAllCases を参照するため、ここで var 宣言しておく
@@ -2248,6 +2248,15 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261208.18',
+    date: '2026-12-08',
+    notify: true,
+    items: [
+      '👤 1-5号ほか：同じ会社の人を続けて作ると、<b>前に保存した別の人の氏名</b>が出ることがありました。今日から氏名（日本語・ローマ字）・年齢・性別・経験は、<b>いつも開いた案件の人</b>の情報で入ります（その人の案件で手直しして保存した氏名はそのまま残ります）',
+      '📅 1-6号：契約の<b>開始日を直すと、終了日も同じ長さのまま自動でずれる</b>ようにしました（例 2027/1/1〜2029/12/31 → 開始を3/1にすると終了は2030/2/28）。終了日の下の<b>［1年］［2年］［3年］</b>で、開始日から1〜3年（前日まで）にもできます。直したあと下に出るお知らせの［元に戻す］で戻せます'
+    ]
+  },
   {
     version: 'ver.20261208.17',
     date: '2026-12-08',

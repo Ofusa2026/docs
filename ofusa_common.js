@@ -3761,6 +3761,7 @@ async function saveFormGeneric(docKey, opts){
     extra[docKey][String(idx)] = {
       ...values,
       _savedAt: new Date().toISOString(),
+      _caseId: (info && info.caseId) ? String(info.caseId) : '',   // ver.20261208.18: どの人の案件で保存したか（氏名などを別の人に持ち越さないため）
     };
     // ver.20261020.04: 保存時点の雇用条件の値を記録。次回読込時に、雇用条件がこの後で
     //   変わった欄だけ雇用条件を採用し、変わっていない欄は書類で直した値を採用する（最新優先）
@@ -3976,8 +3977,14 @@ async function loadFormGenericFromDB(docKey, info){
       const _docTs = Date.parse(data._savedAt || '') || 0;
       const _empNewer = _empTs(window._empLoadedSet) > _docTs; // 旧保存（記録なし）の判定用
       let _nKeptEmp = 0;
+      // ver.20261208.18: この保存先は「会社×雇用条件セット」ごとで、同じ会社の何人もの案件が使い回す。
+      //   氏名・年齢・性別・経験まで戻していたため、1-5号で前に保存した別の人の氏名が出ていた（12/5に同じ会社で6人続けて手直し・PDFにも1回出た）。
+      //   人ごとの欄は、同じ案件で保存したものだけ戻す（それ以外は案シスの人材情報のまま）
+      const _sameCase = !!(data._caseId && info && info.caseId && String(data._caseId) === String(info.caseId));
+      const _PERSON_RE = /^(es_|f_)?(applicant|applicantName|applicantEn|applicantNameEn|age|gender|experience|exp)$/;
       Object.keys(data).forEach(id => {
         if(id.startsWith('_')) return; // _savedAt等
+        if(!_sameCase && _PERSON_RE.test(id)) return;
         const el = document.getElementById(id);
         if(!el) return;
         if(el.type === 'checkbox' || el.type === 'radio'){
@@ -10784,4 +10791,95 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(wrap, 0); }); else setTimeout(wrap, 0);
   setTimeout(wrap, 1500);
   window._ofTotRestore=restore;   // 試験用
+})();
+
+/* ============================================================
+   ver.20261208.18: 1-6号 契約期間の終了日を開始日に合わせて自動でずらす（__ofContractFollow）
+     案シスに登録したときの契約期間は仮の日付（多くは3年）で、開始日が決まってから開始・終了の両方を手で直していた（2週間で約45件）。
+     ・開始日（年・月・日）を手で変えたら、終了日も同じ長さのままずらす（例 2027/1/1〜2029/12/31 → 開始を3/1 → 終了 2030/2/28）
+     ・終了の下に［1年］［2年］［3年］：開始日から1年・2年・3年（前日まで）にする
+     ・直したら下にお知らせ［元に戻す］。印刷には出ない
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofContractFollow) return; window.__ofContractFollow=true;
+  var $=function(id){ return document.getElementById(id); };
+  var ST=['es_contractStartY','es_contractStartM','es_contractStartD'], EN=['es_contractEndY','es_contractEndM','es_contractEndD'];
+  function n(id){ var e=$(id); var s=e?String(e.value||'').normalize('NFKC').trim():''; return /^\d+$/.test(s)?Number(s):NaN; }
+  function get(ids){   // 正しい日付なら Date(UTC)、それ以外は null
+    var y=n(ids[0]), m=n(ids[1]), d=n(ids[2]); if(!(y>=1900 && y<=2200) || !(m>=1 && m<=12) || !(d>=1 && d<=31)) return null;
+    var t=new Date(Date.UTC(y,m-1,d)); return (t.getUTCMonth()===m-1) ? t : null;
+  }
+  function addMonths(t, k){ var y=t.getUTCFullYear(), m=t.getUTCMonth()+k, d=t.getUTCDate(); var last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return new Date(Date.UTC(y,m,Math.min(d,last))); }
+  function minus1(t){ return new Date(t.getTime()-86400000); }
+  function span(s, e){   // {months} 開始の何か月後の前日が終了か。合わなければ {days}
+    var e1=new Date(e.getTime()+86400000);
+    var k=(e1.getUTCFullYear()-s.getUTCFullYear())*12+(e1.getUTCMonth()-s.getUTCMonth());
+    if(k>0 && addMonths(s,k).getTime()===e1.getTime()) return {months:k};
+    return {days:Math.round((e.getTime()-s.getTime())/86400000)};
+  }
+  function endFor(s, sp){ return sp.months ? minus1(addMonths(s, sp.months)) : new Date(s.getTime()+sp.days*86400000); }
+  function mark(el){ try{ el.setAttribute('data-autofill','1'); el.style.transition='background .6s'; var bg=el.style.background; el.style.background='#dcfce7'; setTimeout(function(){ el.style.background=bg; }, 1800); }catch(e){} }
+  function setEnd(t){   // 変わった欄の前の値を返す
+    var v=[String(t.getUTCFullYear()), String(t.getUTCMonth()+1), String(t.getUTCDate())], prev={};
+    EN.forEach(function(id,i){ var e=$(id); if(!e || String(e.value).normalize('NFKC').trim()===v[i]) return; prev[id]=e.value; e.value=v[i]; mark(e); try{ if(window._ofMarkDirty) window._ofMarkDirty(e); }catch(_e){} });
+    if(Object.keys(prev).length){ try{ if(typeof window.p==='function') window.p(); }catch(_e){} }
+    return prev;
+  }
+  function restore(prev){ Object.keys(prev).forEach(function(id){ var e=$(id); if(e){ e.value=prev[id]; try{ if(window._ofMarkDirty) window._ofMarkDirty(e); }catch(_e){} } }); try{ if(typeof window.p==='function') window.p(); }catch(_e){} }
+  function fmt(t){ return t.getUTCFullYear()+'/'+(t.getUTCMonth()+1)+'/'+t.getUTCDate(); }
+  function toast(msg, prev){
+    try{
+      var old=document.getElementById('_ofCtToast'); if(old) old.remove();
+      var t=document.createElement('div'); t.id='_ofCtToast'; t.className='__toast';
+      t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.3);font-family:sans-serif;max-width:90vw;';
+      t.textContent=msg; document.body.appendChild(t);
+      setTimeout(function(){ t.remove(); }, 9000);
+      if(!prev || !Object.keys(prev).length) return;
+      var b=document.createElement('button'); b.type='button'; b.textContent='元に戻す';
+      b.style.cssText='margin-left:12px;background:#fff;color:#1e293b;border:0;border-radius:6px;padding:3px 10px;font-weight:800;cursor:pointer;font-size:12px;';
+      b.onclick=function(){ restore(prev); t.remove(); };
+      t.appendChild(b);
+    }catch(e){}
+  }
+  // ① 開始日を手で変えたら、終了日も同じ長さでずらす（変える前の開始・終了の長さを、欄に入ったときに覚える）
+  var base=null, tm=null;
+  document.addEventListener('focusin', function(e){
+    if(!e.target || ST.indexOf(e.target.id)<0) return;
+    var s=get(ST), en=get(EN); base=(s && en && en>s) ? span(s,en) : null;
+  }, true);
+  document.addEventListener('input', function(e){
+    if(!e.isTrusted || !e.target || ST.indexOf(e.target.id)<0 || !base) return;
+    var sp=base; clearTimeout(tm);
+    tm=setTimeout(function(){
+      var s=get(ST); if(!s) return;
+      var t=endFor(s, sp), prev=setEnd(t);
+      if(Object.keys(prev).length) toast('📅 契約の終了日を、開始日に合わせて '+fmt(t)+' にずらしました（長さはそのまま）', prev);
+    }, 700);
+  }, true);
+  // ② 終了の下に［1年］［2年］［3年］
+  function addBtns(){
+    try{
+      var ey=$('es_contractEndY'); if(!ey || document.getElementById('_ofCtBtns')) return;
+      var row=(ey.closest('.fg')||ey).parentNode; if(!row || !row.parentNode) return;
+      var w=document.createElement('div'); w.id='_ofCtBtns'; w.className='no-print';
+      w.style.cssText='display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:2px 0 6px;font-size:11px;color:#64748b;';
+      w.appendChild(document.createTextNode('契約期間：'));
+      [1,2,3].forEach(function(y){
+        var b=document.createElement('button'); b.type='button'; b.textContent=y+'年'; b.setAttribute('data-ctyears', String(y));
+        b.style.cssText='border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:6px;padding:1px 9px;font-size:11px;font-weight:700;cursor:pointer;';
+        b.onclick=function(){
+          var s=get(ST); if(!s){ toast('⚠️ 先に契約の開始日（年・月・日）を入れてください', {}); return; }
+          var t=minus1(addMonths(s, y*12)), prev=setEnd(t);
+          if(Object.keys(prev).length) toast('📅 契約の終了日を '+fmt(t)+'（開始から'+y+'年）にしました', prev);
+        };
+        w.appendChild(b);
+      });
+      w.appendChild(document.createTextNode('　（開始日を直すと終了日も自動でずれます）'));
+      row.parentNode.insertBefore(w, row.nextSibling);
+    }catch(e){ console.warn('[契約期間ボタン]', e); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(addBtns, 600); }); else setTimeout(addBtns, 600);
+  window.addEventListener('load', function(){ setTimeout(addBtns, 1500); });
+  window._ofCtSpan=span; window._ofCtEndFor=endFor;   // 試験用
 })();
