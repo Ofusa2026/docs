@@ -5241,6 +5241,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       await sb('settings?on_conflict=key',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{key:'tr_dict_'+lang, value:JSON.stringify(cur), updated_at:new Date().toISOString()}])});
     }catch(e){ console.warn('[訳の共有保存]', e); }
   }
+  window._trdSave=_trdSave; window._trdKey=_trdKey; window._trdLoad=_trdLoad; window._trPairs=_pairs; window._trDocLang=_docLang;   // ver.20261208.14: 手で直した訳を覚えるため
   window._trdApplyOnLoad = async function(){
     try{
       if(/(^|\/)(1_17|15_10)(_[a-z]+)?\.html/.test(location.pathname)) return;   // 1-17は専用の共有訳あり
@@ -10678,3 +10679,59 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   window._ofHear11=onLoad; window._ofHcYear=hcYear;   // 試験用
 })();
 
+/* ============================================================
+   ver.20261208.14: 訳の手直しを減らす
+   ① 手で直した訳を覚える（全員で共有の訳 settings.tr_dict_<言語>）。次から、同じ日本語の欄の訳が空なら直した訳が入る
+       （これまでは AI の訳だけ覚えていて、担当が直した訳は覚えていなかったため、別の会社で同じ直しを繰り返していた）
+       名前・住所・電話など自動で訳さない欄は覚えない
+   ② 1-6号：支払日・賃金締切日・就業規則を確認できる場所の訳の欄を、書類に出る訳と同じにする
+       （書類は「毎月10日」などから書類の言語の訳を組み立てて出していて、訳の欄は使っていない。欄に「10」など変な訳が残っていて、担当が直していた）
+   ============================================================ */
+(function(){
+  if(window.__ofTrLearn) return; window.__ofTrLearn=true;
+  var tm={};
+  document.addEventListener('change', function(e){
+    try{
+      var en=e.target; if(!e.isTrusted || !en || !/En$/.test(en.id||'') || typeof window._trPairs!=='function' || typeof window._trdSave!=='function') return;
+      if(window._trSkipRe && window._trSkipRe.test(en.id)) return;
+      var lang=window._trDocLang && window._trDocLang(); if(!lang || lang==='ja') return;
+      var pr=window._trPairs().filter(function(x){ return x.en===en; })[0]; if(!pr) return;
+      var ja=String(pr.ja.value||'').trim(), tr=String(en.value||'').trim();
+      if(!ja || !tr || /^[\d,.\s円¥％%:：]+$/.test(ja.normalize('NFKC'))) return;
+      clearTimeout(tm[en.id]);
+      tm[en.id]=setTimeout(function(){ var a={}; a[window._trdKey(ja)]=tr; window._trdSave(lang, a); }, 800);
+    }catch(err){}
+  }, true);
+})();
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofTrSync16) return; window.__ofTrSync16=true;
+  var $=function(id){ return document.getElementById(id); };
+  function payTr(jaId, enId){   // 書類に出る訳（決まった形のときだけ）。形が違えば ''
+    try{
+      var en=$(enId); if(!en || typeof fPayL!=='function') return '';
+      var keep=en.value; en.value='';
+      var h=String(fPayL(jaId, enId)||''); en.value=keep;
+      if(/monospace|color:#aaa/.test(h)) return '';
+      var t=h.replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').trim();
+      return (t && !/^es\./.test(t)) ? t : '';
+    }catch(e){ return ''; }
+  }
+  function rcpTr(){
+    try{ var ja=String(($('es_ruleConfirmPlace')||{}).value||'').trim(); if(!ja || typeof _rcpKind!=='function') return ''; var k=_rcpKind(ja); return (k && _RCP_TR[k] && _RCP_TR[k][_rcpLang()])||''; }catch(e){ return ''; }
+  }
+  function sync(){
+    var n=0;
+    [['es_payDay','es_payDayEn',function(){ return payTr('es_payDay','es_payDayEn'); }],
+     ['es_payCutoff','es_payCutoffEn',function(){ return payTr('es_payCutoff','es_payCutoffEn'); }],
+     ['es_ruleConfirmPlace','es_ruleConfirmPlaceEn',rcpTr]].forEach(function(x){
+      var en=$(x[1]); if(!en || !$(x[0])) return; var t=x[2](); if(!t || String(en.value||'').trim()===t) return;
+      en.value=t; en.setAttribute('data-autofill','1'); en.title='書類に出る訳と同じにしました（日本語から自動で作る訳）'; n++;
+    });
+    if(n){ try{ if(typeof window.p==='function') window.p(); }catch(e){} }
+    return n;
+  }
+  document.addEventListener('input', function(e){ if(e.target && /^es_(payDay|payCutoff|ruleConfirmPlace)$/.test(e.target.id)) setTimeout(sync, 400); }, true);
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ [6200, 10500].forEach(function(ms){ setTimeout(sync, ms); }); } }catch(_e){} });
+  window._ofTrSync16=sync;   // 試験用
+})();
