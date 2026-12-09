@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261209.01</div>
+    <div class="ver">ver.20261209.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -540,6 +540,8 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
         <div class="fg"><label>雇入時健診（年）<span class="fid">es.healthCheckY2</span></label><input id="es_healthCheckY2" oninput="p()"></div>
         <div class="fg"><label>（月）<span class="fid">es.healthCheckM2</span></label><input id="es_healthCheckM2" oninput="p()"></div>
       </div>
+      <div class="fg"><label>定期健診の頻度（受診タイミング）<span class="fid">es.healthCheckFreq</span></label><select id="es_healthCheckFreq" onchange="p()"><option value="">（未選択＝その後１年ごと）</option><option value="年1回（毎年実施）">年1回（その後１年ごとに実施）</option><option value="年2回（半年ごと）">年2回（その後半年ごとに実施）</option><option value="その他">その他（１年ごと表示）</option></select></div>
+      <div id="hcNightWarn" hidden style="margin:-4px 0 8px;padding:7px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:12px;line-height:1.6;"></div>
       <div class="fg"><label>待遇相違窓口部署（日）<span class="fid">es.diffContactDept</span></label><input id="es_diffContactDept" oninput="p()"></div>
       <div class="fg"><label>待遇相違窓口部署（ID）<span class="fid">es.diffContactDeptEn</span></label><input id="es_diffContactDeptEn" oninput="p()"></div>
       <div class="fg"><label>待遇相違担当者（日）<span class="fid">es.diffContactPerson</span></label><input id="es_diffContactPerson" oninput="p()"></div>
@@ -578,7 +580,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612091101"></script>
+<script src="ofusa_common.js?v=2612091620"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){

@@ -1306,7 +1306,9 @@ function _wrTR(pfx, lang){
 }
 function healthFreqIsHalf(){
   try{
-    var s=window._empLoadedSet||{}; var v=String(s.healthCheckFreq||'').trim();
+    // ver.20261209.02: Saysayの左の欄「定期健診の頻度（受診タイミング）」で選んだものを優先。未選択なら案シスの雇用条件の値
+    var _el=document.getElementById('es_healthCheckFreq'); var _sv=_el?String(_el.value||'').trim():'';
+    var s=window._empLoadedSet||{}; var v=_sv||String(s.healthCheckFreq||'').trim();
     return /年\s*2\s*回|半年|2\s*回|半期|setengah|twice/i.test(v);
   }catch(_e){ return false; }
 }
@@ -5875,8 +5877,38 @@ function _p16CbOn(id){
   for(var i=0;i<els.length;i++){ if(String(els[i].textContent||'').indexOf('■')>=0) return true; }
   return false;
 }
+/* ver.20261209.02: 夜勤（22時〜5時に働く時間がある）なら、定期健診は6か月以内ごとに1回（労働安全衛生規則第45条）。
+   始業・終業とシフト1〜10を見て、深夜にかかる時間帯を返す。21:00〜9:00 のように日をまたぐ時間も見る */
+function _p16NightSpans(){
+  var out=[];
+  try{
+    var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
+    var tm=function(x){ x=String(x||'').normalize('NFKC').replace(/\s/g,''); var m=x.match(/^(\d{1,2})(?:[:：時](\d{1,2})?分?)?$/); if(!m) return null; var h=+m[1], mi=+(m[2]||0); if(h>48||mi>59) return null; return h*60+mi; };
+    var chk=function(a,b,lbl){ var s=tm(a), e=tm(b); if(s==null||e==null||s===e) return; if(e<s) e+=1440;
+      var hit=[[0,300],[1320,1740],[2760,2880]].some(function(r){ return s<r[1] && e>r[0]; }); if(hit) out.push(lbl+' '+a+'〜'+b); };
+    chk(g('es_startTime'), g('es_endTime'), '始業・終業');
+    for(var i=1;i<=10;i++) chk(g('es_shift'+i+'Start'), g('es_shift'+i+'End'), 'シフト'+i);
+  }catch(e){}
+  return out;
+}
+function _p16NightHcMsg(){
+  var n=_p16NightSpans(); if(!n.length || healthFreqIsHalf()) return '';
+  return '夜勤（22時〜5時）にかかる時間があります（'+n.join('・')+'）。定期健康診断は「6か月以内ごとに1回」が必要です（労働安全衛生規則第45条）。「定期健診の頻度」を年2回（半年ごと）にしてください';
+}
+function _p16NightHcShow(){
+  try{ var w=document.getElementById('hcNightWarn'); if(!w) return; var m=_p16NightHcMsg(); w.hidden=!m; w.textContent=m?'⛔ '+m:''; }catch(e){}
+}
+(function(){
+  if(!/^1_6(_[a-z]{2})?\.html$/i.test(location.pathname.split('/').pop()||'')) return;
+  function wrap(){ if(typeof window.p!=='function' || window.p._hcNight) return; var o=window.p; var w=function(){ var r=o.apply(this, arguments); _p16NightHcShow(); return r; }; w._hcNight=true; window.p=w; }
+  window.addEventListener('load', function(){ wrap(); _p16NightHcShow(); setTimeout(function(){ wrap(); _p16NightHcShow(); }, 3000); });
+  document.addEventListener('input', function(){ setTimeout(_p16NightHcShow, 50); }, true);
+  document.addEventListener('change', function(){ setTimeout(_p16NightHcShow, 50); }, true);
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ setTimeout(_p16NightHcShow, 2500); setTimeout(_p16NightHcShow, 5000); } }catch(_e){} });
+})();
 function _p16Tsuikan(probs){
   try{
+    var _nm=_p16NightHcMsg(); if(_nm) probs.push('⛔ '+_nm);
     var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; }, has=function(id){ return !!document.getElementById(id); };
     /* ver.20261201.10: 「変更の範囲」は必要なときだけ手で■にする（現場の依頼）。外れていても知らせない */
     var cr=[]; if(_p16CbOn('change_none_direct')===false) cr.push('Ⅱ 就業の場所'); if(_p16CbOn('change_none_disp')===false) cr.push('Ⅲ 従事すべき業務の内容');
