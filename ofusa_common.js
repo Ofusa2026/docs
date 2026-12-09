@@ -1836,6 +1836,28 @@ function doPrint(){
   try{
     if(!window._skipOverflowCheck && typeof checkPrintOverflow==='function' && !((typeof _editMode!=='undefined') && _editMode)){
       var _ov=checkPrintOverflow();
+      // ver.20261209.03: ページがほぼぴったり（下端まで8mm未満）のときは、パソコンや文字の種類によって実際の印刷が1〜2行長くなり、
+      //   次のページに送られることがあった（重説で2ページ目98%・3ページ目93%の案件）。
+      //   はみ出していなくても、下に8mmの余裕ができるまで、印刷のときだけ書類全体を少し（97%→94%）縮めて印刷する。画面は変えない。
+      //   （重説などは文字の大きさを欄ごとに決めているので、文字の大きさ［A-］では縮まらない。全体を縮める）
+      //   94%でも余裕ができないときは元に戻し、今までどおりの判定（はみ出していなければそのまま印刷）にする
+      try{
+        _ofSetPrintZoom(1);
+        if(!_ov.length){
+          var _SAFE=30, _ovS=checkPrintOverflow(_SAFE);
+          if(_ovS.length){
+            var _zz=[0.97,0.94], _zi=0;
+            for(; _zi<_zz.length && _ovS.length; _zi++){ _ofSetPrintZoom(_zz[_zi]); _ovS=checkPrintOverflow(_SAFE); }
+            if(_ovS.length){ _ofSetPrintZoom(1); }
+            else{
+              var _zp=Math.round(_zz[_zi-1]*100);
+              try{ if(typeof showToast==='function') showToast('🔍 ページがぎりぎりだったので、印刷だけ '+_zp+'% に縮めました（画面はそのまま）'); }catch(_t){}
+              var _back2=function(){ window.removeEventListener('afterprint',_back2); _ofSetPrintZoom(1); };
+              window.addEventListener('afterprint',_back2); setTimeout(_back2, 60000);
+            }
+          }
+        }
+      }catch(_sf){ console.warn('[safeFit]', _sf); }
       // ver.20261116.19: 数mm（5mm以内）だけはみ出すときは、聞かずに文字を少し（最大1pt）小さくして収める。印刷が終わったら画面の文字は元に戻す
       var _fit=_fitSmallOverflow(_ov);
       if(_fit && _fit.ok){
@@ -6946,7 +6968,18 @@ function _printCssText(){
   }
   return {css:out, pages:pages};
 }
-function checkPrintOverflow(){
+// ver.20261209.03: 印刷のときだけ書類全体を縮める（z=1で元に戻す）。幅は縮めた分だけ広げて、用紙の横いっぱいのままにする
+function _ofSetPrintZoom(z){
+  try{
+    var st=document.getElementById('_prZoom');
+    if(!(z>0) || z>=1){ if(st && st.parentNode) st.parentNode.removeChild(st); return; }
+    if(!st){ st=document.createElement('style'); st.id='_prZoom'; document.head.appendChild(st); }
+    st.textContent='@media print{ #pageArea .doc:not(:has(.doc)){zoom:'+z+'!important;width:calc(100% / '+z+')!important;} }';
+  }catch(e){}
+}
+window._ofSetPrintZoom=_ofSetPrintZoom;
+function checkPrintOverflow(safePx){
+  safePx=+safePx||0;   // ver.20261209.03: 用紙の下端からこの分（px）を余白として残して判定する（0＝今までどおり）
   var area=document.getElementById('pageArea'); if(!area) return [];
   var pc=_printCssText();
   var ifr=document.createElement('iframe');
@@ -6984,7 +7017,10 @@ function checkPrintOverflow(){
         var h=cuts[i+1]-cuts[i]; if(h<2) continue;
         pageNo++;
         // 数行だけはみ出す場合だけ知らせる（ページの4分の1を超える長さは、もともと複数ページになる書類とみなす）
-        if(h>H+0.5 && (h-H)<=H*0.25) res.push({page:pageNo, overMm:Math.round((h-H)*25.4/96), overPx:Math.round(h-H)});
+        var HH=H-safePx;
+        // 余白つきで判定するときは、用紙と同じ高さに決めてあるページ（申請書・納付書など、高さ297mmの枠）は数えない
+        if(safePx && h>=H-2 && h<=H+2) continue;
+        if(h>HH+0.5 && (h-HH)<=H*0.25) res.push({page:pageNo, overMm:Math.round((h-HH)*25.4/96), overPx:Math.round(h-HH)});
       }
     });
   }catch(e){ console.warn('[printOverflow]', e); }
