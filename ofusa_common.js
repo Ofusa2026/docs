@@ -9470,6 +9470,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
     return [].slice.call(root.querySelectorAll('input[id],select[id],textarea[id]')).filter(function(el){
       if(el.type==='hidden'||el.type==='checkbox'||el.type==='radio'||el.type==='button'||el.type==='file'||el.disabled) return false;
       if(el.id==='caseSelect'||/Select$/.test(el.id)||/^sp_/.test(el.id)) return false;
+      if(el.dataset && el.dataset.optional==='1') return false;   // ver.20261210.01: 入れなくてよい欄（控除の目安など）は数えない
       return shown(el);
     });
   }
@@ -10950,4 +10951,80 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(addBtns, 600); }); else setTimeout(addBtns, 600);
   window.addEventListener('load', function(){ setTimeout(addBtns, 1500); });
   window._ofCtSpan=span; window._ofCtEndFor=endFor;   // 試験用
+})();
+
+
+/* ============================================================
+   ver.20261210.01: 控除の「目安」（※約5,000円）の欄（1-6号・重説）（__ofDeductNote）
+     実費の控除に「※約5,000円」のような目安を書く場所がなく、手で書類を直すか、消えていた。
+     ・1-6号：控除（食費・居住費・光熱費・その他①〜④）の［実費］の横に「目安」の欄。雇用条件にも保存される（deductXxxNote）
+     ・重説：控除（食費・居住費・光熱費・その他）の下に「目安」の欄。空なら雇用条件（1-6号で入れた目安）を使う
+     ・書類：「円）」のうしろに「※約5,000円」、訳の行に「*Sekitar 5.000 yen」（数字が読めないときは書いたまま）
+   ============================================================ */
+(function(){
+  var path=location.pathname;
+  var is16=/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(path), isJy=/(^|\/)juuyou(_[a-z]{2,})?\.html$/.test(path);
+  if(!is16 && !isJy) return;
+  if(window.__ofDeductNote) return; window.__ofDeductNote=true;
+  var BASES = is16 ? ['es_deductFood','es_deductHousing','es_deductUtility','es_deductOther1Amount','es_deductOther2Amount','es_deductOther3Amount','es_deductOther4Amount']
+                   : ['es_deductFood','es_deductHousing','es_deductUtility','es_deductOther1Amount'];
+  var FIN = {es_deductFood:'f_deductFood', es_deductHousing:'f_deductHousing', es_deductUtility:'f_deductUtility', es_deductOther1Amount:'f_deductOther1Amount'};   // 重説の入力欄
+  var ABOUT={id:'Sekitar',vi:'Khoảng',en:'Approx.',zh:'约',ko:'약',th:'ประมาณ',my:'ခန့်မှန်း',ne:'लगभग',km:'ប្រហែល',mn:'Ойролцоогоор',si:'ආසන්න වශයෙන්',tl:'Humigit-kumulang'};
+  var DOT={id:1,vi:1};   // 3けた区切りを「.」にする言語
+  function lang(){ try{ return (window._trDocLang && window._trDocLang()) || 'id'; }catch(e){ return 'id'; } }
+  function esc(t){ return String(t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function noteOf(base){
+    var el=document.getElementById(base+'Note'), v=el?String(el.value||'').trim():'';
+    if(!v && isJy){ try{ var es=window.__jyEs||{};
+      if(base==='es_deductOther1Amount'){   // 重説の(g)は、その他控除①〜④を「/」でまとめて1行に出すので、目安もまとめる
+        v=[1,2,3,4].map(function(n){ return String(es['deductOther'+n+'AmountNote']||'').trim(); }).filter(Boolean).join('/');
+      } else v=String(es[base.replace(/^es_/,'')+'Note']||'').trim(); }catch(e){} }
+    return v;
+  }
+  function jaNote(v){ return /^[※＊*]/.test(v) ? v : '※'+v; }
+  function loNote(v){ var parts=String(v).split('/'); if(parts.length>1) return '*'+parts.map(function(x){ return loNote1(x).replace(/^\*/,''); }).join(' / '); return loNote1(v); }
+  function loNote1(v){
+    var t=String(v).normalize('NFKC').replace(/^[※*]\s*/,'');
+    var m=t.match(/^(約|およそ)?\s*([0-9][0-9,]*)\s*円?\s*(程度|くらい|ほど)?$/);
+    if(!m) return '*'+v;
+    var n=String(parseInt(m[2].replace(/,/g,''),10)).replace(/\B(?=(\d{3})+(?!\d))/g, DOT[lang()]?'.':',');
+    return '*'+(ABOUT[lang()]||'Approx.')+' '+n+' yen';
+  }
+  function wrap(name, side){
+    var orig=window[name]; if(typeof orig!=='function' || orig.__ofNote) return false;
+    var w=function(base){
+      var r=orig.apply(this, arguments); var v=noteOf(base); if(!v) return r;
+      var t=esc(side==='ja'?jaNote(v):loNote(v));
+      if(is16){
+        if(r && /<\/span>\s*$/.test(r)) return r.replace(/<\/span>\s*$/, '&ensp;'+t+'</span>');
+        return '<span class="_ofDedNote" style="display:inline-block;width:0;white-space:nowrap;">&emsp;&emsp;&emsp;&emsp;'+t+'</span>';
+      }
+      return '<span class="_ofDedNote" style="white-space:nowrap;display:inline-block;">'+(r||'')+'&ensp;'+t+'</span>';
+    };
+    w.__ofNote=true; window[name]=w; return true;
+  }
+  function addInputs(){
+    BASES.forEach(function(base){
+      if(document.getElementById(base+'Note')) return;
+      var anchor = is16 ? document.getElementById(base) : document.getElementById(FIN[base]);
+      if(!anchor) return;
+      var fg=anchor.closest('.fg')||anchor.parentNode; if(!fg) return;
+      var inp=document.createElement('input'); inp.id=base+'Note'; inp.setAttribute('data-optional','1');
+      inp.placeholder='目安（例：約5,000円）※書類の「円）」のうしろに出ます';
+      inp.style.cssText='margin-top:3px;font-size:11px;padding:3px 6px;';
+      inp.addEventListener('input', function(){ try{ p(); }catch(e){} });
+      if(is16) fg.appendChild(inp);
+      else{ var box=document.createElement('div'); box.className='fg'; box.style.marginTop='-4px'; var lb=document.createElement('label'); lb.textContent='目安（任意）'; lb.style.fontSize='10.5px'; box.appendChild(lb); box.appendChild(inp); fg.parentNode.insertBefore(box, fg.nextSibling); }
+    });
+  }
+  function setup(){
+    try{
+      addInputs();
+      var ok = is16 ? (wrap('_jSuf','ja') | wrap('_jSufE','lo')) : (wrap('_jSufJa','ja') | wrap('_jSufLo','lo'));
+      if(ok){ try{ p(); }catch(e){} }
+    }catch(e){ console.warn('[控除の目安]', e); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(setup, 50); }); else setTimeout(setup, 50);
+  window.addEventListener('load', function(){ setTimeout(setup, 300); });
+  window._ofDedNoteLo=loNote;   // 試験用
 })();
