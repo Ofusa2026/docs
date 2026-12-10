@@ -10975,10 +10975,11 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   function esc(t){ return String(t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function noteOf(base){
     var el=document.getElementById(base+'Note'), v=el?String(el.value||'').trim():'';
-    if(!v && isJy){ try{ var es=window.__jyEs||{};
-      if(base==='es_deductOther1Amount'){   // 重説の(g)は、その他控除①〜④を「/」でまとめて1行に出すので、目安もまとめる
-        v=[1,2,3,4].map(function(n){ return String(es['deductOther'+n+'AmountNote']||'').trim(); }).filter(Boolean).join('/');
-      } else v=String(es[base.replace(/^es_/,'')+'Note']||'').trim(); }catch(e){} }
+    if(isJy){ try{ var es=window.__jyEs||{};
+      if(base==='es_deductOther1Amount'){   // 重説の(g)は、その他控除①〜④を「/」でまとめて1行に出すので、目安もまとめる（重説で書き換えたときはそれを使う）
+        var e1=String(es.deductOther1AmountNote||'').trim();
+        if(!v || v===e1){ var m=[1,2,3,4].map(function(n){ return String(es['deductOther'+n+'AmountNote']||'').trim(); }).filter(Boolean).join('/'); if(m) v=m; }
+      } else if(!v) v=String(es[base.replace(/^es_/,'')+'Note']||'').trim(); }catch(e){} }
     return v;
   }
   function jaNote(v){ return /^[※＊*]/.test(v) ? v : '※'+v; }
@@ -10990,18 +10991,52 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
     var n=String(parseInt(m[2].replace(/,/g,''),10)).replace(/\B(?=(\d{3})+(?!\d))/g, DOT[lang()]?'.':',');
     return '*'+(ABOUT[lang()]||'Approx.')+' '+n+' yen';
   }
+  // ver.20261210.02: 実費で金額が空のときは、金額の所に「実費」（訳の行は各言語の「実費」）を入れ、うしろの「（実費）」は出さない
+  //   書類は「（約　実費　円）※約5,000円」の形になる（会社の雇用条件書と同じ形）
+  function isJ(base){ try{ if(is16) return typeof window._isJippi==='function' && !!window._isJippi(base); return typeof window._jpJ==='function' && !!window._jpJ(base); }catch(e){ return false; } }
+  function amtEmpty(base){ var e=document.getElementById(is16?base:FIN[base]); return !e || !String(e.value||'').trim(); }
+  function slot(base){ return isJ(base) && amtEmpty(base); }
+  var ORIG={};
+  function jWordLo(base){   // 訳の行の「実費」の言葉（元の「（biaya aktual）」から取り出す）
+    try{ var f=ORIG[is16?'_jSufE':'_jSufLo']; var t=f?String(f(base)||''):''; t=t.replace(/<[^>]+>/g,'').replace(/&[a-z]+;/g,' ').replace(/[\s　]+/g,' ').trim().replace(/^[（(]\s*/,'').replace(/\s*[）)]$/,''); return t||'actual cost'; }catch(e){ return 'actual cost'; }
+  }
   function wrap(name, side){
     var orig=window[name]; if(typeof orig!=='function' || orig.__ofNote) return false;
+    ORIG[name]=orig;
     var w=function(base){
-      var r=orig.apply(this, arguments); var v=noteOf(base); if(!v) return r;
+      var r=orig.apply(this, arguments);
+      if(slot(base)) r='';   // 「実費」は金額の所に出すので、うしろの（実費）は出さない
+      var v=noteOf(base); if(!v) return r;
       var t=esc(side==='ja'?jaNote(v):loNote(v));
       if(is16){
-        if(r && /<\/span>\s*$/.test(r)) return r.replace(/<\/span>\s*$/, '&ensp;'+t+'</span>');
-        return '<span class="_ofDedNote" style="display:inline-block;width:0;white-space:nowrap;">&emsp;&emsp;&emsp;&emsp;'+t+'</span>';
+        if(r && /<\/span>\s*$/.test(r)) return r.replace(/^<span /, '<span class="_ofDedNote" ').replace(/(&emsp;){4}/, '&emsp;&emsp;').replace(/<\/span>\s*$/, '&ensp;'+t+'</span>');   // 目安があるときは「円」との間を少しつめる
+        return '<span class="_ofDedNote" style="display:inline-block;width:0;white-space:nowrap;">&ensp;'+t+'</span>';
       }
       return '<span class="_ofDedNote" style="white-space:nowrap;display:inline-block;">'+(r||'')+'&ensp;'+t+'</span>';
     };
     w.__ofNote=true; window[name]=w; return true;
+  }
+  function wrapAmt(name, side){   // 1-6号：金額の所（_jAmt＝日本語の行／_jT＝訳の行）
+    var orig=window[name]; if(typeof orig!=='function' || orig.__ofNote) return false;
+    var w=function(base){
+      if(slot(base)) return '<span class="f" data-bind="'+base+'">'+esc(side==='ja'?'実費':jWordLo(base))+'</span>';
+      return orig.apply(this, arguments);
+    };
+    w.__ofNote=true; window[name]=w; return true;
+  }
+  function patchJy(){   // 重説：金額は共通の ff で出していて差し替えられないので、書いたあとで金額の所を「実費」にする
+    if(!isJy) return;
+    try{
+      BASES.forEach(function(base){
+        if(!slot(base)) return;
+        var fid=FIN[base], lo=null;
+        document.querySelectorAll('#pageArea [data-bind="'+fid+'"]').forEach(function(sp){
+          var td=sp.closest('td'); var ja=!!(td && td.classList.contains('ja'));
+          var want=ja?'実費':(lo||(lo=jWordLo(base)));
+          if(sp.textContent!==want){ sp.textContent=want; sp.style.cssText=''; }
+        });
+      });
+    }catch(e){}
   }
   function addInputs(){
     BASES.forEach(function(base){
@@ -11020,11 +11055,33 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   function setup(){
     try{
       addInputs();
-      var ok = is16 ? (wrap('_jSuf','ja') | wrap('_jSufE','lo')) : (wrap('_jSufJa','ja') | wrap('_jSufLo','lo'));
+      var ok = is16 ? (wrap('_jSuf','ja') | wrap('_jSufE','lo') | wrapAmt('_jAmt','ja') | wrapAmt('_jT','lo')) : (wrap('_jSufJa','ja') | wrap('_jSufLo','lo'));
       if(ok){ try{ p(); }catch(e){} }
     }catch(e){ console.warn('[控除の目安]', e); }
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(setup, 50); }); else setTimeout(setup, 50);
-  window.addEventListener('load', function(){ setTimeout(setup, 300); });
-  window._ofDedNoteLo=loNote;   // 試験用
+  // 1-6号は「円」の右に幅0の枠で出すので、長い言語だと用紙の右端からはみ出すことがある → はみ出すときだけ、その行の文字を小さくして収める（最小60%）
+  function fitNotes(){
+    if(!is16) return;
+    try{
+      document.querySelectorAll('#pageArea ._ofDedNote').forEach(function(sp){
+        sp.style.fontSize='';
+        var doc=sp.closest('.doc'); if(!doc) return;
+        var dr=doc.getBoundingClientRect(); if(!dr.width) return;
+        var pr=parseFloat(getComputedStyle(doc).paddingRight)||0;
+        var z=dr.width/(doc.offsetWidth||dr.width);          // 画面の拡大縮小（zoom）の分
+        var limit=dr.right-pr*z*0.6, r=sp.getBoundingClientRect(), w=sp.scrollWidth*z;
+        if(w>0 && r.left+w>limit){ var k=Math.max(0.6,(limit-r.left)/w); sp.style.fontSize=(Math.floor(k*100)/100)+'em'; }
+      });
+    }catch(e){}
+  }
+  var _fitT=null;
+  function watch(){
+    var pa=document.getElementById('pageArea'); if(!pa || pa.__ofDedObs) return; pa.__ofDedObs=true;
+    try{ new MutationObserver(function(){ if(_fitT) return; _fitT=setTimeout(function(){ _fitT=null; patchJy(); fitNotes(); }, 40); }).observe(pa,{childList:true,subtree:true}); }catch(e){}
+    patchJy(); fitNotes();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(setup, 50); setTimeout(watch, 80); }); else { setTimeout(setup, 50); setTimeout(watch, 80); }
+  window.addEventListener('load', function(){ setTimeout(setup, 300); setTimeout(watch, 350); });
+  window.addEventListener('beforeprint', function(){ patchJy(); fitNotes(); });
+  window._ofDedNoteLo=loNote; window._ofDedNoteFit=fitNotes;   // 試験用
 })();
