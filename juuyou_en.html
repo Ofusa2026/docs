@@ -49,7 +49,7 @@ input.chk-box:checked::after{content:'';position:absolute;left:3px;top:0px;width
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 様式第２（第３条関係）雇用契約に係る重要事項事前説明書（英語）</div>
-    <div class="ver">ver.20261207.10</div>
+    <div class="ver">ver.20261211.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -174,8 +174,9 @@ input.chk-box:checked::after{content:'';position:absolute;left:3px;top:0px;width
       <div class="fg"><label>昇給時期（日）</label><input id="f_raiseTime" oninput="p()"></div>
       <div class="fg"><label>Pay raise timing (en)</label><input id="f_raiseTimeEn" oninput="p()"></div>
     </div>
-    <div class="fs"><div class="fs-title">９．安全衛生教育・技能の習得（補正のときだけ）</div>
-      <div class="fg"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="f_sec9Edit" onchange="_jySec9Toggle()" style="width:auto;margin:0;">本文を書き換える（補正のときだけ✓）</label></div>
+    <div class="fs"><div class="fs-title">９．安全衛生教育・技能の習得</div>
+      <div class="fg"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="f_sec9Edit" onchange="_jySec9Toggle()" style="width:auto;margin:0;">本文を書き換える（この案件だけ）</label></div>
+      <div style="font-size:11px;color:#64748b;line-height:1.5;margin:-2px 0 4px;">書類の「９．」の文（黄色）を押しても、ここで書き換えられます。</div>
       <input type="hidden" id="f_sec9Case"><div id="sec9Note" style="display:none;font-size:11px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:3px 8px;margin:2px 0 4px;"></div>
       <div class="fg" data-sec9="1" style="display:none"><label>本文（日）</label><textarea id="f_sec9Text" rows="7" oninput="p()"></textarea></div>
       <div class="fg" data-sec9="1" style="display:none"><label>本文（訳）</label><textarea id="f_sec9TextEn" rows="7" oninput="p()"></textarea></div>
@@ -228,13 +229,45 @@ function _jySec9Apply(w){
   var cb=document.getElementById('f_sec9Edit'), on=!!(cb && cb.checked), bc=String((document.getElementById('f_sec9Case')||{}).value||'').trim(), cur=_jySec9Cur(), other=on && bc && cur && bc!==cur;
   document.querySelectorAll('.fp [data-sec9]').forEach(function(g){ g.style.display=on?'':'none'; });
   var nt=document.getElementById('sec9Note'); if(nt){ nt.style.display=other?'':'none'; nt.textContent=other?('この書き換えは別の案件（'+bc+'）の補正用です。この案件の書類には出していません（ふだんの文のまま）。'):''; }
-  if(!on || other) return;
   var R=_jySec9Rows(w); if(!R) return;
   var es=function(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); };
+  var use=on && !other;
   var tj=String((document.getElementById('f_sec9Text')||{}).value||''), tt=String((document.getElementById('f_sec9TextEn')||{}).value||'');
-  if(R.ja && tj.trim()) R.ja.innerHTML=es(tj.trim());
-  if(R.tr && tt.trim()) R.tr.innerHTML=es(tt.trim());
+  if(R.ja && use && tj.trim()) R.ja.innerHTML=es(tj.trim());
+  if(R.tr && use && tt.trim()) R.tr.innerHTML=es(tt.trim());
+  /* ver.20261211.01: 9. の本文は書き換えていなくても、ほかの欄と同じく画面で黄色にして、押すと左の欄で書き換えられるようにする（印刷には色は出ない）。
+     data-bind は付けない＝ 直接編集のあとや呼び戻した書類で、空の欄の目印（sec9Text）に置き換わって本文が消えないように。押したときの動きは下のクリックで */
+  [[R.ja,'f_sec9Text'],[R.tr,'f_sec9TextEn']].forEach(function(x){
+    var el=x[0]; if(!el || el.querySelector('span.f[data-sec9b]')) return;
+    el.innerHTML='<span class="f" data-sec9b="'+x[1]+'">'+el.innerHTML+'</span>';
+  });
 }
+/* ver.20261211.01: 書類の 9. の文（黄色）を押したとき。✓が無ければ付けて（今の文が左の欄に入る）、左の欄へ飛ぶ。
+   別の案件の書き換えが入っているときは、そのことを知らせて✓のところへ（この案件に移すのは✓を付け直したとき） */
+document.addEventListener('click',function(e){
+  if(window._redMode) return;
+  if(typeof _editMode!=='undefined' && _editMode) return;
+  var t=e.target, el=(t&&t.closest)?t.closest('.f[data-sec9b]'):null; if(!el) return;
+  var cb=document.getElementById('f_sec9Edit'); if(!cb) return;
+  var bc=String((document.getElementById('f_sec9Case')||{}).value||'').trim(), cur=_jySec9Cur();
+  if(cb.checked && bc && cur && bc!==cur){
+    if(typeof showToast==='function') showToast('9. の本文には別の案件（'+bc+'）の書き換えが入っています。この案件で書き換えるときは、左の✓をいったん外して付け直してください。');
+    try{ cb.scrollIntoView({behavior:'smooth',block:'center'}); }catch(_e){}
+    return;
+  }
+  var id=el.getAttribute('data-sec9b');
+  if(!cb.checked){ cb.checked=true; _jySec9Toggle(); }
+  var inp=document.getElementById(id); if(!inp) return;
+  try{ inp.scrollIntoView({behavior:'smooth',block:'center'}); }catch(_e){}
+  try{ inp.focus({preventScroll:true}); }catch(_e){ try{ inp.focus(); }catch(_e2){} }
+  var prev=inp.style.boxShadow; inp.style.transition='box-shadow .2s'; inp.style.boxShadow='0 0 0 2px #4a90d9';
+  setTimeout(function(){ inp.style.boxShadow=prev; },1200);
+},true);
+(function(){ try{ var st=document.createElement('style');
+  st.textContent='.f[data-sec9b]{cursor:pointer;}.f[data-sec9b]:hover{outline:1px dashed rgba(74,144,217,.6);}'
+    +'body.doc-editing .f[data-sec9b]{cursor:text;}body.doc-editing .f[data-sec9b]:hover{outline:none;}'
+    +'body.blank-mode #pageArea .f[data-sec9b]{background:transparent !important;}';   /* 空欄チェックのときは黄色にしない（空欄ではないので） */
+  (document.head||document.documentElement).appendChild(st); }catch(_e){} })();
 function _jySec9Toggle(){
   var cb=document.getElementById('f_sec9Edit'), on=!!(cb && cb.checked);
   var fc=document.getElementById('f_sec9Case'); if(fc){ fc.value=on?_jySec9Cur():''; }
