@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261211.02</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261211.03</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -595,8 +595,8 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <script>
 // ver.20260819.08: iframe内書類HTMLのグローバルキャッシュバスター
 //   index.htmlをリロードする度に変わり、案件変更や書類切替で毎回新しい版を要求
-window.__DOCS_CACHE_BUSTER__ = '2612111300';
-window.__DOCS_CACHE_BUSTER__ = '2612111300';
+window.__DOCS_CACHE_BUSTER__ = '2612111440';
+window.__DOCS_CACHE_BUSTER__ = '2612111440';
 // idx系グローバル変数を前置宣言（TDZ回避）
 // ※元の let 宣言は後段のidxInit周辺で行われるが、open_doc('1_4')がそれより先に
 //   実行されて idxSelectedCase / idxAllCases を参照するため、ここで var 宣言しておく
@@ -2248,6 +2248,16 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261211.03',
+    date: '2026-12-11',
+    notify: true,
+    items: [
+      '🌙 1-6号：始業・終業や交代制シフトに<b>「翌09:00」</b>と入れたとき、訳の行が「翌09:00」と日本語のままでした。今日から訳の行は<b>「09:00 (keesokan harinya)」</b>のように各言語の「翌日」で出ます（日本語の行はそのまま）',
+      '🌙 1-6号：終業が「翌09:00」のような夜勤のシフトも、「夜勤なので定期健康診断は6か月以内ごとに1回」の知らせが出るようにしました（前は「翌」が付いた時刻を読めず、知らせが出ませんでした）',
+      '💴 重説：8.昇給額の訳が日本語（1,000円以上）のままでした。今日から「1.000 yen atau lebih」のように各言語で入ります（訳を手で直したときはそのまま）'
+    ]
+  },
   {
     version: 'ver.20261211.02',
     date: '2026-12-11',

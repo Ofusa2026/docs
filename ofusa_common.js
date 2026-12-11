@@ -5905,7 +5905,7 @@ function _p16NightSpans(){
   var out=[];
   try{
     var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
-    var tm=function(x){ x=String(x||'').normalize('NFKC').replace(/\s/g,''); var m=x.match(/^(\d{1,2})(?:[:：時](\d{1,2})?分?)?$/); if(!m) return null; var h=+m[1], mi=+(m[2]||0); if(h>48||mi>59) return null; return h*60+mi; };
+    var tm=function(x){ x=String(x||'').normalize('NFKC').replace(/\s/g,''); var nx=/^翌/.test(x); x=x.replace(/^翌/,''); var m=x.match(/^(\d{1,2})(?:[:：時](\d{1,2})?分?)?$/); if(!m) return null; var h=+m[1], mi=+(m[2]||0); if(h>48||mi>59) return null; return h*60+mi+(nx?1440:0); };   // ver.20261211.03: 「翌09:00」も読む（前は読めず、夜勤なのに知らせが出なかった）
     var chk=function(a,b,lbl){ var s=tm(a), e=tm(b); if(s==null||e==null||s===e) return; if(e<s) e+=1440;
       var hit=[[0,300],[1320,1740],[2760,2880]].some(function(r){ return s<r[1] && e>r[0]; }); if(hit) out.push(lbl+' '+a+'〜'+b); };
     chk(g('es_startTime'), g('es_endTime'), '始業・終業');
@@ -11084,4 +11084,99 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   window.addEventListener('load', function(){ setTimeout(setup, 300); setTimeout(watch, 350); });
   window.addEventListener('beforeprint', function(){ patchJy(); fitNotes(); });
   window._ofDedNoteLo=loNote; window._ofDedNoteFit=fitNotes;   // 試験用
+})();
+
+/* ============================================================
+   ver.20261211.03: 1-6号 交代制シフト・始業終業の「翌」を訳の行で各言語にする（__ofNextDayTr）
+     終業に「翌09:00」と入れると、訳の行にも「翌09:00」と日本語のまま出ていた（case_1796687051071）。
+     訳の行（class="id" の中）の時刻だけ、「09:00 (keesokan harinya)」のように各言語の「翌日」にする。日本語の行はそのまま。
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofNextDayTr) return; window.__ofNextDayTr=true;
+  var W={id:'keesokan harinya',en:'next day',vi:'hôm sau',zh:'次日',ko:'익일',th:'วันถัดไป',my:'နောက်နေ့',ne:'भोलिपल्ट',km:'ថ្ងៃបន្ទាប់',mn:'дараа өдөр',si:'පසුදින',tl:'kinabukasan'};
+  var PRE={zh:1,ko:1};   // 「次日09:00」のように前に付ける言語
+  var RE=/^es_(shift\d+(Start|End)|startTime|endTime)$/;
+  function lang(){ try{ return (window._trDocLang && window._trDocLang()) || 'id'; }catch(e){ return 'id'; } }
+  function conv(t){
+    var m=String(t).match(/^\s*翌\s*(.*)$/); if(!m) return null;
+    var L=lang(), w=W[L]||W.en, tm=m[1].trim();
+    return PRE[L] ? (w+tm) : (tm+' ('+w+')');
+  }
+  function fix(){
+    try{
+      document.querySelectorAll('#pageArea [data-bind]').forEach(function(el){
+        if(!RE.test(el.getAttribute('data-bind')||'') || !el.closest('.id')) return;
+        if(el.children.length) return;
+        var c=conv(el.textContent); if(c!=null && el.textContent!==c) el.textContent=c;
+      });
+    }catch(e){}
+  }
+  var t=null;
+  function watch(){
+    var pa=document.getElementById('pageArea'); if(!pa || pa.__ofNdObs) return; pa.__ofNdObs=true;
+    try{ new MutationObserver(function(){ if(t) return; t=setTimeout(function(){ t=null; fix(); }, 40); }).observe(pa,{childList:true,subtree:true,characterData:true}); }catch(e){}
+    fix();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(watch, 100); }); else setTimeout(watch, 100);
+  window.addEventListener('load', function(){ setTimeout(watch, 400); });
+  window.addEventListener('beforeprint', fix);
+  window._ofNextDayConv=conv;   // 試験用
+})();
+
+
+/* ============================================================
+   ver.20261211.03: 重説 8.昇給額の訳（__ofRaiseAmtTr）
+     昇給額は案シスの昇給条件の文から「1,000円以上」のように取り出しているが、訳の欄は空のままで、訳の行に日本語が出ていた
+     （数字の欄は自動翻訳の対象外のため）。「○○円（以上）」の形なら各言語の決まった言い方で訳の欄に入れる。
+     訳の欄を手で直したときは触らない（自動で入れた値のときだけ、日本語に合わせて入れ直す）。
+   ============================================================ */
+(function(){
+  if(!/(^|\/)juuyou(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofRaiseAmtTr) return; window.__ofRaiseAmtTr=true;
+  var T={ // [以上あり, なし, 月あたり（以上あり）, 範囲]  {n}=金額 {a}{b}=範囲
+    id:['{n} yen atau lebih','{n} yen','{n} yen atau lebih per bulan','{a}–{b} yen'],
+    en:['{n} yen or more','{n} yen','{n} yen or more per month','{a}–{b} yen'],
+    vi:['từ {n} yên trở lên','{n} yên','từ {n} yên trở lên mỗi tháng','{a}–{b} yên'],
+    zh:['{n}日元以上','{n}日元','每月{n}日元以上','{a}～{b}日元'],
+    ko:['{n}엔 이상','{n}엔','월 {n}엔 이상','{a}~{b}엔'],
+    th:['{n} เยนขึ้นไป','{n} เยน','{n} เยนขึ้นไปต่อเดือน','{a}–{b} เยน'],
+    my:['ယန်း {n} နှင့်အထက်','ယန်း {n}','တစ်လလျှင် ယန်း {n} နှင့်အထက်','ယန်း {a}–{b}'],
+    ne:['{n} येन वा सोभन्दा बढी','{n} येन','प्रति महिना {n} येन वा सोभन्दा बढी','{a}–{b} येन'],
+    km:['{n} យ៉េន ឬច្រើនជាងនេះ','{n} យ៉េន','{n} យ៉េន ឬច្រើនជាងនេះ ក្នុងមួយខែ','{a}–{b} យ៉េន'],
+    mn:['{n} иенээс дээш','{n} иен','сард {n} иенээс дээш','{a}–{b} иен'],
+    si:['යෙන් {n} හෝ ඊට වැඩි','යෙන් {n}','මසකට යෙන් {n} හෝ ඊට වැඩි','යෙන් {a}–{b}'],
+    tl:['{n} yen o higit pa','{n} yen','{n} yen o higit pa bawat buwan','{a}–{b} yen']
+  };
+  var DOT={id:1,vi:1};
+  function lang(){ try{ return (window._trDocLang && window._trDocLang()) || 'en'; }catch(e){ return 'en'; } }
+  function fmt(x,L){ return String(parseInt(String(x).replace(/,/g,''),10)).replace(/\B(?=(\d{3})+(?!\d))/g, DOT[L]?'.':','); }
+  function tr(ja){
+    var t=String(ja||'').normalize('NFKC').replace(/\s/g,'').replace(/^昇給額/,'').replace(/円[〜~]UP$/i,'円以上'), L=lang(), d=T[L]||T.en;
+    // 「1,000円以上」「1,000円以上昇給(する)」「1,000円以上/月」「月額1,000円以上」「月額2000円の昇給」
+    var m=t.match(/^(月額|月給)?([0-9][0-9,]*)円(以上)?(?:の)?(?:昇給(?:する)?|UP)?([/／]月)?$/);
+    if(m){ var mon=!!(m[1]||m[4]); return (m[3]?(mon?d[2]:d[0]):d[1]).replace('{n}', fmt(m[2],L)); }
+    // 「1,000円〜10,000円(程度)(昇給する)」
+    m=t.match(/^(?:月額)?([0-9][0-9,]*)円?[〜~\-–ー]([0-9][0-9,]*)円(?:程度)?(?:昇給(?:する)?)?$/);
+    if(m) return d[3].replace('{a}', fmt(m[1],L)).replace('{b}', fmt(m[2],L));
+    return '';   // 「基本給の1〜3%」などは訳さない（手入力）
+  }
+  function fill(){
+    try{
+      var ja=document.getElementById('f_raiseAmount'), en=document.getElementById('f_raiseAmountEn'); if(!ja||!en) return;
+      var want=tr(ja.value); if(!want) return;
+      var cur=String(en.value||'').trim();
+      if(cur && en.dataset.raTr!=='1' && cur!==String(ja.value||'').trim()) return;   // 手で入れた訳は触らない（日本語のまま写っている物は直す）
+      if(cur===want) return;
+      en.value=want; en.dataset.raTr='1'; en.setAttribute('data-autofill','1');
+      try{ if(typeof p==='function') p(); }catch(e){}
+    }catch(e){}
+  }
+  document.addEventListener('input', function(e){ var t=e.target; if(!t) return; if(t.id==='f_raiseAmountEn' && e.isTrusted){ delete t.dataset.raTr; return; } if(t.id==='f_raiseAmount') setTimeout(fill, 300); }, true);
+  var tmr=null;
+  function watch(){ var pa=document.getElementById('pageArea'); if(!pa || pa.__ofRaObs) return; pa.__ofRaObs=true;
+    try{ new MutationObserver(function(){ if(tmr) return; tmr=setTimeout(function(){ tmr=null; fill(); }, 120); }).observe(pa,{childList:true}); }catch(e){} fill(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(watch, 150); }); else setTimeout(watch, 150);
+  window.addEventListener('load', function(){ setTimeout(watch, 500); });
+  window._ofRaiseAmtTr=tr;   // 試験用
 })();
