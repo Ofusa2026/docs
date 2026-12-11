@@ -5823,7 +5823,8 @@ function _p16AutoCalcHourly(force){
 }
 window._p16AutoCalcHourly=_p16AutoCalcHourly;
 /* ver.20261117.12: 書類を開いたとき、案シスに入っている換算時給が計算（〔月給＋割増の計算に入れる手当〕÷月の所定労働時間）と違えば、計算し直す。
-   これまでは案シスの値（古い月給や時間で出したもの）をそのまま使っていて、多くの書類で手で直していた。直したときは知らせる。この画面で手で入れたら変えない */
+   これまでは案シスの値（古い月給や時間で出したもの）をそのまま使っていて、多くの書類で手で直していた。直したときは知らせる。この画面で手で入れたら変えない
+   ver.20261211.04: 書きかえるのはやめ、空のときに入れるだけ・ちがうときは黄色で知らせるだけにした */
 function _p16HourlyOnLoad(){
   try{
     var e=document.getElementById('es_calcHourly'); if(!e) return;
@@ -5833,10 +5834,11 @@ function _p16HourlyOnLoad(){
     var cur=_mw16_num('es_calcHourly');
     if(!cur){ _p16AutoCalcHourly(false); return; }
     if(cur===v || Math.abs(cur-_p16CalcHourlyExact())<1) return;   // 1円未満の差（切り捨て・四捨五入のちがい）はそのまま
-    var s=v.toLocaleString('ja-JP'), was=e.value;
-    e.value=s; e.dataset.autofill='1'; e.dispatchEvent(new Event('input',{bubbles:true}));
-    e.style.background='#fef3c7'; e.title='案シスの値 '+was+' 円を、計算し直しました';
-    if(!window._docCheckMode && typeof showToast==='function') showToast('🧮 換算時給を計算し直しました：'+was+'円 → '+s+'円（月給＋手当 ÷ 月の所定労働時間）', 6000);
+    // ver.20261211.04: 開いたときは書きかえない（最後に入れて保存した数字を残す）。計算とちがうときは黄色で知らせるだけ。
+    //   固定残業代が月給に入っている会社（HUGEなど）で、正しい値（固定残業代を引いた時給）を毎回まちがった値に戻していたため。
+    //   直したいときは、チェックの「計算の値にする」ボタンか、月給・手当・時間を入れ直す（入れ直したときは今までどおり自動で計算する）
+    var s=v.toLocaleString('ja-JP');
+    e.style.background='#fef3c7'; e.title='計算（月給＋手当 ÷ 月の所定労働時間）では '+s+' 円です。固定残業代が月給に入っている場合などは、このままでかまいません';
   }catch(err){}
 }
 window._p16HourlyOnLoad=_p16HourlyOnLoad;
