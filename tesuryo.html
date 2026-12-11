@@ -29,7 +29,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 手数料納付書（別記第84号様式）</div>
-    <div class="ver">ver.20261208.13</div>
+    <div class="ver">ver.20261211.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -61,6 +61,10 @@
       <div class="fg"><label>納付者氏名（申請人名）</label><input id="f_applicant" oninput="p()"></div>
     </div>
     <!-- ver.20261208.13: 丸を付ける番号・金額の欄は外した（どちらも印字しない＝空欄のまま出す） -->
+    <!-- ver.20261211.02: 金額の欄だけ戻した。保存はしない（idを付けないのでDB保存に入らず、開き直すと空に戻る） -->
+    <div class="fs"><div class="fs-title">金額（入れたときだけ印字・保存はされません）</div>
+      <div class="fg"><label>金額（円・数字だけ。まとめて作成のときは全員に同じ金額）</label><input data-ts="amount" inputmode="numeric" oninput="p()" placeholder="空欄なら印字しません" autocomplete="off"></div>
+    </div>
   </div>
 </div>
 <div class="pp">
@@ -71,7 +75,7 @@
   <div id="pageArea"></div>
 </div>
 </div>
-<script src="ofusa_common.js?v=2612101820"></script>
+<script src="ofusa_common.js?v=2612111300"></script>
 <script>
 // ===== 手数料納付書（別記第八十四号様式）=====
 //   公式のPDF（入管庁 930002849.pdf）の文字と枠の位置を測り、ミリ単位で同じ場所に置いている
@@ -98,7 +102,9 @@ function tsFit(text, base, per, maxMm){   // 長い文字は、欄に収まる�
 // 1人ぶん（1枚）の納付書。bind=true のときは、左の入力欄とつながる（1件ずつ作るとき）
 function tsPageHtml(no, nm, bind, pn){
   // ver.20261208.13: 1〜9の丸と金額は印字しない（欄も外した）。前に保存した値（会社ごとに残っている f_kind / f_amount）が戻ってきても出さない
-  const kind='', amt='';
+  const kind='';
+  // ver.20261211.02: 金額は左の欄（保存しない）に入れたときだけ印字する
+  const _ae=document.querySelector('[data-ts="amount"]'); const amt=tsComma(_ae?_ae.value:'');
   no=String(no||''); nm=String(nm||'');
   const fb=function(id,txt){ return bind?('<span class="f" data-bind="'+id+'">'+esc(txt)+'</span>'):esc(txt); };
   const J=-0.3, E=-0.5;   // 文字の上端 → 行の上端 の補正（日本語／英語）
@@ -144,7 +150,7 @@ function tsPageHtml(no, nm, bind, pn){
   h+=tsA(23.0,91.5+E,'e','To')+tsA(31.6,91.5+E,'e','the Minister of Justice')+tsA(31.6,95.7+E,'e','the Commissioner of the Immigration Services Agency');
   // --- 金額（ふだんは空欄）---
   h+=tsA(92.0,103.7+J,'j','金')+tsA(131.1,103.7+J,'j','円')+tsA(137.1,103.7+J,'j','也')+tsA(144.6,103.7+J,'j','（￥')+tsA(173.4,103.7+J,'j','）');
-  if(amt){ h+='<span class="a j" style="right:'+(210-129.5)+'mm;top:'+(103.7+J)+'mm;"><span class="f" data-bind="f_amount">'+esc(amt)+'</span></span>'
+  if(amt){ h+='<span class="a j" style="right:'+(210-129.5)+'mm;top:'+(103.7+J)+'mm;">'+esc(amt)+'</span>'
             +'<span class="a j" style="right:'+(210-173.0)+'mm;top:'+(103.7+J)+'mm;">'+esc(amt)+'</span>'; }
   h+=tsA(92.1,112.5+E,'e','Yen');
   // --- 条文 ---
