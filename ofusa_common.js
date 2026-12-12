@@ -3540,6 +3540,7 @@ const MONEY_FIELD_PATTERNS = [
   /^(es_|f_)?deduct/i,
   // 手当
   /allowance\d*Amount(En)?$/i,
+  /^(es_)?a\d+Amt(En)?$/,   // ver.20261212.01: 1-6号の手当（a）〜（f）の金額。50500 → 50,500（文字の入った「1回7,000円」などはそのまま）
   /fixedOT?Amount(En)?$/i,
   // 日本人比較報酬
   /jpCompSalary(En)?$/i,
