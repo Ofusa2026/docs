@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261209.02</div>
+    <div class="ver">ver.20261212.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -580,7 +580,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612121950"></script>
+<script src="ofusa_common.js?v=2612122010"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -1956,7 +1956,7 @@ function collectFormValues(){
       if(am){
         const n=am[1], part=am[2];
         const partMap={Name:'Name',NameEn:'NameEn',Amt:'Amt',AmtEn:'AmtEn',Calc:'Cond',CalcEn:'CondEn'};
-        data['allowance'+n+(partMap[part]||part)] = el.value.trim();
+        let _av=el.value.trim(); if(/^Amt/.test(part) && /^\d{1,3}(,\d{3})+$/.test(_av)){ const _ld=(window._empLoadedSet||{})['allowance'+n+part]; _av=(_ld!=null && String(_ld).replace(/,/g,'').trim()===_av.replace(/,/g,'')) ? String(_ld).trim() : _av.replace(/,/g,''); }   /* ver.20261212.02: 「,」は Saysay の表示だけ。案シスには入っていたときの形（なければ「,」なし）で保存 */ data['allowance'+n+(partMap[part]||part)] = _av;
         return;
       }
       const dbKey = formKeyToDb(formKey);
