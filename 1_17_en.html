@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261204.16</div>
+    <div class="ver">ver.20261214.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -696,7 +696,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div id="pageArea"></div>
 </div>
 </div>
-<script src="ofusa_common.js?v=2612122100"></script>
+<script src="ofusa_common.js?v=2612141515"></script>
 <script>
 
 /* ver.20261020.06: 本文チェックボックスの既定値と、利用者が変えた状態の保持。
@@ -1237,16 +1237,16 @@ function _p17ApplyOffice(so, off, _s){
 function _p17BessiData(){
   /* ver.20261105.13: 別紙は必ず作る。名簿が無いときも、分かる人を1名でも載せる。
      支援担当者：①別紙の名簿 → ②支援責任者（担当者を兼ねる人として1名）
-     通訳者　　：①別紙の名簿（この言語） → ②O-Linkヒアリングの通訳者欄（この言語。「別紙参照（…）」のカッコ内の名前も拾う） */
+     通訳者　　：①別紙の名簿（全員。ver.20261214.01） → ②O-Linkヒアリングの通訳者欄（この言語。「別紙参照（…）」のカッコ内の名前も拾う） */
   var att = window._p17Att || {};
   var g = function(id){ var e=document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
   var bad = function(x){ x=String(x||'').trim(); return !x || /^(別紙参照|記載なし|（記載なし）|なし|無|－|-)$/.test(x); };
   var ok = function(o){ return o && typeof o==='object' && !bad(o.name); };
   var staff = (Array.isArray(att.support_staff) ? att.support_staff : []).filter(ok);
-  var interp = (Array.isArray(att.interpreters) ? att.interpreters : []).filter(ok).filter(function(o){
-    var c = Array.isArray(o.language_codes) ? o.language_codes : [];
-    return c.indexOf(P17_LANG) >= 0;
-  });
+  var interp = (Array.isArray(att.interpreters) ? att.interpreters : []).filter(ok);   // ver.20261214.01: 通訳者名簿は、言語に関係なく登録されている全員を載せる
+  /* 以前はこの書類の言語（P17_LANG）にチェックがある人だけを載せていた。言語で絞るのに戻すときは、上の行に
+     .filter(function(o){ var c=Array.isArray(o.language_codes)?o.language_codes:[]; return c.indexOf(P17_LANG)>=0; }) を付ける。
+     名簿が空のときの O-Link ヒアリングの通訳者欄（下）は、これまでどおりこの言語の人だけ */
   var fb = { mgr:false, staff:false, interp:false };
   /* ver.20261105.14: 支援責任者も別紙。①別紙の支援責任者名簿 → ②案シスの支援責任者（本文は「別紙参照」にしたので、読み込んだ元の値を使う） */
   var M0 = window._p17MgrReal || {};
