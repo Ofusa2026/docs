@@ -1,5 +1,8 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261214.02
+ * - fix: ログインの鍵が切れていたとき、書類が「ログインが切れています」で止まる前に自動で鍵を新しくする
+ * - fix: パソコンの時計がずれていても、ログインしたのに「ログインが切れています」と出続けないようにする
  * ver.20261130.01
  * - fix: 所属機関が無い案件（家族滞在など）でDB保存・印刷（PDF化）ができなかったのを修正。案件ごとに保存する
  * ver.20261120.05
@@ -192,6 +195,7 @@ function _b64urlJson(seg){
 function _jwtExpMs(t){ try{ var p=_b64urlJson(String(t).split('.')[1]); return (p&&p.exp)?p.exp*1000:0; }catch(e){ return 0; } }
 // localStorageのsupabase-jsセッション（親index.htmlが自動更新）から最新access_tokenを取得
 function _sbTokenFromLS(){
+  var best='';
   try{
     var keys = ['sb-ehwlgbwpycglmopiqyty-auth-token'];
     for(var i=0;i<localStorage.length;i++){
@@ -203,10 +207,11 @@ function _sbTokenFromLS(){
       if(!raw) continue;
       var p = JSON.parse(raw);
       var tok = (p && p.access_token) || (p && p.currentSession && p.currentSession.access_token);
-      if(tok) return tok;
+      // ver.20261214.02: 古い鍵と新しい鍵が両方残っていることがあるので、いちばん長く使える鍵を選ぶ
+      if(tok && (!best || _jwtExpMs(tok) > _jwtExpMs(best))) best = tok;
     }
   }catch(e){}
-  return '';
+  return best;
 }
 // ver.20260710: window.__OFUSA_SB_TOKEN は案件読込時の一度きりのスナップショットで更新されない。
 // 約1時間で失効すると、時間が経ってからの保存(PATCH)が401で失敗する。
@@ -214,14 +219,18 @@ function _sbTokenFromLS(){
 function _sbToken(){
   var now = Date.now();
   var wt=''; try{ wt = window.__OFUSA_SB_TOKEN || ''; }catch(e){}
-  if(wt && _jwtExpMs(wt) > now + 30000) return wt;   // window側トークンが有効
+  if(wt && _jwtExpMs(wt) > now + _sbSkewMs() + 30000) return wt;   // window側トークンが有効（時計のずれを直して比べる）
   var lt = _sbTokenFromLS();                          // 失効/不明 → 最新セッションへ
   if(lt) return lt;
   return wt || SB_KEY;                                // 最後の手段
 }
 // ver.20261103.01: ログインしていない（トークンが無い・切れた）ときは公開キーで読まず、ログインできるまで待つ（裏口対策）。
 //   Saysay（または案シス）でログインすると、そのまま続きを読み込む。
-function _sbUserTokOk(t){ return !!t && t!==SB_KEY && /^eyJ/.test(t) && _jwtExpMs(t) > Date.now() + 5000; }
+// ver.20261214.02: パソコンの時計がずれていると、もらったばかりの鍵も「切れている」と見えてしまう。
+//   鍵を新しくもらったときに、鍵に書いてある「作った時刻」とパソコンの時計の差を覚えて、その分を直して比べる。
+function _sbSkewMs(){ try{ if(typeof window._sbSkew==='number') return window._sbSkew; var v=sessionStorage.getItem('_sbSkew'); return v?Number(v)||0:0; }catch(e){ return 0; } }
+function _sbLearnSkew(t){ try{ var p=_b64urlJson(String(t).split('.')[1]); if(!p||!p.iat) return; var d=p.iat*1000-Date.now(); if(Math.abs(d)<60000) d=0; window._sbSkew=d; try{ sessionStorage.setItem('_sbSkew', String(d)); }catch(_s){} }catch(e){} }
+function _sbUserTokOk(t){ return !!t && t!==SB_KEY && /^eyJ/.test(t) && _jwtExpMs(t) > Date.now() + _sbSkewMs() + 5000; }
 function _sbNeedLoginNotice(on){
   try{
     var id='_sbNeedLoginBar', el=document.getElementById(id);
@@ -233,12 +242,59 @@ function _sbNeedLoginNotice(on){
     document.body.appendChild(el);
   }catch(e){}
 }
+// ver.20261214.02: ログインの「鍵」は1時間で切れる。いつもは親の画面（Saysay・案シス）が自動で新しくするが、
+//   パソコンがスリープしていた・画面を長く後ろにしていた などで新しくなっていないと、
+//   書類が「ログインが切れています」のまま止まっていた。止まる前に、ここで鍵を新しくしてみる。
+var _sbRefreshAt=0;
+async function _sbTryRefresh(){
+  if(Date.now()-_sbRefreshAt < 8000) return '';
+  _sbRefreshAt=Date.now();
+  // ① 親の画面（案シス）のログインに頼む
+  var ws=[]; try{ if(window.parent && window.parent!==window) ws.push(window.parent); if(window.top && ws.indexOf(window.top)<0 && window.top!==window) ws.push(window.top); }catch(e){}
+  for(var i=0;i<ws.length;i++){
+    try{
+      var c=ws[i]._sb; if(!c || !c.auth) continue;
+      var g=await c.auth.getSession(); var t=g&&g.data&&g.data.session&&g.data.session.access_token;
+      if(_sbUserTokOk(t)) return t;
+      var r=await c.auth.refreshSession(); var t2=r&&r.data&&r.data.session&&r.data.session.access_token;
+      if(t2 && /^eyJ/.test(t2)){ _sbLearnSkew(t2); if(_sbUserTokOk(t2)) return t2; }
+    }catch(e){}
+  }
+  // ② 保存してある「続きの鍵」で、鍵を新しくする（ログインしなおさなくてよい）
+  try{
+    for(var k=0;k<localStorage.length;k++){
+      var key=localStorage.key(k); if(!key || key.indexOf('sb-')!==0 || key.indexOf('-auth-token')<0) continue;
+      var raw=localStorage.getItem(key); if(!raw) continue;
+      var o=JSON.parse(raw); var ses=(o&&o.currentSession)?o.currentSession:o;
+      var rt=ses&&ses.refresh_token; if(!rt) continue;
+      var resp=await fetch(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:rt})});
+      if(!resp.ok) continue;
+      var j=await resp.json(); if(!j || !j.access_token) continue;
+      _sbLearnSkew(j.access_token); if(!_sbUserTokOk(j.access_token)) continue;
+      ['access_token','refresh_token','expires_in','expires_at','token_type','user'].forEach(function(f){ if(j[f]!==undefined) ses[f]=j[f]; });
+      if(!ses.expires_at && j.expires_in) ses.expires_at=Math.floor(Date.now()/1000)+Number(j.expires_in);
+      localStorage.setItem(key, JSON.stringify(o));
+      try{ window.__OFUSA_SB_TOKEN=j.access_token; }catch(_w){}
+      return j.access_token;
+    }
+  }catch(e){}
+  return '';
+}
 function _sbWaitUserToken(){
   return new Promise(function(res){
     var t=_sbToken(); if(_sbUserTokOk(t)){ res(t); return; }
-    _sbNeedLoginNotice(true);
-    try{ if(window.parent && window.parent!==window) window.parent.postMessage({type:'OFUSA_NEED_LOGIN'}, '*'); }catch(e){}
-    var iv=setInterval(function(){ var t2=_sbTokenFromLS(); if(_sbUserTokOk(t2)){ clearInterval(iv); _sbNeedLoginNotice(false); res(t2); } }, 1500);
+    var done=false;
+    var fin=function(tk){ if(done) return; done=true; clearInterval(iv); _sbNeedLoginNotice(false); res(tk); };
+    var iv=setInterval(function(){
+      var t2=_sbTokenFromLS(); if(_sbUserTokOk(t2)){ fin(t2); return; }
+      _sbTryRefresh().then(function(t3){ if(_sbUserTokOk(t3)) fin(t3); });
+    }, 1500);
+    _sbTryRefresh().then(function(t3){
+      if(_sbUserTokOk(t3)){ fin(t3); return; }
+      if(done) return;
+      _sbNeedLoginNotice(true);   // 新しくできなかったときだけ「ログインが切れています」を出す
+      try{ if(window.parent && window.parent!==window) window.parent.postMessage({type:'OFUSA_NEED_LOGIN'}, '*'); }catch(e){}
+    });
   });
 }
 // ver.20261113.01: 直接編集版HTMLの読み書き（DBの company_edited_html。会社データ extra._edited からここへ移した）
