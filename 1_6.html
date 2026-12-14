@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261212.02</div>
+    <div class="ver">ver.20261212.03</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -580,7 +580,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612122010"></script>
+<script src="ofusa_common.js?v=2612122100"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -2745,7 +2745,7 @@ if(!window._selectCaseListenerAdded){
     return 0;
   }
   function calc(){
-    var pay=0; PAY.forEach(function(id){pay+=val([id]);});
+    var pay=0; PAY.forEach(function(id){ if(typeof window._ofAllowUnit==='function' && window._ofAllowUnit(id)) return; pay+=val([id]);});   // ver.20261212.03: 「単価（合計に含めない）」の手当は足さない
     if(!val(['es_salaryMonthly'])) pay+=val(['es_calcMonthly']);   // ver.20261109.08: 時給・日給のときは換算月給を基本給として足す
     var ded=0; DED.forEach(function(g){ded+=val(g);});
     var net=pay-ded;

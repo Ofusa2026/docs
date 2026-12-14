@@ -383,7 +383,7 @@ function _mw16_shoteinai(){
   var base=_mw16_num('es_salaryMonthly'), sum=base, parts=[base?('基本給'+base):''];
   for(var i=1;i<=6;i++){
     var nm=_mw16_val('es_a'+i+'Name'), am=_mw16_num('es_a'+i+'Amt'); if(!am) continue;
-    if(/通勤|皆勤|精勤|残業|時間外|深夜|休日|家族/.test(nm)) { parts.push(nm+am+'(除外)'); continue; }
+    if(/通勤|皆勤|精勤|残業|時間外|深夜|休日|家族/.test(nm) || (window._ofAllowUnit&&window._ofAllowUnit(i))) { parts.push(nm+am+'(除外)'); continue; }
     sum+=am; parts.push((nm||('手当'+i))+am);
   }
   return {sum:sum, detail:parts.filter(Boolean).join('＋')};
@@ -413,7 +413,7 @@ function _aiCheck16Local(rules){
   var monthly=_mw16_num('es_salaryMonthly');
   // ver.20261109.09: 最低賃金は基本給だけでなく、算入される手当も足して判定（精皆勤・通勤・家族・固定残業や夜勤などの割増・臨時・賞与は除く＝最低賃金法の除外賃金）
   var _mwAllow=0, _mwAllowNames=[];
-  for(var _mi=1; _mi<=6; _mi++){ var _mn=_mw16_val('es_a'+_mi+'Name'), _ma=_mw16_num('es_a'+_mi+'Amt'); if(_ma && !/固定残業|みなし|残業|時間外|深夜|夜勤|休日出勤|通勤|家族|扶養|精勤|皆勤|臨時|賞与/.test(_mn)){ _mwAllow+=_ma; _mwAllowNames.push(_mn||('手当'+_mi)); } }
+  for(var _mi=1; _mi<=6; _mi++){ var _mn=_mw16_val('es_a'+_mi+'Name'), _ma=_mw16_num('es_a'+_mi+'Amt'); if(_ma && !(window._ofAllowUnit&&window._ofAllowUnit(_mi)) && !/固定残業|みなし|残業|時間外|深夜|夜勤|休日出勤|通勤|家族|扶養|精勤|皆勤|臨時|賞与/.test(_mn)){ _mwAllow+=_ma; _mwAllowNames.push(_mn||('手当'+_mi)); } }
   if(!hourly && monthly && th>0) hourly=Math.round((monthly+_mwAllow)/th);
   var isKensetsu=/建設/.test(_mw16_val('es_applicantField')+_mw16_val('es_applicantFieldEn'));
   if(pref && hourly){
@@ -5725,6 +5725,7 @@ function _p16AllowInfo(i){
     else if(how==='ichiritsu'){ inc=true; why=K.l.replace(/^[①-⑤]/,'')+'：人数・距離・費用に関係なく決まった額 → 除けないので入れます'; }
     else { inc=false; need=true; }
   } else inc=!!K.inc;
+  if(typeof window._ofAllowUnit==='function' && window._ofAllowUnit(i)){ inc=false; need=false; why='単価（1回・1日あたりなどの額）なので、月の決まった額には入れません'; }   // ver.20261212.03
   return {kind:kind, how:how, inc:inc, need:need, guessed:!s, why:why};
 }
 function _p16AllowIn(i){ return _p16AllowInfo(i).inc; }
@@ -5764,7 +5765,7 @@ window._p16AllowIn=_p16AllowIn; window._p16AllowInfo=_p16AllowInfo;
     var pn=g('_hasPanel'); if(!pn) return;
     var mo=_mw16_num('es_salaryMonthly'), dy=_mw16_num('es_salaryDaily');
     var rows=[], sum=0, nNeed=0;
-    for(var i=1;i<=6;i++){ var nm=String(_mw16_val('es_a'+i+'Name')||'').trim(), am=_mw16_num('es_a'+i+'Amt'); if(!nm && !am) continue; rows.push({i:i,nm:nm,am:am}); }
+    for(var i=1;i<=6;i++){ var nm=String(_mw16_val('es_a'+i+'Name')||'').trim(), am=_mw16_num('es_a'+i+'Amt'); if(!nm && !am) continue; rows.push({i:i,nm:nm,am:am,u:!!(window._ofAllowUnit&&window._ofAllowUnit(i))}); }
     var A=_p16AvgMonthHours(), mh=A.h, dh=_p16DayHours(), ch=g('es_calcHourly'), man=!!(ch&&ch.dataset.manualCalc==='1');
     var sig=JSON.stringify([mo,dy,rows,mh,dh,_mw16_val('es_hourlyAllowSel'),man,ch&&ch.value,_mw16_val('es_monthlyDays')]);
     if(!force && sig===_sig) return; _sig=sig;
@@ -6012,7 +6013,7 @@ function _p16PrintCheck(){
     var _bm=_mw16_num('es_salaryMonthly'), base=_bm||_mw16_num('es_calcMonthly'), st=_mw16_num('es_salaryTotal');
     if(base && st){
       var sum=base, d=[(_bm?'基本給':'換算月給')+base];
-      for(var i=1;i<=6;i++){ var am=_mw16_num('es_a'+i+'Amt'); if(am){ sum+=am; d.push((g('es_a'+i+'Name')||('手当'+i))+am); } }
+      for(var i=1;i<=6;i++){ var am=_mw16_num('es_a'+i+'Amt'); if(am && !(window._ofAllowUnit&&window._ofAllowUnit(i))){ sum+=am; d.push((g('es_a'+i+'Name')||('手当'+i))+am); } }
       var fo=_mw16_num('es_fixedOTAmount'); if(fo){ sum+=fo; d.push('固定残業代'+fo); }
       if(Math.abs(sum-st)>1) probs.push('⚠ 支払概算総額が内訳の合計と違います：'+d.join('＋')+'＝'+sum.toLocaleString('ja-JP')+'円 ／ 支払概算総額 '+st.toLocaleString('ja-JP')+'円（差 '+(st-sum).toLocaleString('ja-JP')+'円）');
     }
@@ -7363,7 +7364,7 @@ function _structNoticeShow(){
     for(var i=1;i<=6;i++){
       var nm=String(es['allowance'+i+'Name']||'');
       var amt=num(es['allowance'+i+'Amount']!=null&&es['allowance'+i+'Amount']!==''?es['allowance'+i+'Amount']:es['allowance'+i+'Amt']);
-      if(!amt) continue;
+      if(!amt || String(es['a'+i+'Unit']||'')==='1') continue;   // ver.20261212.03: 「単価（合計に含めない）」の手当は月の総支給に入れない
       g+=amt; if(nm.indexOf('通勤')>=0) commute+=amt;
     }
     g+=num(es.fixedOTAmount||es.fixedOTAmt);
@@ -7444,7 +7445,7 @@ function _structNoticeShow(){
   function formEs(){
     var L=loaded(), o={};
     o.salaryMonthly=v('es_salaryMonthly'); o.calcMonthly=v('es_calcMonthly'); o.fixedOTAmount=v('es_fixedOTAmount');
-    for(var i=1;i<=6;i++){ o['allowance'+i+'Name']=v('es_a'+i+'Name'); o['allowance'+i+'Amount']=v('es_a'+i+'Amt'); }
+    for(var i=1;i<=6;i++){ o['allowance'+i+'Name']=v('es_a'+i+'Name'); o['allowance'+i+'Amount']=(window._ofAllowUnit&&window._ofAllowUnit(i))?'':v('es_a'+i+'Amt'); }   // ver.20261212.03: 単価の手当は税・社会保険の月額に入れない
     ['insKenpo','insKenpoOther','insPension','insEmp'].forEach(function(k){ var e=el('es_'+k); o[k]= e ? e.value : (L[k]||''); });
     return o;
   }
@@ -10046,7 +10047,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   function calcNotes(R){
     if(!IS16) return;
     var pay=0, pp=[];
-    PAYN.forEach(function(x){ var n=N(x[0]); if(!n) return; if(x[0]==='es_fixedOTAmount' && !V('es_fixedOTName')) x=[x[0],'固定残業代']; pay+=n; pp.push(esc(nm(x))+' '+n.toLocaleString('ja-JP')); });
+    PAYN.forEach(function(x){ var n=N(x[0]); if(!n) return; if(window._ofAllowUnit && window._ofAllowUnit(x[0])) return; if(x[0]==='es_fixedOTAmount' && !V('es_fixedOTName')) x=[x[0],'固定残業代']; pay+=n; pp.push(esc(nm(x))+' '+n.toLocaleString('ja-JP')); });
     if(!N('es_salaryMonthly') && N('es_calcMonthly')){ pay+=N('es_calcMonthly'); pp.unshift('換算月給 '+N('es_calcMonthly').toLocaleString('ja-JP')); }
     var ded=0, dp=[], jp=[];
     DEDN.forEach(function(x){ var n=N(x[0]); if(!n) return; if(jippi(x[0])){ jp.push(esc(nm(x))); return; } ded+=n; dp.push(esc(nm(x))+' '+n.toLocaleString('ja-JP')); });
@@ -11182,4 +11183,70 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(watch, 150); }); else setTimeout(watch, 150);
   window.addEventListener('load', function(){ setTimeout(watch, 500); });
   window._ofRaiseAmtTr=tr;   // 試験用
+})();
+
+
+/* ============================================================
+   ver.20261212.03: 1-6号 手当の「単価（合計に含めない）」ボタン
+   ・夜勤手当「1回7,000円」のように、1回・1日あたりの単価で払う手当は、支払概算総額・手取りに足さない
+   ・手当①〜⑥の金額の下にチェックを置く。チェックすると合計・換算時給・最低賃金の計算から外す（書類の金額の印字はそのまま）
+   ・チェックの状態は雇用条件セットに a1Unit〜a6Unit（'1'）で保存（案シスの金額の値は変えない）
+   ============================================================ */
+(function(){
+  if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
+  if(window.__ofAllowUnit) return; window.__ofAllowUnit=true;
+  var $=function(id){ return document.getElementById(id); };
+  function idx(x){ if(typeof x==='number') return x; var m=String(x||'').match(/^es_a(\d)Amt$/); return m?+m[1]:0; }
+  window._ofAllowUnit=function(x){ var i=idx(x); if(!i) return false; var h=$('es_a'+i+'Unit'); return !!(h && String(h.value||'').trim()==='1'); };
+  function build(){
+    for(var i=1;i<=6;i++){
+      var am=$('es_a'+i+'Amt'); if(!am || $('es_a'+i+'Unit')) continue;
+      var h=document.createElement('input'); h.type='hidden'; h.id='es_a'+i+'Unit';
+      var lb=document.createElement('span'); lb.className='_ofUnitLb';   // label にすると「● 未保存」の目印が2つ付くので span（文字を押してもチェックが切り替わる）
+      lb.style.cssText='display:inline-flex;align-items:center;gap:3px;margin-top:2px;font-size:11px;color:#555;font-weight:normal;cursor:pointer;white-space:nowrap;';
+      lb.title='夜勤手当「1回7,000円」のように、1回・1日あたりの単価で払う手当はチェック。支払概算総額・手取り・換算時給に足しません（書類の金額はそのまま印字）';
+      var cb=document.createElement('input'); cb.type='checkbox'; cb.id='_ofUnit'+i; cb.setAttribute('data-ui','i'+i); cb.style.cssText='width:auto;margin:0;';
+      lb.appendChild(cb); lb.appendChild(document.createTextNode('単価（合計に含めない）'));
+      lb.addEventListener('click', (function(c){ return function(ev){ if(ev.target===c) return; c.checked=!c.checked; c.dispatchEvent(new Event('change',{bubbles:true})); }; })(cb));
+      var fg=am.closest('.fg')||am.parentElement; fg.appendChild(lb); fg.appendChild(h);
+      cb.addEventListener('change', (function(n){ return function(){ var hd=$('es_a'+n+'Unit'); hd.value=this.checked?'1':''; mark(n);
+        try{ if(window._ofMarkDirty) window._ofMarkDirty(hd); }catch(_e){}   // 「● 未保存」の目印（金額の見出しに付く）
+        hd.dispatchEvent(new Event('input',{bubbles:true}));   // 合計を計算し直す（1-6号の合計自動計算は es_ の input で動く）
+        try{ if(typeof window._p16TaxRecalc==='function') window._p16TaxRecalc(); }catch(_e){}   // 税金・社会保険料・雇用保険料も、変えたあとの給与で計算し直す（手入力の欄は差額だけ）
+        try{ if(typeof _p16AutoCalcHourly==='function') _p16AutoCalcHourly(true); }catch(_e){}
+        try{ if(typeof window.p==='function') window.p(); }catch(_e){}
+        try{ if(typeof showToast==='function') showToast(this.checked?'🔢 この手当は単価なので、支払概算総額・税金・社会保険料・手取りの計算に入れないようにしました':'🔢 この手当を、支払概算総額・税金・社会保険料・手取りの計算に戻しました', 4000); }catch(_e){}
+      }; })(i));
+    }
+  }
+  function mark(i){ var cb=$('_ofUnit'+i), am=$('es_a'+i+'Amt'); if(!cb||!am) return; am.style.textDecoration=''; am.title=cb.checked?'単価（合計に含めない）':''; var lb=cb.parentElement; if(lb){ lb.style.color=cb.checked?'#b45309':'#555'; lb.style.fontWeight=cb.checked?'700':'normal'; } }
+  var _ref=null, _fixT=null;
+  /* 案件を開いたとき：単価の手当があれば、支払概算総額・税金・社会保険料・雇用保険料・手取りを計算し直す。
+     案シスで所属機関を保存すると、案シスの自動計算が単価の手当も足した額に戻すことがあるため（案シス側が対応するまでのつなぎ）。
+     手で入れた欄（支払概算総額・手取りを手入力、控除の手入力）はこれまでどおり上書きしない */
+  function fixOnLoad(){
+    try{
+      var any=false; for(var i=1;i<=6;i++) if(window._ofAllowUnit(i) && _mw16_num('es_a'+i+'Amt')) any=true;
+      if(!any || (typeof _editMode!=='undefined' && _editMode) || window._htmlFrozen) return;
+      var IDS=['es_salaryTotal','es_deductTax','es_deductSocialIns','es_deductEmpIns','es_deductTotal','es_netPay'], b={};
+      IDS.forEach(function(id){ var e=$(id); b[id]=e?e.value:''; });
+      var h=$('es_a1Unit')||$('es_a2Unit'); if(h) h.dispatchEvent(new Event('input',{bubbles:true}));   // 合計（ページ側の自動計算）
+      try{ if(typeof window._p16TaxRecalc==='function') window._p16TaxRecalc(); }catch(_e){}
+      if(h) h.dispatchEvent(new Event('input',{bubbles:true}));   // 税を直したあとの控除合計・手取り
+      var ch=[]; IDS.forEach(function(id){ var e=$(id); if(e && e.value!==b[id]){ ch.push(id); try{ if(window._ofMarkDirty) window._ofMarkDirty(e); }catch(_e){} } });
+      if(ch.length && !window._docCheckMode && typeof showToast==='function') showToast('🔢 単価の手当を除いて、支払概算総額・税金・手取りを計算し直しました（'+ch.length+'か所）。保存すると案シスにも入ります', 6000);
+    }catch(e){ console.warn('[単価の手当]', e); }
+  }
+  window._ofAllowUnitFix=fixOnLoad;   // 試験用
+  function sync(){   // 案件・雇用条件セットを読み込んだとき（保存してあった a1Unit が入る）にチェックを合わせる
+    var L=window._empLoadedSet;
+    if(L && L!==_ref){ _ref=L; var ch=null;   // 別のセットを開いたとき、前のセットのチェックが残らないように
+      for(var k=1;k<=6;k++){ var hd=$('es_a'+k+'Unit'); if(!hd) continue; var w=String(L['a'+k+'Unit']||'')==='1'?'1':''; if(hd.value!==w){ hd.value=w; ch=hd; } }
+      if(ch) try{ ch.dispatchEvent(new Event('input',{bubbles:true})); }catch(_e){}
+      clearTimeout(_fixT); _fixT=setTimeout(fixOnLoad, 2500);
+    }
+    for(var i=1;i<=6;i++){ var cb=$('_ofUnit'+i); if(!cb) continue; var on=window._ofAllowUnit(i); if(cb.checked!==on){ cb.checked=on; mark(i); } }
+  }
+  build(); setInterval(sync, 800);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', build);
 })();
