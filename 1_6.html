@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261215.02</div>
+    <div class="ver">ver.20261215.03</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2788,6 +2788,7 @@ if(!window._selectCaseListenerAdded){
 /* ver.20261201.01: 雇用条件書の確認リンク（企業に1-5号・1-6号を見てもらい、変更箇所にチェック→どう変わるかを入れてもらう）
    ・発行：Saysayで案件を開いて「🔗 確認リンク」→ 1-5・1-6のページと変数の値をそのまま doc_reviews に保存 → URLと送付文
    ・企業：1_6.html?review=トークン（言語版 1_6_vi.html?review=… も同じ）。ログイン不要（RPC review_get / review_submit）
+   ・案シスの［📋 リンクと案内文］は &rvQuick=1 も付く（ver.20261215.03〜：ヒアリングの回答から、リンクを作って案内文まで一度に出す。回答待ちなら案内文だけ）
    ・案シスからは 1_6_xx.html?caseId=…&rvIssue=1 で開くと、読み込み後に発行画面が自動で開く（ver.20261215.02〜：回答待ちのリンクがあれば、その画面＝［✏️ 今の書類でリンクを直す］が開く）
    ・複数人：発行のときに同じ会社のほかの案件を選ぶと、1本のリンクで全員分を確認。人ごとに違う欄は黄色で囲み、変更は「全員／この人」を選べる
    ・案シスの「1-6回答」から 1_6_xx.html?caseId=…&rvApply=<回答のid> で開くと、反映の確認（はい／いいえ）が自動で開く。はい→反映・保存（人ごとの変更は雇用条件セットを作り直す）→修正版のリンクと案内文
@@ -3107,7 +3108,7 @@ if(!window._selectCaseListenerAdded){
     });
   };
   RV.openIssue = async function(opt){
-    opt=(opt&&opt.revisionOf)?opt:{};
+    opt=(opt&&(opt.revisionOf||opt.auto===true))?opt:{};   // ver.20261215.03: 案シスの［📋 リンクと案内文］（rvQuick）からは auto だけで来る（ボタンの onclick の event は入れない）
     var rev=opt.revisionOf||null;
     var info=window._lastCaseInfo;
     if(!info||!info.caseId){ showToast('⚠️ 先に案件を選んでください'); return; }
@@ -3193,9 +3194,10 @@ if(!window._selectCaseListenerAdded){
         +'</div>'; };
     box.querySelectorAll('[data-person]').forEach(function(c){ c.addEventListener('change', checkDup); }); checkDup();
     var _pc=RV.preCheck(box);   // ver.20261203.14: 送る前の自動チェック
-    var _kb=null; if(!rev) RV.koshinBase(info).then(function(kb){ _kb=kb; var w=box.querySelector('#rvKoshin'); if(!kb||!w) return; var d=RV.koshinDiff(collectVars({}), kb);
+    var _kb=null, _kbP=Promise.resolve(); if(!rev) _kbP=RV.koshinBase(info).then(function(kb){ _kb=kb; var w=box.querySelector('#rvKoshin'); if(!kb||!w) return; var d=RV.koshinDiff(collectVars({}), kb);
       w.innerHTML='<div class="rvS-info good">🔄 <b>更新</b>：'+esc(kb.from)+'とくらべて、<b>'+d.length+'か所</b>変わります。企業の画面では、変わった欄を緑の枠で見せて、ほかは前回と同じと伝えます。'+(d.length?'<div style="margin-top:4px;font-size:12.5px;max-height:120px;overflow:auto">'+d.slice(0,20).map(function(c){ return '・'+esc(c.label)+'：'+esc(c.before)+' → <b>'+esc(c.after)+'</b>'; }).join('<br>')+(d.length>20?'<br>…ほか'+(d.length-20)+'か所':'')+'</div>':'')+'</div>'; });
-    if(opt.auto) _pc.then(function(pc){ if(pc&&pc.outs) return; setTimeout(function(){ var g=box.querySelector('#rvGo'); if(g&&!g.disabled) g.click(); }, 500); });   // ver.20261203.13: 反映からそのまま修正版を作る（⛔があれば止める）
+    if(opt.auto) Promise.all([_pc, _kbP.catch(function(){})]).then(function(a){ var pc=a[0]; if(pc&&pc.outs) return;   // ver.20261215.03: 更新の「前回から変わるところ」を読み終わってから作る
+      setTimeout(function(){ var g=box.querySelector('#rvGo'); if(g&&!g.disabled) g.click(); }, 500); });   // ver.20261203.13: 反映からそのまま修正版を作る（⛔があれば止める）
     box.querySelector('#rvGo').onclick=async function(){
       if(lockSet.err) return;
       var btn=this; btn.disabled=true; btn.textContent='作っています…';
@@ -3237,10 +3239,11 @@ if(!window._selectCaseListenerAdded){
           +'<div class="rvS-grid"><button class="btn" id="rvPrev" title="企業が開く画面を、新しいタブで見ます（送ったことにはなりません）">👀 企業の画面を見る</button><button class="btn" id="rvBackA" title="送付文をコピーしたら、案件管理システムのタブに戻ります">↩ 案件管理システムに戻る</button></div>'+'<div class="rvS-links"><button class="btn" id="rvClose">閉じる</button></div>';
         box.querySelector('#rvBackA').onclick=function(){ RV.backToAnken(); };
         box.querySelector('#rvCopyUrl').onclick=function(){ navigator.clipboard.writeText(url).catch(function(){}); showToast('URLをコピーしました'); };
-        box.querySelector('#rvCopyMsg').onclick=function(){ var v=(box.querySelector('#rvMsgEd')||{}).value||msg; navigator.clipboard.writeText(v).catch(function(){}); showToast('送付文をコピーしました'); };
+        box.querySelector('#rvCopyMsg').onclick=function(){ var v=(box.querySelector('#rvMsgEd')||{}).value||msg; navigator.clipboard.writeText(v).catch(function(){}); showToast('送付文をコピーしました'); var i=box.querySelector('.rvS-info.warn'); if(i){ i.className='rvS-info good'; i.innerHTML='送付文をコピーしました。<b>メールなどに貼って企業に送ってください。</b>'; } };
         box.querySelector('#rvPrev').onclick=function(){ window.open(url+'&preview=1','_blank'); };
         box.querySelector('#rvClose').onclick=function(){ box.remove(); };
-        try{ navigator.clipboard.writeText(msg).catch(function(){}); }catch(e){}
+        var _cpNg=function(){ var i=box.querySelector('.rvS-info.good'); if(i){ i.className='rvS-info warn'; i.innerHTML='まだコピーできていません。<b>下の［📋 送付文をもう一度コピー］を押して（Enterでも）</b>、メールなどに貼って企業に送ってください。'; } };   // ver.20261215.03: 案シスから開いてすぐ作ったとき（rvQuick）は、ブラウザがコピーを止めることがある
+        try{ navigator.clipboard.writeText(msg).catch(_cpNg); }catch(e){ _cpNg(); }
         var _ids=Object.keys(pmap).map(function(k){ return pmap[k]; });
         setTimeout(async function(){
           if(rev){ await RV.autoDoneTask(_ids, 11, '修正'); await RV.askSignTask(_ids,'修正版のリンクを作りました'); }   // ver.20261201.06: 聞かずに完了
@@ -3616,6 +3619,17 @@ if(!window._selectCaseListenerAdded){
       btn.textContent='✅ 直しました'; showToast('✅ 確認リンクの中身を直しました（URLは同じです）');
     }catch(e){ console.error('[確認リンクを直す]', e); btn.disabled=false; btn.textContent=lb; showToast('⚠️ 直せませんでした：'+(e&&e.message||e)); }
   };
+  /* ver.20261215.03: 案シスの［📋 リンクと案内文］＝ 1_6_xx.html?caseId=…&rvIssue=1&rvQuick=1。ヒアリングの回答から、1回でリンクと案内文まで出す
+     ・まだリンクが無い／期限切れ → 発行画面を開いて、そのまま［リンクを作る］（⛔ があれば止めて画面に残す）。できたらリンクと案内文（コピー済み）
+     ・回答待ちのリンクがある → 新しく作らず、その画面の［📋 案内文をコピー］（今日から3営業日後17時）
+     ・回答あり・反映済み → いつもの画面（smartOpen） */
+  RV.quick = async function(){
+    var info=window._lastCaseInfo; if(!info||!info.caseId) return RV.smartOpen();
+    var r=await RV.latest(info.caseId), st=RV.stateOf(r, info.caseId);
+    if(st==='none'||st==='expired') return RV.openIssue({ auto:true });
+    await RV.smartOpen();
+    if(st==='waiting') setTimeout(function(){ var b=document.getElementById('rvSmFirst'); if(b&&!b.disabled) b.click(); }, 300);
+  };
   RV.smartOpen = async function(){
     var info=window._lastCaseInfo; if(!info||!info.caseId){ RV.openIssue(); return; }
     var r=await RV.latest(info.caseId), st=RV.stateOf(r, info.caseId);
@@ -3967,7 +3981,7 @@ if(!window._selectCaseListenerAdded){
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addBtn); else addBtn();
     var lastCid='';
     setInterval(function(){ if(lastCid && !document.hidden) RV.btnLabel(); }, 20000);   // ver.20261203.15: ボタンの表示を新しく保つ
-    setInterval(function(){ var i=window._lastCaseInfo; var c=i&&i.caseId?String(i.caseId):''; if(c && c!==lastCid && window._caseLoadDone===c){ lastCid=c; RV.checkAnswers(); RV.btnLabel(); if(Q && Q.get('rvIssue')==='1' && !RV._autoOpened){ RV._autoOpened=true; setTimeout(RV.smartOpen,800); } } }, 1500);
+    setInterval(function(){ var i=window._lastCaseInfo; var c=i&&i.caseId?String(i.caseId):''; if(c && c!==lastCid && window._caseLoadDone===c){ lastCid=c; RV.checkAnswers(); RV.btnLabel(); if(Q && Q.get('rvIssue')==='1' && !RV._autoOpened){ RV._autoOpened=true; setTimeout(Q.get('rvQuick')==='1' ? RV.quick : RV.smartOpen, 800); } } }, 1500);
     return;
   }
 
