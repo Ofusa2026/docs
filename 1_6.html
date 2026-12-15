@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261215.03</div>
+    <div class="ver">ver.20261215.04</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3616,7 +3616,7 @@ if(!window._selectCaseListenerAdded){
       snap.editedAt=new Date().toISOString();
       var up=await sb('doc_reviews?id=eq.'+r.id+'&status=eq.sent',{ method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ snapshot:snap, people_map:npm }) });
       if(!up||!up.length) throw new Error('企業が回答したか、閉じたリンクです');
-      btn.textContent='✅ 直しました'; showToast('✅ 確認リンクの中身を直しました（URLは同じです）');
+      btn.textContent='✅ 直しました'; showToast('✅ 確認リンクの中身を直しました（URLは同じです）'); return true;
     }catch(e){ console.error('[確認リンクを直す]', e); btn.disabled=false; btn.textContent=lb; showToast('⚠️ 直せませんでした：'+(e&&e.message||e)); }
   };
   /* ver.20261215.03: 案シスの［📋 リンクと案内文］＝ 1_6_xx.html?caseId=…&rvIssue=1&rvQuick=1。ヒアリングの回答から、1回でリンクと案内文まで出す
@@ -3659,7 +3659,20 @@ if(!window._selectCaseListenerAdded){
     q('#rvSmClose').onclick=function(){ box.remove(); };
     if(q('#rvSmCopy')) q('#rvSmCopy').onclick=function(){ try{ navigator.clipboard.writeText(url).catch(function(){}); }catch(e){} showToast('📋 リンクをコピーしました'); };
     if(q('#rvSmPrev')) q('#rvSmPrev').onclick=function(){ window.open(url+'&preview=1','_blank'); };
-    if(q('#rvSmEdit')) q('#rvSmEdit').onclick=function(){ RV.refreshLink(r, this); };
+    // ver.20261215.04: 直したら、そのまま「直したことを知らせる文」（同じURL・今日から3営業日後の17時）を出してコピーする
+    if(q('#rvSmEdit')) q('#rvSmEdit').onclick=async function(){
+      if(!(await RV.refreshLink(r, this))) return;
+      try{
+        var sn=(await sb('doc_reviews?select=meta:snapshot->meta,people:snapshot->people&id=eq.'+r.id)||[])[0]||{}, pp=sn.people||[], mt=sn.meta||{};
+        var _dd=await RV.due();
+        try{ await sb('doc_reviews?id=eq.'+r.id+'&status=eq.sent',{ method:'PATCH', body: JSON.stringify(Object.assign({ due_at:_dd.due },(!r.expires_at || new Date(r.expires_at)<new Date(_dd.expires))?{ expires_at:_dd.expires }:{})) }); }catch(_x){}
+        var nm=pp.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||mt.applicant||'';
+        var msg=(mt.company||'')+' ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\n先日お送りした'+(nm?nm+'さんの':'')+'雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）の内容を、一部修正いたしました。\nお送りしたリンクと同じURLで、最新の内容をご確認いただけます。\n\n'+url+'\n\n'+_dd.text+'までにご回答をお願いいたします。\nご不明な点があれば、お気軽にご連絡ください。\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人';
+        q('#rvSmRemBox').innerHTML='<div class="rvS-sec">直したことを知らせる文（まだ企業に送っていなければ［📋 案内文をコピー］を使ってください）</div><textarea id="rvSmRemTx" rows="11" style="width:100%;padding:10px 12px;font-size:13.5px;border:1px solid #cbd5e1;border-radius:10px;line-height:1.7;">'+esc(msg)+'</textarea><button class="btn" id="rvSmFixCp" style="margin-top:6px">📋 この文をコピー</button>';
+        var tx=q('#rvSmRemTx'), cp=function(){ var fb=function(){ try{ tx.select(); document.execCommand('copy'); }catch(_x){} }; try{ navigator.clipboard.writeText(tx.value).catch(fb); }catch(e){ fb(); } showToast('📋 直したことを知らせる文をコピーしました（回答期限 '+_dd.text+'）'); };
+        q('#rvSmFixCp').onclick=cp; cp();
+      }catch(e){ console.warn('[直したお知らせ]', e); }
+    };
     // ver.20261215.02: 案内文（はじめて送る文）をここでも出す。AIが作ったリンクや、送り忘れのとき用。期限は今日から3営業日後の17時
     if(q('#rvSmFirst')) q('#rvSmFirst').onclick=async function(){
       var bt=this; bt.disabled=true; bt.textContent='作っています…';
