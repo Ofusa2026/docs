@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261212.03</div>
+    <div class="ver">ver.20261215.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2825,6 +2825,29 @@ if(!window._selectCaseListenerAdded){
   var CONFIRM_CB = { overtime:['overtime_yes','overtime_no'], flex:['flex_work'] };   // ver.20261201.17: ①で聞くのは「時間外労働の有無」と「変形労働時間制」（割増賃金率は聞かない）
   var CO_BINDS = ['applicantName','es_orgName','es_orgNameEn','es_orgAddress','es_orgAddressEn','es_orgTel','es_repTitle','es_repTitleEn','es_repName','es_repNameEn'];   // ver.20261202.02: ①「雇用主・お名前・住所（英語の表記も）」の確認で光らせる欄
   var CONF_DEF = { company:{ title:'雇用主の名称・お名前・住所（英語の表記も）', desc:'宛先のお名前と、雇用主の名称・所在地・電話番号・代表者の役職とお名前が正しいか、英語の表記もあわせてご確認ください。', note:'違う所と、正しい表記を書いてください（例：会社名の英語表記は「○○ Co., Ltd.」）' }, overtime:{ title:'所定時間外労働の有無', what:'所定時間外労働の有無', vs:'36協定や実際の働き方' }, flex:{ title:'変形労働時間制（有無・単位）', what:'変形労働時間制の有無・単位', vs:'労使協定（年間カレンダーなど）や実際の働き方' } };
+  /* ver.20261215.01: 建設分野は、昇給・賞与・退職金・建退共を企業に1つずつ確認してもらう（①の必須。全部に答えないと送れない）
+     ・書類の業務区分／分野（es_applicantField・es_category）に「建設」があるとき、または snapshot.meta.kensetsu のとき
+     ・答えは今までの①と同じ answers.confirms（ks_raise など）に入る。「間違いがある」は変更ありとして担当者が見る（FIXにならない） */
+  var KS_CONF = {
+    ks_raise:     { title:'【建設】昇給（有無・時期・金額）', go:['[data-bind="es_raiseCondition"]','[data-cbid="raise_yes"]'], note:'正しい昇給の内容を書いてください（例：毎年4月、月額1,000円以上）' },
+    ks_bonus:     { title:'【建設】賞与（有無・時期・金額）', go:['[data-cbid="bonus_yes"]','[data-cbid="bonus_no"]'], note:'正しい賞与の内容を書いてください（例：年2回 7月・12月、基本給の1か月分）' },
+    ks_retire:    { title:'【建設】退職金（有無）', go:['[data-cbid="taisho_yes"]','[data-cbid="taisho_none"]'], note:'正しい退職金の内容を書いてください（例：有・勤続3年以上、退職金規程による）' },
+    ks_kentaikyo: { title:'【建設】建設業退職金共済（建退共）', go:['[data-cbid="taisho_yes"]','[data-cbid="taisho_none"]'], note:'建退共への加入（加入している／していない・これから加入）を書いてください' }
+  };
+  function _ksIs(){ try{ if(SNAP&&SNAP.meta&&SNAP.meta.kensetsu) return true; var t=['es_applicantField','es_category','es_applicantField2'].map(function(k){ return String(((VARS||{})[k]||{}).val||''); }).join(' '); return /建設/.test(t); }catch(e){ return false; } }
+  function _ksVal(k){ var v=String(((VARS||{})[k]||{}).val||'').trim(); return v; }
+  function _ksAdd(){
+    if(!_ksIs()) return;
+    var cb=(SNAP&&SNAP.cb)||{};
+    var yn=function(y,n,k){ var v=_ksVal(k); if(/^(有|無)/.test(v)) return v.charAt(0); return cb[y]===true?'有':(cb[n]===true?'無':''); };
+    var raise=_ksVal('es_raiseCondition'), bonus=_ksVal('es_bonusCondition');
+    var now={ ks_raise:(cb.raise_yes===false?'無':'有')+(raise?'（'+raise+'）':''), ks_bonus:yn('bonus_yes','bonus_no','es_bonus')+(bonus&&yn('bonus_yes','bonus_no','es_bonus')!=='無'?'（'+bonus+'）':''), ks_retire:yn('taisho_yes','taisho_none','es_retirement')+(_ksVal('es_retirementDetail')?'（'+_ksVal('es_retirementDetail')+'）':''), ks_kentaikyo:'' };
+    Object.keys(KS_CONF).forEach(function(g){ if(CONF[g]) return; var d=KS_CONF[g];
+      CONF[g]={ title:d.title, note:d.note, go:d.go,
+        desc:(g==='ks_kentaikyo'
+          ? '建設分野では、建設業退職金共済（建退共）への加入を確認しています。加入しているか（これから加入するか）を、書類の退職金の欄とあわせてご確認ください。'
+          : '書類の記載'+(now[g]?'「'+now[g]+'」':'')+'が実際の条件と合っているかご確認ください。建設分野は国土交通省の審査でも確認されるため、1つずつお答えをお願いしています。') }; });
+  }
   var LEGAL_CB = ['ins_kousei','ins_kenko','ins_koyo','ins_rousai','ins_kokumin','ins_kokumin_kenko','ins_other'];
   /* 担当者がオフにできる項目（発行のときに選ぶ） */
   var LOCKABLE = [
@@ -4071,6 +4094,7 @@ if(!window._selectCaseListenerAdded){
       if(!seen['L'+label]){ seen['L'+label]=1; var t=document.createElement('span'); t.className='rv-tag'; t.style.setProperty('--c',R.col); t.textContent='🔒'+R.tag; el.appendChild(t); }
       el.addEventListener('click',function(){ toast(lockMsg(key,kind,label)); }); };
     if(!CONF.company) CONF.company=CONF_DEF.company;   // ver.20261202.02: 雇用主・お名前・住所（英語も）の確認はいつも聞く（①のいちばん上）
+    _ksAdd();   // ver.20261215.01: 建設は昇給・賞与・退職金・建退共も①で聞く
     docs.querySelectorAll('[data-bind]').forEach(function(el){
       var b=el.getAttribute('data-bind');
       if(/monospace/.test(el.getAttribute('style')||'') || /^es\./.test(String(el.textContent||'').trim())){ el.textContent='　　'; el.removeAttribute('style'); }
@@ -4122,6 +4146,7 @@ if(!window._selectCaseListenerAdded){
   }
   function goConf(g){   // ver.20261201.19: ①の項目を押すと、書類のその場所へ移動して光らせる
     var els=(g==='company')?[].slice.call(document.querySelectorAll(CO_BINDS.map(function(b){ return '#rvDocs [data-bind="'+b+'"]'; }).join(','))):[].slice.call(document.querySelectorAll('#rvDocs .rv-conf[data-conf="'+g+'"]'));
+    if(!els.length && CONF[g] && CONF[g].go){ CONF[g].go.some(function(q){ els=[].slice.call(document.querySelectorAll('#rvDocs '+q)); return els.length>0; }); els=els.map(function(x){ return x.closest('td')||x; }); }   // ver.20261215.01: 建設の確認項目
     var el=els[0]; if(!el) return;
     var root=document.getElementById('rvRoot'), side=document.getElementById('rvSide');
     if(root&&root.classList.contains('rv-m')&&side&&side.classList.contains('open')){ side.classList.remove('open'); renderSide(); refresh(); side.scrollTop=0; }
