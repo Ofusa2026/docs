@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261215.01</div>
+    <div class="ver">ver.20261215.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -537,8 +537,8 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
         <div class="fg"><label>（月）<span class="fid">es.healthCheckM</span></label><input id="es_healthCheckM" oninput="p()"></div>
       </div>
       <div class="fg2">
-        <div class="fg"><label>雇入時健診（年）<span class="fid">es.healthCheckY2</span></label><input id="es_healthCheckY2" oninput="p()"></div>
-        <div class="fg"><label>（月）<span class="fid">es.healthCheckM2</span></label><input id="es_healthCheckM2" oninput="p()"></div>
+        <div class="fg"><label>雇入時健診（年）<span class="fid">es.healthCheckY2</span></label><input id="es_healthCheckY2" oninput="p()" data-optional="1" placeholder="空欄でよい"></div>
+        <div class="fg"><label>（月）<span class="fid">es.healthCheckM2</span></label><input id="es_healthCheckM2" oninput="p()" data-optional="1" placeholder="空欄でよい"></div>
       </div>
       <div class="fg"><label>定期健診の頻度（受診タイミング）<span class="fid">es.healthCheckFreq</span></label><select id="es_healthCheckFreq" onchange="p()"><option value="">（未選択＝その後１年ごと）</option><option value="年1回（毎年実施）">年1回（その後１年ごとに実施）</option><option value="年2回（半年ごと）">年2回（その後半年ごとに実施）</option><option value="その他">その他（１年ごと表示）</option></select></div>
       <div id="hcNightWarn" hidden style="margin:-4px 0 8px;padding:7px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:12px;line-height:1.6;"></div>
@@ -580,7 +580,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=1797232843"></script>
+<script src="ofusa_common.js?v=1797318000"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -2788,7 +2788,7 @@ if(!window._selectCaseListenerAdded){
 /* ver.20261201.01: 雇用条件書の確認リンク（企業に1-5号・1-6号を見てもらい、変更箇所にチェック→どう変わるかを入れてもらう）
    ・発行：Saysayで案件を開いて「🔗 確認リンク」→ 1-5・1-6のページと変数の値をそのまま doc_reviews に保存 → URLと送付文
    ・企業：1_6.html?review=トークン（言語版 1_6_vi.html?review=… も同じ）。ログイン不要（RPC review_get / review_submit）
-   ・案シスからは 1_6_xx.html?caseId=…&rvIssue=1 で開くと、読み込み後に発行画面が自動で開く
+   ・案シスからは 1_6_xx.html?caseId=…&rvIssue=1 で開くと、読み込み後に発行画面が自動で開く（ver.20261215.02〜：回答待ちのリンクがあれば、その画面＝［✏️ 今の書類でリンクを直す］が開く）
    ・複数人：発行のときに同じ会社のほかの案件を選ぶと、1本のリンクで全員分を確認。人ごとに違う欄は黄色で囲み、変更は「全員／この人」を選べる
    ・案シスの「1-6回答」から 1_6_xx.html?caseId=…&rvApply=<回答のid> で開くと、反映の確認（はい／いいえ）が自動で開く。はい→反映・保存（人ごとの変更は雇用条件セットを作り直す）→修正版のリンクと案内文
    ・回答の反映：同じ案件をSaysayで開くと「確認リンクの回答あり」が出る →［反映する］で入力欄に入れる → 💾 DB保存で雇用条件セットも更新 */
@@ -3168,13 +3168,14 @@ if(!window._selectCaseListenerAdded){
       +peopleHtml
       +'<div id="rvKoshin"></div><div id="rvPreChk"></div><div id="rvDupWarn"></div>'
       +'<div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;">'+tplSel
-      +'<label style="font-size:13px;">有効期限 <select id="rvDays"><option value="7">7日</option><option value="10" selected>10日</option><option value="14">14日</option><option value="30">30日</option></select></label></div>'
+      +'<span id="rvDueTx" title="会社に送った日から3営業日後の17時（土日・祝日を除く）。リンクはその14日後まで開けます" style="font-size:13px;color:#334155;">回答期限：3営業日後の17時</span></div>'
       +'<details style="font-size:13px;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;"><summary style="cursor:pointer;font-weight:700;color:#334155;">🔒 企業に変更させない項目・説明（ふだんは見なくて大丈夫）</summary>'
       +'<p style="margin:6px 0;color:#475569;line-height:1.7;">今の1-5号・1-6号（この画面の内容）をそのまま企業に見せます。企業は変えたい欄を選んで、変更後の内容を入れて返します。<br>氏名・所属機関名・作成日・分野・業務区分・雇用契約期間・自動計算の欄・法定の欄は、いつも変更できません。</p>'
       +'<div style="display:flex;flex-wrap:wrap;gap:6px;">'+chips+'</div>'+lockNote+'</details>'
       +'<div id="rvIssueMsg" style="font-size:13px;color:#b91c1c;"></div>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn" id="rvCancel" style="background:#e2e8f0;">やめる</button><button class="btn" id="rvGo" style="background:#1e3a8a;color:#fff;">リンクを作る</button></div></div>';
     document.body.appendChild(box);
+    RV.due().then(function(dd){ var t=box.querySelector('#rvDueTx'); if(t&&dd.text) t.textContent='回答期限：'+dd.text+'（3営業日後）'; });   // ver.20261215.02
     box.querySelector('#rvCancel').onclick=function(){ box.remove(); };
     var _oc=box.querySelector('#rvOtherCases'); if(_oc) _oc.addEventListener('toggle', function(){ var ar=_oc.querySelector('.rvOtherArrow'); if(ar) ar.textContent=_oc.open?'▾':'▸'; });
     if(lockSet.err){ var _gb=box.querySelector('#rvGo'); _gb.disabled=true; _gb.style.opacity='.5'; box.querySelector('#rvIssueMsg').textContent='🔒 の設定を読めなかったので、リンクは作れません。'; }
@@ -3209,14 +3210,14 @@ if(!window._selectCaseListenerAdded){
         var lang=snap.meta.lang;
         try{ var _pm=snap._peopleMap||{}, _ids=Object.keys(_pm).map(function(k){ return _pm[k]; }); if(_ids.length>1){ var _lm=await RV.caseLangs(_ids), _ls={}; _ids.forEach(function(x){ _ls[_lm[x]||lang]=1; }); if(Object.keys(_ls).length>1){ snap.meta.mixedLang=Object.keys(_ls); } } }catch(_ml){}
         var pmap=snap._peopleMap||{}; delete snap._peopleMap;
-        var days=+box.querySelector('#rvDays').value||10;
-        var row=await sb('doc_reviews', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ version: snap.version||1, parent_id: rev?rev.id:null, case_ids: Object.keys(pmap).map(function(k){ return pmap[k]; }), people_map: pmap, case_id:String(info.caseId), company_id:String(info.companyId||''), doc:'1_6', lang:lang, snapshot:snap, expires_at:new Date(Date.now()+days*864e5).toISOString() }) });
+        var _dd=await RV.due();   // ver.20261215.02: 回答期限＝3営業日後の17時、リンクはその14日後まで
+        var row=await sb('doc_reviews', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ version: snap.version||1, parent_id: rev?rev.id:null, case_ids: Object.keys(pmap).map(function(k){ return pmap[k]; }), people_map: pmap, case_id:String(info.caseId), company_id:String(info.companyId||''), doc:'1_6', lang:lang, snapshot:snap, expires_at:_dd.expires }) });
         var tok=row&&row[0]&&row[0].token; if(!tok) throw new Error('リンクを作れませんでした');
         // 前のリンクを閉じる：新しいリンクに全員が入っているものだけ（ほかの人も入っているリンクは残す）
         try{ await checkDup(); var _cl=openLinks.filter(function(x){ return x.id!==row[0].id && (x.case_ids||[]).every(function(c){ return dupIds.indexOf(String(c))>=0; }); }).map(function(x){ return x.id; }); if(_cl.length) await sb('doc_reviews?id=in.('+_cl.join(',')+')&status=eq.sent', { method:'PATCH', body: JSON.stringify({ status:'closed' }) }); }catch(_c2){ console.warn('[確認リンク] 同じ人のリンクを閉じられませんでした',_c2); try{ await sb('doc_reviews?case_id=eq.'+encodeURIComponent(info.caseId)+'&case_ids=cd.%7B'+dupIds.map(function(x){ return encodeURIComponent('"'+x+'"'); }).join(',')+'%7D&status=eq.sent&id=neq.'+row[0].id, { method:'PATCH', body: JSON.stringify({ status:'closed' }) }); }catch(_c){} }
         var url=location.origin+location.pathname+'?review='+tok;
         var nm=snap.people.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||snap.meta.applicant||'';
-        var due=(new Date(Date.now()+days*864e5).getMonth()+1)+'月'+new Date(Date.now()+days*864e5).getDate()+'日';
+        var due=_dd.text;
         var tp=tpls[+(box.querySelector('#rvTpl')||{}).value||0]||tpls[0];
         var msg=fillTpl(tp.body,{ '会社名':snap.meta.company||'', '対象者':nm, 'URL':url, '期限':due,
           '対象者名': snap.people.length>1?'下記の方':(nm?nm+'さん':''),
@@ -3565,7 +3566,7 @@ if(!window._selectCaseListenerAdded){
     try{ var e=document.getElementById(id), fg=e&&e.closest('.fg'), lb=fg&&fg.querySelector('label'); if(lb) return lb.textContent.replace(/\s*es\.[A-Za-z0-9_]+/g,'').replace(/\s+/g,' ').trim(); }catch(x){} return id; }
   // ===== ver.20261203.15: ①確認リンクのボタンを今やることに合わせる ⑤反映を元に戻す ⑥キーボード =====
   RV.latest = async function(cid){
-    try{ var rows=await sb('doc_reviews?select=id,token,status,version,answers,answered_at,applied_at,applied_cases,case_ids,people_map,refused,created_at,expires_at&doc=eq.1_6&case_ids=cs.%7B'+encodeURIComponent(cid)+'%7D&status=neq.closed&order=created_at.desc&limit=1'); return rows&&rows[0]||null; }catch(e){ return null; }
+    try{ var rows=await sb('doc_reviews?select=id,token,status,version,answers,answered_at,applied_at,applied_cases,case_ids,people_map,refused,created_at,expires_at,due_at&doc=eq.1_6&case_ids=cs.%7B'+encodeURIComponent(cid)+'%7D&status=neq.closed&order=created_at.desc&limit=1'); return rows&&rows[0]||null; }catch(e){ return null; }
   };
   RV.stateOf = function(r, cid){
     if(!r) return 'none';
@@ -3581,6 +3582,40 @@ if(!window._selectCaseListenerAdded){
     var L={ none:['🔗 確認リンク','1-5・1-6を企業に確認してもらうリンクを作ります','#d97706'], waiting:['🔗 確認リンク（回答待ち）','企業の回答待ちです。押すとリンクをもう一度コピーできます','#b45309'], expired:['🔗 確認リンク（期限切れ）','期限が切れました。押すと作り直せます','#64748b'], answered:['📝 確認リンク（回答あり）','企業から回答が来ています。押すと回答を開きます','#dc2626'], applied:['🔁 確認リンク（反映済み）','反映済みです。押すと修正版を送れます','#15803d'] }[st];
     b.textContent=L[0]; b.title=L[1]; b.dataset.state=st;
   };
+  /* ver.20261215.02: 回答期限＝送った日から3営業日後の17時（土日・祝日を除く。DBの koyou16_due／koyou16_due_text＝AIの1-6と同じ）。リンクはその14日後まで開ける */
+  RV.due = async function(){
+    try{ var t=await sb('rpc/koyou16_due_text',{ method:'POST', body:'{}' }), d=await sb('rpc/koyou16_due',{ method:'POST', body:'{}' });
+      if(t&&d) return { text:String(t), due:new Date(d).toISOString(), expires:new Date(new Date(d).getTime()+14*864e5).toISOString() }; }catch(e){ console.warn('[回答期限] DBで計算できませんでした', e); }
+    var x=new Date(), n=0; while(n<3){ x.setDate(x.getDate()+1); if(x.getDay()!==0&&x.getDay()!==6) n++; }   // 予備：土日だけ除く
+    x.setHours(17,0,0,0);
+    return { text:(x.getMonth()+1)+'月'+x.getDate()+'日（'+'日月火水木金土'[x.getDay()]+'）17時', due:x.toISOString(), expires:new Date(x.getTime()+14*864e5).toISOString() };
+  };
+  /* ver.20261215.02: 回答待ちのリンクを、同じURLのまま今の書類で直す（AIが作ったリンクも同じ）。
+     直す前に 💾 保存。いっしょに確認する人（people_map）はそのまま、ほかの人の書類はDBから読み直す。版・前回からの変更・担当者の連絡・🔒 はそのまま */
+  RV.refreshLink = async function(r, btn){
+    var info=window._lastCaseInfo; if(!info||!info.caseId||!r) return;
+    var n=(r.case_ids||[]).length;
+    if(!confirm('今この画面の1-5・1-6の内容で、確認リンクの中身を直しますか？\n\nURLは変わりません（企業に送り直す必要はありません）。\n先に 💾 保存 しておいてください。'+(n>1?'\nこのリンクは'+n+'人ぶんです。ほかの人の書類は保存されている内容を読み直します。':''))) return;
+    var lb=btn.textContent; btn.disabled=true; btn.textContent='直しています…';
+    try{
+      var cur=(await sb('doc_reviews?select=status,snapshot,people_map,lang&id=eq.'+r.id)||[])[0];
+      if(!cur||cur.status!=='sent') throw new Error('企業が回答したか、閉じたリンクです');
+      var old=cur.snapshot||{}, pm=cur.people_map||{}, me=String(info.caseId);
+      var ids=Object.keys(pm).map(function(k){ return String(pm[k]); }); if(!ids.length) ids=(r.case_ids||[]).map(String);
+      if(ids.indexOf(me)<0) throw new Error('この案件はこのリンクに入っていません');
+      var all=_rvAllCases(), others=ids.filter(function(x){ return x!==me; }).map(function(id){ return all.filter(function(c){ return String(c.id)===id; })[0]; }).filter(Boolean);
+      if(others.length!==ids.length-1) throw new Error('いっしょに確認する人の案件を読めませんでした');
+      var snap=await RV.buildSnapshot(info, old.locks||{}, others);
+      var ol=(old.meta&&old.meta.lang)||cur.lang||'id'; if(snap.meta.lang!==ol) throw new Error('このリンクは「'+ol+'」のページで作ったものです。同じ言語のページで開いてください');
+      var npm=snap._peopleMap||{}; delete snap._peopleMap;
+      ['version','prevChanges','koshinBase','staffNote','refused'].forEach(function(k){ if(old[k]!==undefined) snap[k]=old[k]; });
+      if(old.meta) ['kensetsu','mixedLang'].forEach(function(k){ if(old.meta[k]!==undefined && snap.meta[k]===undefined) snap.meta[k]=old.meta[k]; });
+      snap.editedAt=new Date().toISOString();
+      var up=await sb('doc_reviews?id=eq.'+r.id+'&status=eq.sent',{ method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ snapshot:snap, people_map:npm }) });
+      if(!up||!up.length) throw new Error('企業が回答したか、閉じたリンクです');
+      btn.textContent='✅ 直しました'; showToast('✅ 確認リンクの中身を直しました（URLは同じです）');
+    }catch(e){ console.error('[確認リンクを直す]', e); btn.disabled=false; btn.textContent=lb; showToast('⚠️ 直せませんでした：'+(e&&e.message||e)); }
+  };
   RV.smartOpen = async function(){
     var info=window._lastCaseInfo; if(!info||!info.caseId){ RV.openIssue(); return; }
     var r=await RV.latest(info.caseId), st=RV.stateOf(r, info.caseId);
@@ -3593,10 +3628,10 @@ if(!window._selectCaseListenerAdded){
     var html='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:12px;max-width:560px;width:100%;padding:20px 22px;display:flex;flex-direction:column;gap:10px;">';
     if(st==='waiting'){
       html+='<h2 style="margin:0;font-size:18px;">⏳ 企業の回答待ちです</h2>'+RV.steps(r.version>1?3:1)
-        +'<div class="rvS-info plain">第'+(r.version||1)+'版（'+d(r.created_at)+' 作成・期限 '+d(r.expires_at)+'）　'+((r.case_ids||[]).length>1?(r.case_ids||[]).length+'人で確認':'')+'</div>'
+        +'<div class="rvS-info plain">第'+(r.version||1)+'版（'+d(r.created_at)+' 作成・'+(r.due_at?'回答期限 '+d(r.due_at)+' 17時':'期限 '+d(r.expires_at))+'）　'+((r.case_ids||[]).length>1?(r.case_ids||[]).length+'人で確認':'')+'</div>'
         +'<div class="rvS-sec">リンク</div><div style="display:flex;gap:6px"><input readonly value="'+esc(url)+'" style="flex:1;min-width:0;padding:8px 10px;font-size:13px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;"><button class="btn" id="rvSmCopy">コピー</button></div>'
-        +'<button class="btn rvS-main" id="rvSmRemind">✉️ 催促文をコピー</button><div id="rvSmRemBox"></div>'
-        +'<div class="rvS-grid"><button class="btn" id="rvSmPrev">👀 企業の画面を見る</button><button class="btn" id="rvSmNew" title="今のリンクは使えなくなります">🔗 新しく作り直す</button></div>'
+        +'<div class="rvS-grid"><button class="btn" id="rvSmFirst" title="まだ企業に送っていないとき（AIが作ったリンクなど）。期限は今日から3営業日後の17時">📋 案内文をコピー</button><button class="btn" id="rvSmRemind">✉️ 催促文をコピー</button></div><div id="rvSmRemBox"></div>'
+        +'<div class="rvS-grid"><button class="btn" id="rvSmEdit" title="URLは変えずに、今この画面の1-5・1-6の内容に入れ替えます（企業がまだ回答していないときだけ）">✏️ 今の書類でリンクを直す</button><button class="btn" id="rvSmPrev">👀 企業の画面を見る</button><button class="btn" id="rvSmNew" title="今のリンクは使えなくなります">🔗 新しく作り直す</button></div>'
         +'<div class="rvS-links"><button class="btn" id="rvSmClose">閉じる</button></div>';
     } else {
       html+='<h2 style="margin:0;font-size:18px;">✅ 第'+(r.version||1)+'版の回答は反映済みです</h2>'+RV.steps(3)
@@ -3610,6 +3645,27 @@ if(!window._selectCaseListenerAdded){
     q('#rvSmClose').onclick=function(){ box.remove(); };
     if(q('#rvSmCopy')) q('#rvSmCopy').onclick=function(){ try{ navigator.clipboard.writeText(url).catch(function(){}); }catch(e){} showToast('📋 リンクをコピーしました'); };
     if(q('#rvSmPrev')) q('#rvSmPrev').onclick=function(){ window.open(url+'&preview=1','_blank'); };
+    if(q('#rvSmEdit')) q('#rvSmEdit').onclick=function(){ RV.refreshLink(r, this); };
+    // ver.20261215.02: 案内文（はじめて送る文）をここでも出す。AIが作ったリンクや、送り忘れのとき用。期限は今日から3営業日後の17時
+    if(q('#rvSmFirst')) q('#rvSmFirst').onclick=async function(){
+      var bt=this; bt.disabled=true; bt.textContent='作っています…';
+      try{
+        var sn=(await sb('doc_reviews?select=meta:snapshot->meta,people:snapshot->people,version:snapshot->version,pc:snapshot->prevChanges,sn:snapshot->staffNote,rf:snapshot->refused&id=eq.'+r.id)||[])[0]||{}, pp=sn.people||[], mt=sn.meta||{};
+        var kind=(r.version||sn.version||1)>1?'revision':'first', tp=(await loadTpls(kind))[0]||{ body:TPL_DEF[kind]||'' };
+        var _dd=await RV.due();
+        try{ await sb('doc_reviews?id=eq.'+r.id+'&status=eq.sent',{ method:'PATCH', body: JSON.stringify(Object.assign({ due_at:_dd.due },(!r.expires_at || new Date(r.expires_at)<new Date(_dd.expires))?{ expires_at:_dd.expires }:{})) }); }catch(_x){}   // 企業の画面の回答期限（due_at）もそろえる
+        var nm=pp.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||mt.applicant||'';
+        var msg=fillTpl(tp.body,{ '会社名':mt.company||'', '対象者':nm, 'URL':url, '期限':_dd.text, '対象者名': pp.length>1?'下記の方':(nm?nm+'さん':''),
+          '対象者一覧': pp.length>1?'\n\n【対象者】\n'+pp.map(function(x){ return '・'+x.name+'さん'; }).join('\n'):'',
+          '複数人の一文': pp.length>1?'\n人ごとに違う賃金・控除・就業先は黄色で囲んでいます。':'',
+          '直したところ': (sn.pc||[]).map(function(c){ return '・'+c.label+'：'+c.before+' → '+(c.afterLabel||c.after); }).join('\n')||'・なし',
+          '反映できなかったところ': (typeof refusedBlock==='function'?refusedBlock(sn.rf):''), '担当者からのご連絡': sn.sn?'\n\n【担当者からのご連絡】\n'+sn.sn:'' });
+        if(mt.kensetsu && msg.indexOf('建設分野のため')<0) msg=msg.replace(url, '建設分野のため、確認ページの【建設】昇給・賞与・退職金・建設業退職金共済（建退共）の4項目について、「間違いありません」か「間違いがある」でお答えください。国土交通省の審査で確認される項目のため、4項目すべてにお答えいただくと送信できるようになります。\n\n'+url);
+        q('#rvSmRemBox').innerHTML='<div class="rvS-sec">案内文（ここで直せます・直した内容がコピーされます）</div><textarea id="rvSmRemTx" rows="11" style="width:100%;padding:10px 12px;font-size:13.5px;border:1px solid #cbd5e1;border-radius:10px;line-height:1.7;">'+esc(msg)+'</textarea>';
+        var tx=q('#rvSmRemTx'), cp=function(){ var fb=function(){ try{ tx.select(); document.execCommand('copy'); }catch(_x){} }; try{ navigator.clipboard.writeText(tx.value).catch(fb); }catch(e){ fb(); } showToast('📋 案内文をコピーしました（回答期限 '+_dd.text+'）'); };
+        cp(); bt.disabled=false; bt.textContent='📋 案内文をもう一度コピー'; bt.onclick=cp;
+      }catch(e){ console.error('[案内文]',e); bt.disabled=false; bt.textContent='📋 案内文をコピー'; showToast('⚠️ 案内文を作れませんでした'); }
+    };
     // ver.20261204.01: 催促文（テンプレート「回答の催促」に、会社名・対象者・期限・リンクを入れる）
     if(q('#rvSmRemind')) q('#rvSmRemind').onclick=async function(){
       var bt=this; bt.disabled=true; bt.textContent='作っています…';
@@ -3617,7 +3673,8 @@ if(!window._selectCaseListenerAdded){
         var sn=(await sb('doc_reviews?select=meta:snapshot->meta,people:snapshot->people&id=eq.'+r.id)||[])[0]||{}, pp=sn.people||[], mt=sn.meta||{};
         var tp=(await loadTpls('reminder'))[0]||{ body:TPL_DEF.reminder||'' };
         var nm=pp.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||mt.applicant||'';
-        var ex=r.expires_at?new Date(r.expires_at):null, due=ex?(ex.getMonth()+1)+'月'+ex.getDate()+'日':'';
+        var _dd=await RV.due(), due=_dd.text;   // ver.20261215.02: 催促の期限も今日から3営業日後の17時。リンクが先に切れるときはのばす
+        try{ await sb('doc_reviews?id=eq.'+r.id+'&status=eq.sent',{ method:'PATCH', body: JSON.stringify(Object.assign({ due_at:_dd.due },(!r.expires_at || new Date(r.expires_at)<new Date(_dd.expires))?{ expires_at:_dd.expires }:{})) }); }catch(_x){}   // 企業の画面の回答期限（due_at）もそろえる
         var msg=fillTpl(tp.body,{ '会社名':mt.company||'', '対象者':nm, 'URL':url, '期限':due, '対象者名': pp.length>1?'下記の方':(nm?nm+'さん':''),
           '対象者一覧': pp.length>1?'\n\n【対象者】\n'+pp.map(function(x){ return '・'+x.name+'さん'; }).join('\n'):'' });
         q('#rvSmRemBox').innerHTML='<div class="rvS-sec">催促文（ここで直せます・直した内容がコピーされます）</div><textarea id="rvSmRemTx" rows="9" style="width:100%;padding:10px 12px;font-size:13.5px;border:1px solid #cbd5e1;border-radius:10px;line-height:1.7;">'+esc(msg)+'</textarea>';
@@ -3910,7 +3967,7 @@ if(!window._selectCaseListenerAdded){
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addBtn); else addBtn();
     var lastCid='';
     setInterval(function(){ if(lastCid && !document.hidden) RV.btnLabel(); }, 20000);   // ver.20261203.15: ボタンの表示を新しく保つ
-    setInterval(function(){ var i=window._lastCaseInfo; var c=i&&i.caseId?String(i.caseId):''; if(c && c!==lastCid && window._caseLoadDone===c){ lastCid=c; RV.checkAnswers(); RV.btnLabel(); if(Q && Q.get('rvIssue')==='1' && !RV._autoOpened){ RV._autoOpened=true; setTimeout(RV.openIssue,800); } } }, 1500);
+    setInterval(function(){ var i=window._lastCaseInfo; var c=i&&i.caseId?String(i.caseId):''; if(c && c!==lastCid && window._caseLoadDone===c){ lastCid=c; RV.checkAnswers(); RV.btnLabel(); if(Q && Q.get('rvIssue')==='1' && !RV._autoOpened){ RV._autoOpened=true; setTimeout(RV.smartOpen,800); } } }, 1500);
     return;
   }
 
@@ -4048,7 +4105,7 @@ if(!window._selectCaseListenerAdded){
     var M=SNAP.meta||{}, root=document.getElementById('rvRoot');
     var answered=r.status==='answered'||r.status==='applied';
     root.innerHTML='<div class="rv-head"><div style="margin-right:auto"><b>雇用契約書・雇用条件書のご確認</b><small>'+esc(M.company)+' 御中　／　'+(PEOPLE.length>1?esc(PEOPLE.map(function(x){ return x.name; }).join('さん・'))+'さん（'+PEOPLE.length+'名。書類は'+esc(PEOPLE[0].name)+'さんのもの）':esc(M.applicant)+' さん')+'</small>'
-      +'<small class="rv-meta">'+(r.expires_at?'⏰ 回答期限：<b>'+esc(jpDate(r.expires_at))+'</b>　':'')+'💬 ご不明な点は 大房行政書士法人'+(r.staff?'（担当：'+esc(r.staff)+'）':'')+' まで</small></div>'
+      +'<small class="rv-meta">'+(r.due_at?'⏰ 回答期限：<b>'+esc(jpDate(r.due_at))+'17時</b>　':(r.expires_at?'⏰ 回答期限：<b>'+esc(jpDate(r.expires_at))+'</b>　':''))+'💬 ご不明な点は 大房行政書士法人'+(r.staff?'（担当：'+esc(r.staff)+'）':'')+' まで</small></div>'
       +'<label class="rv-ja" title="ベトナム語などの訳の行を隠して、日本語だけで読めます"><input type="checkbox" id="rvJa"> 日本語だけ表示</label>'
       +'<button class="rv-btn" id="rvPrint" title="書類を印刷・PDFで保存できます" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">🖨 印刷・PDF</button>'
       +'<button class="rv-btn" id="rvHelp" title="使い方" style="min-height:36px;background:#1f3563;color:#fff;border-color:#1f3563">？</button>'

@@ -6178,7 +6178,8 @@ var _SRC_GRP={emp:{icon:'📋',name:'雇用条件セット',tb:null,lbl:'es'},co
   per:{icon:'👤',name:'人材情報',tb:'persons',lbl:'p'},so:{icon:'🤝',name:'登録支援機関',tb:'support_orgs',lbl:'so'},ir:{icon:'📝',name:'ヒアリング',tb:'intake_requests',lbl:null}};
 var _SRC_VAR={co:'co',company:'co',_co:'co',cas:'cas',cs:'cas',cas0:'cas',ca:'cas',pd:'per',per:'per',person:'per',psn:'per',es:'emp',_es:'emp',esJ:'emp',es0:'emp',_es0:'emp',emp:'emp',ir:'ir',so:'so',_so:'so',soRow:'so'};
 // 使う会社だけが入れる項目（空でもふつう）。赤い一覧には出さない
-var _SRC_OPT=/^(shift\d|shiftDetail|deductOther\d|allowance\d|a\d(Name|Amt|Calc)|category2|nonReg|other|unpaid|salaryDaily|salaryHourly|calcMonthly|calcHourly|fixedOT|retire|bonus|entry[YMD]|dispatch|jpCompAllow|flex|holidayOther)/i;
+// ver.20261215.02: 雇入れ時の健診（healthCheckY2/M2）は空欄でよい（ユーザー指示「両方空欄で」）
+var _SRC_OPT=/^(healthCheck[YM]2|shift\d|shiftDetail|deductOther\d|allowance\d|a\d(Name|Amt|Calc)|category2|nonReg|other|unpaid|salaryDaily|salaryHourly|calcMonthly|calcHourly|fixedOT|retire|bonus|entry[YMD]|dispatch|jpCompAllow|flex|holidayOther)/i;
 var _srcMapCache=null;
 function _srcBuildMap(){
   if(_srcMapCache) return _srcMapCache;
