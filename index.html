@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261216.02</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261216.03</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -1339,8 +1339,6 @@ async function ssLoad(){
   await ssBuildDocSelect();
   var doc=document.getElementById('ssDoc').value, lang=document.getElementById('ssLang').value;
   var body=document.getElementById('ssBody');
-  // ver.20261106.01: 1-3号はPDFの書類なので、この画面では枠を置けない（署名位置はPDFから自動で設定済み）
-  if(doc==='1_3'){ body.innerHTML='<div style="padding:20px;color:#64748b;font-size:13px;line-height:1.7;">1-3号（受診者の申告書別紙）はPDFの書類のため、この画面では署名欄を調整できません。<br>署名位置はPDFから自動で設定済みです。</div>'; ssMsg(''); return; }
   body.innerHTML='<div style="padding:20px;color:#64748b;font-size:13px;">読み込み中…</div>';
   ssMsg('');
   // スロット定義（無ければ ja を流用して表示だけする）
@@ -1358,6 +1356,32 @@ async function ssLoad(){
       if(_ssSlots.length) ssMsg('この言語はまだ未設定です（'+_ssSlots.length+'枠を配置してください）');
     }
   }catch(e){ ssMsg('スロット取得エラー: '+(e.message||e)); }
+  // ver.20261216.03: 1-3号はPDFの書類。PDFをページごとの絵にして用紙（.doc）として出し、ほかの書類と同じように枠を置けるようにする
+  //   （前はこの画面で調整できなかった）。用紙＝A4の1ページ全体なので、案シスの電子署名（PDFをそのまま使う）と同じ％になる
+  if(doc==='1_3'){
+    body.innerHTML='<div style="padding:20px;color:#64748b;font-size:13px;">PDFを読み込み中…</div>';
+    try{
+      var lib=await _pmLoadPdfJs();
+      var pdf=await lib.getDocument('pdf/1_3_'+lang+'.pdf').promise;
+      var pgs='';
+      for(var i=1;i<=pdf.numPages;i++){
+        var pg=await pdf.getPage(i), vp=pg.getViewport({scale:1.6});
+        var cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+        await pg.render({canvasContext:cv.getContext('2d'), viewport:vp}).promise;
+        pgs+='<div class="doc" style="position:relative;width:794px;margin:10px auto;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);">'
+            +'<img src="'+cv.toDataURL('image/png')+'" style="width:100%;display:block;user-select:none;" draggable="false"></div>';
+      }
+      body.innerHTML='';
+      var fr3=document.createElement('iframe');
+      fr3.id='ssFrame';
+      fr3.style.cssText='width:100%;height:100%;border:none;background:#e2e8f0;display:block;';
+      body.appendChild(fr3);
+      var d3=fr3.contentDocument;   // 空の iframe に書き込む（同じオリジンなので枠を貼れる）
+      d3.open(); d3.write('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#e2e8f0;padding:10px 0;">'+pgs+'</body></html>'); d3.close();
+      _ssFrame=fr3; setTimeout(_ssAttach,150);
+    }catch(e){ body.innerHTML='<div style="padding:20px;color:#b91c1c;font-size:13px;">⚠️ この言語の1-3号のPDFがありません（pdf/1_3_'+lang+'.pdf）</div>'; }
+    return;
+  }
   // 書類をiframeで表示
   body.innerHTML='';
   var fr=document.createElement('iframe');
@@ -2378,6 +2402,14 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261216.03',
+    date: '2026-12-16',
+    notify: true,
+    items: [
+      '🖊 署名欄設定：<b>1-3 受診者の申告書別紙</b>も、この画面で枠を見て<b>動かす・置き直す</b>ことができるようになりました（PDFを画面に出します）'
+    ]
+  },
   {
     version: 'ver.20261216.02',
     date: '2026-12-16',
