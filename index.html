@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261216.01</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261216.02</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -544,7 +544,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
         </span>
       </div>
       <div style="padding:6px 14px;background:#fff7ed;color:#9a3412;font-size:11px;border-bottom:1px solid #fed7aa;">
-        書類の上を<b>ドラッグ</b>すると署名欄を置けます。枠内の×で削除。位置は用紙に対する％で保存するので拡大縮小しても崩れません。
+        書類の上を<b>ドラッグ</b>すると署名欄を置けます。置いた枠は<b>ドラッグで移動</b>、右下の■で<b>大きさを変更</b>、×で削除。枠の近くの文字からの位置も保存するので、中身が増えて行がずれても枠がついていきます。位置は用紙に対する％で保存するので拡大縮小しても崩れません。
         <b>保存した位置は「書類×言語」ごとに1つ</b>で、同じ書類・同じ言語で作るすべての案件に反映されます（案件ごとの設定は不要です）。
       </div>
       <div id="ssBody" style="flex:1;overflow:auto;position:relative;background:#e2e8f0;padding:10px;"></div>
@@ -1354,7 +1354,7 @@ async function ssLoad(){
     if(!_ssSlots.length){
       var rj=await _sbDocs.from('sign_slots').select('*').eq('doc_code',doc).eq('lang','id').order('slot_no');
       _ssSlots=(rj.data||[]).map(function(x){ return {doc_code:doc, lang:lang, slot_no:x.slot_no, label:x.label,
-        signer:x.signer, page_no:1, x_pct:null, y_pct:null, w_pct:null, h_pct:null }; });
+        signer:x.signer, page_no:1, x_pct:null, y_pct:null, w_pct:null, h_pct:null, note:null }; });
       if(_ssSlots.length) ssMsg('この言語はまだ未設定です（'+_ssSlots.length+'枠を配置してください）');
     }
   }catch(e){ ssMsg('スロット取得エラー: '+(e.message||e)); }
@@ -1384,6 +1384,7 @@ function _ssLeafDocs(d){ return Array.prototype.filter.call(d.querySelectorAll('
 function _ssMountOverlays(d){
   var pages=_ssLeafDocs(d);
   if(!pages.length){ ssMsg('用紙(.doc)が見つかりません'); return 0; }
+  _ssApplyAnchors(d, pages);   // ver.20261216.02: 中身の長さで用紙の中の文字が動いていたら、枠もその文字に合わせて動かす
   pages.forEach(function(pg,pi){
     if(getComputedStyle(pg).position==='static') pg.style.position='relative';
     var ov=pg.querySelector('.ss-ov');
@@ -1429,24 +1430,127 @@ function _ssAttach(){
   }catch(e){ ssMsg('読み込みエラー: '+(e.message||e)); }
 }
 function ssMsgBase(){ return (_ssSlots.some(function(s){return s._fromJa;}))?'日本語の位置を流用中':''; }
+/* ===== ver.20261216.02: 枠を「近くの文字」からの位置でも覚える（anchor） =====
+   ％だけだと、案件の中身（住所・手当など）で行が増えたとき、署名する所が下へ動いても枠は同じ所に残ってずれる。
+   そこで保存のときに、枠のいちばん近くの文字（例「受取人（署名）」）と、その文字から枠までの距離を一緒に保存する。
+   案シスの電子署名と、この画面の表示は、その文字を探して枠を置き直す（見つからなければ今までどおり％）。
+   保存先は sign_slots.note の末尾の「[anchor]{…}」（列は足していない。人が書いたメモはそのまま残す）。
+     t=文字 n=同じ文字の何回目か(0始まり・全ページ通し) dx,dy=文字の左上→枠の左上（用紙の幅に対する％） */
+var _SS_ANCHOR_RE=/\s*\[anchor\](\{[^\n]*\})\s*$/;
+function _ssAnchorGet(s){
+  if(s._anchor!==undefined) return s._anchor;
+  var m=String(s.note||'').match(_SS_ANCHOR_RE), a=null;
+  if(m){ try{ a=JSON.parse(m[1]); }catch(e){ a=null; } }
+  s._anchor=a; return a;
+}
+function _ssNoteWith(s){
+  var base=String(s.note||'').replace(_SS_ANCHOR_RE,'');
+  var a=_ssAnchorGet(s);
+  return (base + (a ? ((base?'\n':'')+'[anchor]'+JSON.stringify(a)) : '')) || null;
+}
+// 用紙の中の「文字だけの部品」を、書類の上から順に並べる（案シスの _signAnchorList と同じ数え方にすること）
+function _ssTextEls(pages){
+  var out=[], cnt={};
+  pages.forEach(function(pg,pi){
+    Array.prototype.forEach.call(pg.querySelectorAll('*'), function(el){
+      if(/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName)) return;
+      if(el.closest('.ss-ov,[data-bind],.sign-field-placeholder')) return;
+      var t='';
+      for(var c=el.firstChild;c;c=c.nextSibling){ if(c.nodeType===3) t+=c.nodeValue; }
+      t=t.replace(/\s+/g,' ').trim();
+      if(t.length<2 || t.length>80) return;
+      var n=cnt[t]||0; cnt[t]=n+1;
+      out.push({el:el, t:t, n:n, pi:pi});
+    });
+  });
+  return out;
+}
+function _ssRel(el, pg){
+  var r=el.getBoundingClientRect(), R=pg.getBoundingClientRect();
+  return {x:r.left-R.left, y:r.top-R.top, w:r.width, h:r.height, pw:R.width, ph:R.height};
+}
+// 枠（％）にいちばん近い文字を選んで、その文字からの距離を覚える
+function _ssSetAnchor(s, pages){
+  try{
+    var pi=(s.page_no||1)-1, pg=pages[pi]; if(!pg || s.x_pct==null){ s._anchor=null; return; }
+    var R=pg.getBoundingClientRect(), pw=R.width, ph=R.height;
+    var bx=pw*s.x_pct/100, by=ph*s.y_pct/100, bw=pw*s.w_pct/100, bh=ph*s.h_pct/100;
+    var best=null, bestSc=1e9;
+    _ssTextEls(pages).forEach(function(it){
+      if(it.pi!==pi) return;
+      var e=_ssRel(it.el, pg); if(e.w<=0 || e.h<=0) return;
+      var vg = (e.y+e.h<=by) ? (by-(e.y+e.h)) : (e.y>=by+bh ? (e.y-(by+bh))*1.5 : 0);   // 上にある文字を少し優先
+      var hg = (e.x+e.w<=bx) ? (bx-(e.x+e.w)) : (e.x>=bx+bw ? (e.x-(bx+bw)) : 0);
+      var sc=vg+hg*0.3;
+      if(sc<bestSc){ bestSc=sc; best={it:it, e:e}; }
+    });
+    if(!best || bestSc>pw*0.25){ s._anchor=null; return; }   // 近くに文字がなければ％だけ
+    s._anchor={ t:best.it.t, n:best.it.n,
+                dx:+((bx-best.e.x)/pw*100).toFixed(3), dy:+((by-best.e.y)/pw*100).toFixed(3) };
+  }catch(e){ s._anchor=null; }
+}
+// 覚えた文字を探して、枠の％を今の用紙に合わせて置き直す
+function _ssApplyAnchors(d, pages){
+  if(!_ssSlots.some(function(s){ return s.x_pct!=null && _ssAnchorGet(s); })) return;
+  var els=_ssTextEls(pages);
+  _ssSlots.forEach(function(s){
+    var a=(s.x_pct!=null) && _ssAnchorGet(s); if(!a) return;
+    var it=els.find(function(x){ return x.t===a.t && x.n===a.n; }); if(!it) return;
+    var e=_ssRel(it.el, pages[it.pi]); if(e.w<=0 || e.h<=0) return;
+    var x=(e.x+a.dx*e.pw/100)/e.pw*100, y=(e.y+a.dy*e.pw/100)/e.ph*100;
+    if(x<-1 || y<-1 || x>101 || y+Number(s.h_pct)>101) return;   // 用紙からはみ出すなら％のまま
+    s.page_no=it.pi+1; s.x_pct=+x.toFixed(3); s.y_pct=+y.toFixed(3);
+  });
+}
+// ver.20261216.02: 置いた枠は、ドラッグで動かす・右下の■で大きさを変えられる（前は×で消して置き直すしかなかった）
 function _ssPaint(pg, ov, pageNo, d){
   Array.prototype.forEach.call(ov.querySelectorAll('.ss-box'), function(b){ b.remove(); });
   _ssSlots.filter(function(s){ return (s.page_no||1)===pageNo && s.x_pct!=null; }).forEach(function(s){
     var b=d.createElement('div'); b.className='ss-box';
     b.style.cssText='position:absolute;left:'+s.x_pct+'%;top:'+s.y_pct+'%;width:'+s.w_pct+'%;height:'+s.h_pct+'%;'
-      +'border:2px solid #7F77DD;background:rgba(127,119,221,.12);box-sizing:border-box;';
+      +'border:2px solid #7F77DD;background:rgba(127,119,221,.12);box-sizing:border-box;cursor:move;';
+    b.title='ドラッグで動かす／右下の■で大きさを変える／×で消す';
     b.innerHTML='<span style="position:absolute;top:-16px;left:0;font-size:10px;background:#7F77DD;color:#fff;padding:1px 5px;border-radius:3px;white-space:nowrap;">'
       +(s.label||('署名欄'+s.slot_no))+'</span>'
-      +'<span data-del="'+s.slot_no+'" style="position:absolute;top:-8px;right:-8px;width:18px;height:18px;line-height:16px;text-align:center;background:#ef4444;color:#fff;border-radius:50%;font-size:12px;cursor:pointer;">×</span>';
+      +'<span data-del="'+s.slot_no+'" style="position:absolute;top:-8px;right:-8px;width:18px;height:18px;line-height:16px;text-align:center;background:#ef4444;color:#fff;border-radius:50%;font-size:12px;cursor:pointer;">×</span>'
+      +'<span data-rs="1" style="position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;background:#7F77DD;border:1px solid #fff;cursor:nwse-resize;"></span>';
     b.querySelector('[data-del]').addEventListener('mousedown', function(ev){
       ev.stopPropagation(); ev.preventDefault();
       var no=Number(ev.target.getAttribute('data-del'));
-      _ssSlots.forEach(function(x){ if(x.slot_no===no){ x.x_pct=x.y_pct=x.w_pct=x.h_pct=null; } });
+      _ssSlots.forEach(function(x){ if(x.slot_no===no){ x.x_pct=x.y_pct=x.w_pct=x.h_pct=null; x._anchor=null; } });
       _ssAttach();
+    });
+    b.addEventListener('mousedown', function(ev){
+      if(ev.target.getAttribute('data-del')) return;
+      ev.stopPropagation(); ev.preventDefault();
+      _ssMoveBox(ev, pg, b, s, d, !!ev.target.getAttribute('data-rs'));
     });
     ov.appendChild(b);
   });
 }
+function _ssMoveBox(ev, pg, b, s, d, resize){
+  var r=pg.getBoundingClientRect(), sx=ev.clientX, sy=ev.clientY;
+  var x0=Number(s.x_pct), y0=Number(s.y_pct), w0=Number(s.w_pct), h0=Number(s.h_pct);
+  var cl=function(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); };
+  function mv(e2){
+    var dx=(e2.clientX-sx)/r.width*100, dy=(e2.clientY-sy)/r.height*100;
+    if(resize){
+      s.w_pct=+cl(w0+dx, 2, 100-x0).toFixed(3); s.h_pct=+cl(h0+dy, 1, 100-y0).toFixed(3);
+      b.style.width=s.w_pct+'%'; b.style.height=s.h_pct+'%';
+    }else{
+      s.x_pct=+cl(x0+dx, 0, 100-w0).toFixed(3); s.y_pct=+cl(y0+dy, 0, 100-h0).toFixed(3);
+      b.style.left=s.x_pct+'%'; b.style.top=s.y_pct+'%';
+    }
+  }
+  function up(){
+    d.removeEventListener('mousemove',mv); d.removeEventListener('mouseup',up);
+    _ssSetAnchor(s, _ssLeafDocs(d));
+    _ssDirty(true);
+    _ssAttach();
+  }
+  d.addEventListener('mousemove',mv); d.addEventListener('mouseup',up);
+}
+function _ssDirty(on){ var m=document.getElementById('ssMsg'); if(on && m && !/未保存/.test(m.textContent)) setTimeout(function(){ ssMsg('● 未保存の変更があります（保存を押してください）'); }, 0); }
 function _ssDrag(ev, pg, ov, pageNo, d){
   ev.preventDefault();
   var r=pg.getBoundingClientRect(), x0=ev.clientX-r.left, y0=ev.clientY-r.top;
@@ -1466,29 +1570,50 @@ function _ssDrag(ev, pg, ov, pageNo, d){
     if(w<12||h<8){ return; }   // 誤クリック無視
     var empty=_ssSlots.filter(function(s){ return s.x_pct==null; });
     var target=empty.length?empty[0]:null;
-    if(!target){ ssMsg('置ける署名欄がありません（この書類のスロットはすべて配置済みです）'); return; }
+    if(!target){
+      // ver.20261216.02: 枠の定義がまだ無い書類（6-3・15-x など）や、もう1つ足したいときは、新しい署名欄を作る
+      if(_ssSlots.length && !confirm('この書類の署名欄はすべて置いてあります。\n署名欄をもう1つ足しますか？（動かしたいときは、置いてある枠をドラッグしてください）')) return;
+      var no=_ssSlots.reduce(function(m,s){ return Math.max(m, Number(s.slot_no)||0); }, 0)+1;
+      target={ doc_code:document.getElementById('ssDoc').value, lang:document.getElementById('ssLang').value,
+               slot_no:no, label:(no===1?'本人署名':'署名欄'+no), signer:'applicant', page_no:1,
+               x_pct:null, y_pct:null, w_pct:null, h_pct:null, note:null };
+      _ssSlots.push(target);
+    }
     target.page_no=pageNo;
     target.x_pct=+(x/r.width*100).toFixed(3);
     target.y_pct=+(y/r.height*100).toFixed(3);
     target.w_pct=+(w/r.width*100).toFixed(3);
     target.h_pct=+(h/r.height*100).toFixed(3);
+    _ssSetAnchor(target, _ssLeafDocs(d));
+    _ssDirty(true);
     _ssAttach();
   }
   d.addEventListener('mousemove',mv); d.addEventListener('mouseup',up);
 }
+// ver.20261216.02: 日本語1種類の書類（どの言語でも同じファイル）。保存すると全部の言語に同じ位置を入れる
+var _SS_ONE_FILE={'1_10':1,'1_32':1,'6_3':1};
 async function ssSave(){
   var doc=document.getElementById('ssDoc').value, lang=document.getElementById('ssLang').value;
-  var rows=_ssSlots.map(function(s){
-    return { doc_code:doc, lang:lang, slot_no:s.slot_no, signer:s.signer||'applicant', label:s.label,
-             page_no:s.page_no||1, x_pct:s.x_pct, y_pct:s.y_pct, w_pct:s.w_pct, h_pct:s.h_pct,
-             enabled:true, updated_at:new Date().toISOString() };
+  // 保存の前に、今の用紙で「近くの文字」を取り直す（前に保存した枠にも付ける）
+  try{ var _d=_ssFrame&&_ssFrame.contentDocument; if(_d){ var _pg=_ssLeafDocs(_d); _ssSlots.forEach(function(s){ if(s.x_pct!=null) _ssSetAnchor(s,_pg); }); } }catch(e){}
+  var langs=[lang];
+  if(_SS_ONE_FILE[doc]){
+    langs=Array.prototype.map.call(document.querySelectorAll('#ssLang option'), function(o){ return o.value; });
+  }
+  var rows=[];
+  langs.forEach(function(lg){
+    _ssSlots.forEach(function(s){
+      rows.push({ doc_code:doc, lang:lg, slot_no:s.slot_no, signer:s.signer||'applicant', label:s.label,
+                  page_no:s.page_no||1, x_pct:s.x_pct, y_pct:s.y_pct, w_pct:s.w_pct, h_pct:s.h_pct,
+                  note:_ssNoteWith(s), enabled:true, updated_at:new Date().toISOString() });
+    });
   });
   if(!rows.length){ ssMsg('保存するスロットがありません'); return; }
   ssMsg('保存中…');
   try{
     var r=await _sbDocs.from('sign_slots').upsert(rows,{onConflict:'doc_code,lang,slot_no'});
     if(r.error) throw r.error;
-    ssMsg('✅ 保存しました（'+rows.length+'件）');
+    ssMsg('✅ 保存しました（'+_ssSlots.length+'件'+(langs.length>1?'・日本語1種類の書類なので全'+langs.length+'言語に同じ位置':'')+'）');
     ssBuildDocSelect();
   }catch(e){ ssMsg('❌ 保存失敗: '+(e.message||e)); }
 }
@@ -2253,6 +2378,16 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261216.02',
+    date: '2026-12-16',
+    notify: true,
+    items: [
+      '🖊 署名欄設定：置いた枠を<b>ドラッグで動かす</b>・右下の■で<b>大きさを変える</b>ことができるようになりました。署名欄がまだ無い書類も、ドラッグで新しく置けます',
+      '🖊 署名欄設定：枠の近くの文字（例「受取人（署名）」）からの位置も保存するので、案件の中身で<b>行が増えて署名の所が下がっても、枠がついていきます</b>（電子署名でも同じ）。今ある設定は、開いて<b>保存を押し直す</b>と効きます',
+      '🖊 1-10・1-32・6-3（日本語1種類の書類）は、保存すると<b>全部の言語に同じ位置</b>が入ります'
+    ]
+  },
   {
     version: 'ver.20261216.01',
     date: '2026-12-16',
