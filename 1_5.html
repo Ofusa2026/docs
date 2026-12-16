@@ -407,7 +407,7 @@ document.title=_T15.title;
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle"></div>
-    <div class="ver">ver.20261116.16</div>
+    <div class="ver">ver.20261216.04</div>
   </div>
   <div class="bar-btns">
     <button class="btn btn-save" onclick="saveFormGeneric('1_5')">💾 DB保存</button>
@@ -558,7 +558,26 @@ ${_T15.L201()}
   _fontSize=(_fontSize===8.5)?8.5:_fontSize;
   _applyFontSize();
   _apply15LangFontSize();
+  _fit15();
   setupPageTracker();
+}
+
+// ver.20261216.04: 中身（会社名・ミャンマー語の訳など）が長くて1枚（A4＝1123px）からはみ出すときは、
+//   行の間を少しずつ詰め（1.9→1.4）、それでも入らなければ訳の文字を少し小さくして、下の署名欄まで1枚に入れる。
+//   入るときは何もしない（今までと同じ見た目）。
+function _fit15(){
+  var d=document.querySelector('#pageArea .doc'); if(!d) return;
+  var H=1123, st=document.getElementById('_fit15St');
+  d.style.lineHeight=''; if(st) st.textContent='';
+  var hh=function(){ return Math.max(d.offsetHeight, d.scrollHeight); };
+  if(hh()<=H) return;
+  var lh=1.9;
+  while(hh()>H && lh>1.45){ lh-=0.1; d.style.lineHeight=lh.toFixed(2); }
+  if(hh()<=H) return;
+  if(!st){ st=document.createElement('style'); st.id='_fit15St'; document.head.appendChild(st); }
+  for(var k=0.95;k>=0.75 && hh()>H;k-=0.05){
+    st.textContent='#pageArea .doc span.id{font-size:'+(7*k*_fontSize/8.5).toFixed(2)+'pt!important;line-height:'+lh.toFixed(2)+'!important}';
+  }
 }
 
 function _apply15LangFontSize(){
@@ -573,6 +592,7 @@ function _apply15LangFontSize(){
 }
 
 p();
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ try{ _fit15(); }catch(e){} });
 
 // index.htmlからの案件選択を受信（自動追加）
 if(!window._selectCaseListenerAdded){
