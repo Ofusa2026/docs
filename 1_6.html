@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261215.04</div>
+    <div class="ver">ver.20261216.05</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -4036,6 +4036,7 @@ if(!window._selectCaseListenerAdded){
     +'.rv-diff{box-shadow:0 0 0 3px #facc15;background:rgba(253,224,71,.35)!important;pointer-events:auto;position:relative;border-radius:3px}'
     +'.rv-dtag{position:absolute;left:100%;top:-9px;margin-left:2px;white-space:nowrap;background:#facc15;color:#422006;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
     +'.rv-ref{box-shadow:0 0 0 3px #dc2626;background:rgba(220,38,38,.10)!important;position:relative;border-radius:3px}.rv-rtag{position:absolute;left:100%;top:100%;margin-left:2px;background:#dc2626;color:#fff;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;white-space:nowrap;z-index:4}'
+    +'.rv-ask{box-shadow:0 0 0 3px #facc15;background:rgba(250,204,21,.35)!important;position:relative;border-radius:3px;min-width:3em;display:inline-block}.rv-atag{position:absolute;left:0;top:100%;margin-top:1px;white-space:nowrap;background:#ca8a04;color:#fff;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:3;pointer-events:none}'   /* ver.20261216.05: 情報がない空欄（黄色） */
     +'.rv-chg{box-shadow:0 0 0 3px #22c55e;background:rgba(34,197,94,.18)!important;position:relative;border-radius:3px}'
     +'.rv-ctag{position:absolute;left:100%;bottom:100%;margin-left:2px;white-space:nowrap;background:#16a34a;color:#fff;font:700 8px/1.3 "Noto Sans JP",sans-serif;padding:0 4px;border-radius:3px;z-index:4;pointer-events:none;letter-spacing:0;text-indent:0}'
     +'.rv-ptab{width:100%;border-collapse:collapse;font-size:13px}.rv-ptab th,.rv-ptab td{border-bottom:1px solid #eef0f4;padding:5px 4px;text-align:left;vertical-align:top}.rv-ptab th{color:#566070;font-weight:500}'
@@ -4178,11 +4179,13 @@ if(!window._selectCaseListenerAdded){
       if(!seen['L'+label]){ seen['L'+label]=1; var t=document.createElement('span'); t.className='rv-tag'; t.style.setProperty('--c',R.col); t.textContent='🔒'+R.tag; el.appendChild(t); }
       el.addEventListener('click',function(){ toast(lockMsg(key,kind,label)); }); };
     if(!CONF.company) CONF.company=CONF_DEF.company;   // ver.20261202.02: 雇用主・お名前・住所（英語も）の確認はいつも聞く（①のいちばん上）
+    var ASK0=askMap();
     _ksAdd();   // ver.20261215.01: 建設は昇給・賞与・退職金・建退共も①で聞く
     docs.querySelectorAll('[data-bind]').forEach(function(el){
       var b=el.getAttribute('data-bind');
       if(/monospace/.test(el.getAttribute('style')||'') || /^es\./.test(String(el.textContent||'').trim())){ el.textContent='　　'; el.removeAttribute('style'); }
       if(OTRATE.indexOf(b)>=0) return;   // 割増賃金率は聞かない（印を付けない）
+      if(ASK0[b]) return;   // ver.20261216.05: 情報がない空欄は下で黄色に（左の「📝 情報がない所」で入力）
       if(/^es_flex(Flg|Unit|Type)/.test(b)){ if(b==='es_flexUnit') confEl(el,'flex'); return; }
       var v=VARS[b]; if(!v){ if(/^es_a\d|^es_deductOther|^es_shift|^es_sub/.test(b)){ v=VARS[b]={sec:'',label:b,val:(el.textContent||'').trim(),kind:'text'}; } else return; }
 
@@ -4214,6 +4217,11 @@ if(!window._selectCaseListenerAdded){
       el.addEventListener('click',function(ev){ if(ev.target.closest('.rv-pill,.rv-inl')) return; setTimeout(function(){ toast('「'+REF[b].after+'」へのご依頼は反映できませんでした。理由：'+(REF[b].reason||'対応できない内容のため')); },0); }); });
     var PREV={}; (SNAP.prevChanges||[]).forEach(function(c){ if(c.type==='var') PREV[c.key]=c; }); var cseen={};
     docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!PREV[b]) return; el.classList.add('rv-chg'); if(!cseen[b]){ cseen[b]=1; var t=document.createElement('span'); t.className='rv-ctag'; t.textContent='前回から変更'; el.appendChild(t); } });
+    // ver.20261216.05: 情報がない空欄（AIの1-6で「会社に聞く」にした欄）は黄色にして「情報がないので教えてください」。入力は左の「📝 情報がない所」で
+    var ASK=askMap(), aseen={};
+    docs.querySelectorAll('[data-bind]').forEach(function(el){ var b=el.getAttribute('data-bind'); if(!ASK[b]) return; el.classList.add('rv-ask'); if(!String(el.textContent||'').trim()) el.textContent='　　　'; if(!aseen[b]){ aseen[b]=1; var t=document.createElement('span'); t.className='rv-atag'; t.textContent='情報がないので教えてください'; el.appendChild(t); }
+      el.addEventListener('click',function(ev){ if(ev.target.closest('.rv-pill,.rv-inl')) return; setTimeout(function(){ var ip=document.querySelector('#rvSide [data-ask="'+b+'"]'); if(ip){ var sd=document.getElementById('rvSide'), rt=document.getElementById('rvRoot'); if(rt&&rt.classList.contains('rv-m')&&sd) sd.classList.add('open'); ip.scrollIntoView({block:'center',behavior:'smooth'}); try{ ip.focus({preventScroll:true}); }catch(e){} } },60); }); });
+    Object.keys(ASK).forEach(function(k){ if(!ITEMS[k]) ITEMS[k]={ key:k, type:'var', sec:ASK[k].sec, label:ASK[k].label, val:'', els:[], first:document.createElement('span') }; });
     function confEl(el,g){ el.classList.add('rv-conf'); el.dataset.conf=g; CONF[g]=CONF[g]||CONF_DEF[g]||{ title:g, what:g, vs:'実際の働き方' }; el.addEventListener('click',function(ev){ ev.stopPropagation(); toast('「'+CONF[g].title+'」は、変更ではなく間違いがないかの確認をお願いしています。①でお答えください。'); }); }
     function pickEl(el,key,v){
       el.classList.add('rv-pick'); el.dataset.key=key;
@@ -4302,13 +4310,15 @@ if(!window._selectCaseListenerAdded){
     if(!on && inl) inl.remove(); }
   function ph(it){ return /^[0-9,.:]+$/.test(String(it.val).replace(/[円日分時間年月%]/g,''))&&it.val!=='' ? 'どう変わるか：数字だけ（'+it.val+' → ?）' : 'どう変わるか（正しい内容）'; }
 
+  function askLabel(k){ var m=/^es_a(\d+)(Amt|Name|Calc|Cond)/.exec(k); if(m) return '手当'+m[1]+'の'+({Amt:'金額',Name:'名前',Calc:'計算方法',Cond:'支給条件'}[m[2]]); var M={es_salaryMonthly:'月給',es_salaryHourly:'時間給',es_salaryDaily:'日給',es_fixedOT:'固定残業代',es_startTime:'始業時刻',es_endTime:'終業時刻',es_breakTime:'休憩時間',es_workDays:'所定労働日数',es_bonus:'賞与',es_retirement:'退職金',es_raise:'昇給',es_payDay:'賃金の支払日',es_closeDay:'賃金の締切日',es_officeName:'就業の場所',es_officeAddress:'就業の場所の住所',es_officeTel:'就業の場所の電話番号',es_jobDesc:'従事すべき業務の内容'}; return M[k]||k.replace(/^es_/,''); }
+  function askMap(){ var m={}; (SNAP.askBlanks||[]).forEach(function(x){ if(!x||!x.key) return; var v=VARS[x.key]||{}; var lb=(x.label&&!/^es_/.test(x.label))?x.label:(v.label&&!/^es_/.test(v.label)?v.label:askLabel(x.key)); m[x.key]={ key:x.key, label:lb, sec:x.sec||v.sec||'' }; }); return m; }   // ver.20261216.05
   /* 右側 */
   function renderSide(){
     var side=document.getElementById('rvSide'); if(!side) return;
     if(S.done){ side.innerHTML='<div class="rv-card rv-act" role="status" style="background:'+(S.done==='ok'?'#e2f3e8':'#fff3d6')+'"><h2>'+(S.done==='ok'?'ご確認ありがとうございました':'ご回答を送りました')+'</h2><p style="margin:0;font-size:15px;line-height:1.7">'+(S.done==='ok'?'担当者に「確認しました・変更はありません」をお伝えしました。':'大房行政書士法人が内容を確認して、あらためてご連絡します。')+'</p><p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#475569">回答は1回だけ送れます。内容を変えたいときは、担当者にご連絡ください。</p></div>'
       +progHtml(false)
       +(S.sent?'<div class="rv-card"><h2>送った内容（控え）</h2>'+summaryHtml(S.sent)+'<button class="rv-btn" id="rvPrintSum">🖨 控えを印刷・PDF</button></div>':''); var ps=side.querySelector('#rvPrintSum'); if(ps) ps.onclick=function(){ document.getElementById('rvRoot').classList.add('rv-printsum'); window.print(); setTimeout(function(){ document.getElementById('rvRoot').classList.remove('rv-printsum'); },500); }; return; }
-    var picked=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]; }).map(function(k){ return ITEMS[k]; });
+    var ASKM=askMap(), picked=Object.keys(S.on).filter(function(k){ return S.on[k]&&ITEMS[k]&&!ASKM[k]; }).map(function(k){ return ITEMS[k]; });
     var h='<button type="button" class="rv-grip" id="rvGrip">'+(side.classList.contains('open')?'▼ 書類にもどる':'▲ 確認・変更の入力を開く（'+picked.length+'件）')+'</button><div class="rv-card rv-stepcard"><ol class="rv-steps" id="rvSteps"></ol></div><div class="rv-card rv-act"><div class="rv-actrow"><b id="rvProg"></b><span id="rvReady"></span></div><button class="rv-btn" id="rvSend"></button><div id="rvWarns" style="display:flex;flex-direction:column;gap:6px"></div></div>';
     h+='<div class="rv-card rv-c1"><h2>① 間違いがないか確認してください（必須）</h2>'+Object.keys(CONF).map(function(g){ var c=S.conf[g]||'';
       return '<div style="display:flex;flex-direction:column;gap:8px"><div data-cfgo="'+g+'" role="button" tabindex="0" title="書類のその場所へ移動" style="cursor:pointer;display:flex;flex-direction:column;gap:6px"><b style="font-size:15px">'+esc(CONF[g].title)+' <span style="font-size:12px;font-weight:700;color:#27408b;white-space:nowrap">📍 書類で見る</span></b>'+(c==='ok'?'':'<span style="font-size:14px;color:#3b3f4a;line-height:1.7">'+(CONF[g].desc?esc(CONF[g].desc):'書類の青い枠（'+esc(CONF[g].what||CONF[g].title)+'）が、'+esc(CONF[g].vs||'実際の働き方')+'と合っているかご確認ください。')+'</span>')+'</div>'
@@ -4324,6 +4334,8 @@ if(!window._selectCaseListenerAdded){
       +(SNAP.staffNote?'<div style="font-size:14px;line-height:1.7;background:#f0fdf4;border-radius:6px;padding:8px 10px;white-space:pre-line"><b>担当者からのご連絡</b>\n'+esc(SNAP.staffNote)+'</div>':'')
       +'<span style="font-size:13px;color:#566070">書類の緑の枠が、前回から変わった欄です。'+(SNAP.koshinBase?'<b>ほかの欄は前回の申請と同じです。</b>緑の枠の所を中心にご確認ください。':'')+'</span></div>';
     h+=diffTable();
+    var AKS=Object.keys(ASKM); if(AKS.length) h+='<div class="rv-card" style="border:2px solid #facc15;background:#fffbea"><h2 style="color:#854d0e">📝 情報がない所（'+AKS.length+'件）</h2><p style="margin:0;font-size:14px;color:#713f12;line-height:1.7">こちらで情報がなく、空欄になっています（書類の黄色の欄）。分かる範囲で教えてください。分からない所は空のままで大丈夫です。</p>'
+      +AKS.map(function(k){ var x=ASKM[k]; return '<label style="display:flex;flex-direction:column;gap:4px;font-size:14px"><b>'+esc((x.sec?x.sec+'｜':'')+x.label)+'</b><input type="text" data-ask="'+esc(k)+'" value="'+esc(S.on[k]?(S.after[k]||''):'')+'" placeholder="分かる範囲で入力" style="font-size:15px;padding:8px 10px;border:1px solid #eab308;border-radius:8px"></label>'; }).join('')+'</div>';
     h+='<div class="rv-card"><h2>② 変更したい所（ある場合だけ）</h2>'+(picked.length?'':'<p style="margin:0;font-size:14px;color:#566070;line-height:1.7">変えたい欄（青い点線）を押すと、ここに入ります。</p>')+picked.map(itemHtml).join('')+'</div>';
     h+='<div class="rv-card"><label for="rvMemo" style="font-size:16px;font-weight:700">③ 備考（書類にない内容・ご質問）</label><textarea id="rvMemo" rows="3" placeholder="例：来年4月から就業場所が増える予定です">'+esc(S.memo)+'</textarea></div>';
     var groups={}; Object.keys(VARS).forEach(function(b){ var k=VARS[b].kind; if(k==='text') return; groups[k]=groups[k]||[]; if(groups[k].indexOf(VARS[b].label)<0) groups[k].push(VARS[b].label); });
@@ -4341,6 +4353,7 @@ if(!window._selectCaseListenerAdded){
     side.querySelectorAll('[data-who]').forEach(function(b){ b.onclick=function(){ var k=b.dataset.who, p2=b.dataset.p, w=Object.assign({}, S.who[k]||{all:true});
       if(p2==='all') w={all:true}; else { delete w.all; w[p2]=!w[p2]; if(!PEOPLE.some(function(pp){ return w[pp.key]; })) w={all:true}; } S.who[k]=w; renderSide(); refresh(); }; });
     side.querySelectorAll('[data-n]').forEach(function(t){ t.oninput=function(){ S.note[t.dataset.n]=t.value; }; });
+    side.querySelectorAll('[data-ask]').forEach(function(t){ t.oninput=function(){ var k=t.dataset.ask, v=t.value.trim(); if(v){ S.on[k]=true; S.after[k]=t.value; } else { S.on[k]=false; delete S.after[k]; } refresh(); }; });   // ver.20261216.05: 入れた分だけ「変更（情報の追加）」として送る
     side.querySelectorAll('[data-opt]').forEach(function(b){ b.onclick=function(){ S.after[b.dataset.k]=b.dataset.opt; resolveGroup(b.dataset.k); renderSide(); refresh(); }; });
     side.querySelectorAll('[data-sk]').forEach(function(el){ var k=el.dataset.sk;
       if(el.tagName==='INPUT'){ el.oninput=function(){ S.sub[k]=el.value; refresh(); }; return; }
