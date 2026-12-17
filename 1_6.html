@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261217.05</div>
+    <div class="ver">ver.20261217.06</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -580,7 +580,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612171625"></script>
+<script src="ofusa_common.js?v=2612171710"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -806,7 +806,7 @@ function p(){
   // ver.20260903: 更新の判断基準 — 案シス contractRenewalCond で選んだ項目だけON（未指定なら従来どおり全ON）
   const _norm=x=>String(x==null?'':x).replace(/[，、]/g,'、').replace(/\s/g,'');
   // ver.20261014.02: 「労働者の勤務成績、態度」のように「、」を含む項目があるので、決まった項目を先に取り出してから残り（その他）を分ける
-  const _rcArr=(()=>{let r=String((window._empLoadedSet&&window._empLoadedSet.contractRenewalCond)||'').replace(/[，]/g,'、');const out=[];['契約期間満了時の業務量','労働者の勤務成績、態度','従事している業務の進捗状況','労働者の業務を遂行する能力','会社の経営状況'].sort((a,b)=>b.length-a.length).forEach(o=>{if(r.replace(/\s/g,'').indexOf(o)>=0){out.push(o);r=r.replace(/\s/g,'').split(o).join('、');}});const rest=r.split(/[、,]/).map(x=>x.trim()).filter(Boolean).join('、');if(rest)out.push(rest);return out;})();
+  const _rcArr=(()=>{let r=String((window._empLoadedSet&&window._empLoadedSet.contractRenewalCond)||'').replace(/[，]/g,'、').replace(/\s/g,'').replace(/勤務成績[・･／\/,，]態度/g,'勤務成績、態度');const out=[];['契約期間満了時の業務量','労働者の勤務成績、態度','従事している業務の進捗状況','労働者の業務を遂行する能力','会社の経営状況'].sort((a,b)=>b.length-a.length).forEach(o=>{if(r.indexOf(o)>=0){out.push(o);r=r.split(o).join('、');}});const rest=r.split(/[、,・･／\/;；\n]/).map(x=>x.replace(/^[\s\d０-９①-⑨.．)）(（]+/,'').trim()).filter(x=>x&&!/^[、,・･／\/;；\s]+$/.test(x)).join('、');if(rest)out.push(rest);return out;})();  /* ver.20261217.06: 「・」「／」「,」や改行で区切った書き方（AIの雇用条件セットなど）も、決まった5項目として読む（全部が「その他」に入っていた） */
   const _rcArrN=_rcArr.map(_norm);
   const _rcSet=_rcArr.length>0;
   const _rcStd=['契約期間満了時の業務量','労働者の勤務成績，態度','従事している業務の進捗状況','労働者の業務を遂行する能力','会社の経営状況'].map(_norm);
