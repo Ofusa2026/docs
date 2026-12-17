@@ -569,7 +569,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261217.08</div>
+    <div class="ver">ver.20261217.09</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -3301,7 +3301,7 @@ async function _p17Hearing(so, _s){
     var want=C.f139?'c':'b', other=C.f139?'b':'c', id={b:['f102','f103','f104','f105'], c:['f109','f110','f111','f112']}, w=id[want], o=id[other];
     if(C[w[0]] || !C[o[0]]) return;
     C[w[0]]=true; C[w[2]]=false; T[w[1]]=String(T[o[1]]||'').trim()||'適宜実施'; T[w[3]]='';
-    C[o[0]]=false; C[o[2]]=true; T[o[1]]=''; T[o[3]]=(C.f094?'a,':'')+want+'で実施';   /* ver.20261217.08: 1-17の決まった形（extra.p17Fixed）を登録した機関＝株式会社メディカ出版だけ、「〇のとおり実施予定」の書き方を b・c の入れ替えに合わせる */ if(ex.p17Fixed && C.f096 && T.f097===other+'のとおり実施予定'){ T.f097=want+'のとおり実施予定'; T[o[3]]=want+'のとおり実施予定'; }
+    C[o[0]]=false; C[o[2]]=true; T[o[1]]=''; T[o[3]]=(C.f094?'a,':'')+want+'で実施';
     if(C.f094 && T.f095) T.f095=String(T.f095).replace(new RegExp('^'+other+'での入居'), want+'での入居');
     if(C.f096 && T.f097) T.f097=String(T.f097).replace(new RegExp('^'+other+'で実施'), want+'で実施');
   })();
