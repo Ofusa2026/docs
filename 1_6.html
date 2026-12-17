@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261216.05</div>
+    <div class="ver">ver.20261217.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2797,6 +2797,7 @@ if(!window._selectCaseListenerAdded){
   'use strict';
   var Q; try{ Q=new URLSearchParams(location.search); }catch(e){ Q=null; }
   var TOKEN = Q && Q.get('review');
+  var QUICK_OK=/[?&]ok=1(&|$)/.test(location.search), VIA='';   // ver.20261217.01: 案内文の「変更がなければ押すだけ」のリンク（&ok=1）で開いたとき
   var PREVIEW=/[?&]preview=1/.test(location.search);   // ver.20261201.29: 担当者が「企業の画面を見る」で開いたとき（送れない）
   var RV = window._RV = {};
   // ver.20261201.04: 企業の画面（?review=）では、ほかのサイトへ行く通信にこのページのアドレス（リンクのしるし）を付けない
@@ -3012,7 +3013,12 @@ if(!window._selectCaseListenerAdded){
     revision:"{会社名} ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\nご確認いただきありがとうございました。\nいただいた変更希望箇所を弊社で確認し、{対象者名}の雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）を修正いたしました。{対象者一覧}\n\n【修正したところ】\n{直したところ}{反映できなかったところ}{担当者からのご連絡}\n\n下記のリンクから、修正した内容をもう一度ご確認ください。前回から変わった欄は緑の枠で表示しています。\n問題なければ「確認しました・変更はありません」を押してください。\n\n{URL}\n\n{期限}までにご回答をお願いいたします。\n※前回お送りしたリンクは使えなくなりました。\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人" };
   TPL_DEF.reminder=TPL_DEF.reminder||"{会社名} ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\n先日お送りした{対象者名}の雇用契約書・雇用条件書について、現時点でご回答を確認できておりませんでしたので、改めてご連絡いたしました。{対象者一覧}\n\nお手数をおかけしますが、下記のリンクから{期限}までにご確認・ご回答をお願いいたします。\n\n{URL}\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人";   // ver.20261204.01: 催促文（DBに無いとき）
   async function loadTpls(kind){ try{ var r=await sb('doc_review_templates?select=id,name,body,is_default&active=eq.true&kind=eq.'+kind+'&order=sort'); if(r&&r.length) return r; }catch(e){} return [{ id:'def', name:'標準', body:TPL_DEF[kind], is_default:true }]; }
-  function fillTpl(body,o){ return String(body).replace(/\{([^{}]+)\}/g,function(m,k){ return (k in o)?o[k]:m; }); }
+  // ver.20261217.01: 確認リンク（?review=）の下に「変更がなければ押すだけ」のリンク（&ok=1）を自動で付ける。テンプレートに {進めるURL} があればそこに入れる
+  function okUrl(u){ return /[?&]review=/.test(String(u||''))&&!/[?&]ok=1/.test(String(u))?String(u)+'&ok=1':''; }
+  function okBlock(u){ var k=okUrl(u); return k?'\n\n▶ 内容に変更がなければ、こちらを押すだけでご回答が完了します（書類の確認画面が開き、「この内容で進める」を押すと送られます）：\n'+k:''; }
+  function fillTpl(body,o){ var b=String(body), auto=o&&o.URL&&b.indexOf('{進めるURL}')<0;
+    if(o&&o.URL&&!('進めるURL' in o)) o=Object.assign({},o,{ '進めるURL': okUrl(o.URL) });
+    return b.replace(/\{([^{}]+)\}/g,function(m,k){ if(k==='URL'&&auto&&(k in o)) return o[k]+okBlock(o[k]); return (k in o)?o[k]:m; }); }
   /* タスクを完了にするか聞く（1-6作成＝1、修正＝11）。依頼〜確認のものだけ */
   RV.askDoneTask = async function(caseIds, idx, tname, why){
     var ids=(caseIds||[]).filter(Boolean); if(!ids.length) return;
@@ -3667,7 +3673,7 @@ if(!window._selectCaseListenerAdded){
         var _dd=await RV.due();
         try{ await sb('doc_reviews?id=eq.'+r.id+'&status=eq.sent',{ method:'PATCH', body: JSON.stringify(Object.assign({ due_at:_dd.due },(!r.expires_at || new Date(r.expires_at)<new Date(_dd.expires))?{ expires_at:_dd.expires }:{})) }); }catch(_x){}
         var nm=pp.map(function(x){ return x.name; }).filter(Boolean).join('さん・')||mt.applicant||'';
-        var msg=(mt.company||'')+' ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\n先日お送りした'+(nm?nm+'さんの':'')+'雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）の内容を、一部修正いたしました。\nお送りしたリンクと同じURLで、最新の内容をご確認いただけます。\n\n'+url+'\n\n'+_dd.text+'までにご回答をお願いいたします。\nご不明な点があれば、お気軽にご連絡ください。\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人';
+        var msg=(mt.company||'')+' ご担当者様\n\nいつもお世話になっております。\n大房行政書士法人です。\n\n先日お送りした'+(nm?nm+'さんの':'')+'雇用契約書・雇用条件書（入管の参考様式第1-5号・第1-6号）の内容を、一部修正いたしました。\nお送りしたリンクと同じURLで、最新の内容をご確認いただけます。\n\n'+url+okBlock(url)+'\n\n'+_dd.text+'までにご回答をお願いいたします。\nご不明な点があれば、お気軽にご連絡ください。\n\n引き続きよろしくお願いいたします。\n\n大房行政書士法人';
         q('#rvSmRemBox').innerHTML='<div class="rvS-sec">直したことを知らせる文（まだ企業に送っていなければ［📋 案内文をコピー］を使ってください）</div><textarea id="rvSmRemTx" rows="11" style="width:100%;padding:10px 12px;font-size:13.5px;border:1px solid #cbd5e1;border-radius:10px;line-height:1.7;">'+esc(msg)+'</textarea><button class="btn" id="rvSmFixCp" style="margin-top:6px">📋 この文をコピー</button>';
         var tx=q('#rvSmRemTx'), cp=function(){ var fb=function(){ try{ tx.select(); document.execCommand('copy'); }catch(_x){} }; try{ navigator.clipboard.writeText(tx.value).catch(fb); }catch(e){ fb(); } showToast('📋 直したことを知らせる文をコピーしました（回答期限 '+_dd.text+'）'); };
         q('#rvSmFixCp').onclick=cp; cp();
@@ -4166,7 +4172,8 @@ if(!window._selectCaseListenerAdded){
     if(answered&&r.answers) S.sent=r.answers;
     if(answered){ S.locked=true; S.done=(r.answers&&r.answers.no_change&&!String(r.answers.memo||'').trim()&&!Object.keys(r.answers.confirms||{}).some(function(k){ return r.answers.confirms[k]&&r.answers.confirms[k].ok===false; }))?'ok':'sent'; root.classList.add('rv-ro'); }
     renderSide(); refresh();
-    if(!answered&&!PREVIEW&&r.first_time!==false) setTimeout(function(){ tour(false); },900);   // ver.20261204.03: 使い方の案内は、その会社で初めての確認のときだけ（スキップできる・？でいつでも見られる）
+    if(!answered&&!PREVIEW&&QUICK_OK){ setTimeout(quickOk,700); }   // ver.20261217.01
+    else if(!answered&&!PREVIEW&&r.first_time!==false) setTimeout(function(){ tour(false); },900);   // ver.20261204.03: 使い方の案内は、その会社で初めての確認のときだけ（スキップできる・？でいつでも見られる）
     if(PREVIEW){ var pb=document.createElement('div'); pb.className='rv-prevbar'; pb.textContent='👀 担当者用のプレビューです（企業にはこの画面が見えます。ここからは送れません）'; root.insertBefore(pb, root.children[1]||null); }
   }
 
@@ -4465,7 +4472,7 @@ if(!window._selectCaseListenerAdded){
     var cf={}; Object.keys(CONF).forEach(function(g){ cf[g]={ title:CONF[g].title, ok:S.conf[g]==='ok', note:S.confNote[g]||'' };
       if(S.conf[g]==='ng'&&g==='flex'&&S.sub['cf.flex']){ cf[g].fix={ has:S.sub['cf.flex'], unit:S.sub['cf.flex']==='yes'?(S.sub['cf.flexUnit']||''):'' }; cf[g].note=(S.sub['cf.flex']==='yes'?'適用あり（'+cf[g].fix.unit+'単位）':'適用なし')+(cf[g].note?'／'+cf[g].note:''); }
       if(S.conf[g]==='ng'&&g==='overtime'&&S.sub['cf.ot']){ cf[g].fix={ ot:S.sub['cf.ot'] }; cf[g].note=(S.sub['cf.ot']==='yes'?'有':'無')+(cf[g].note?'／'+cf[g].note:''); } });
-    return { changes:ch, confirms:cf, memo:S.memo, no_change:ch.length===0, warnings:check().WARN, state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, sent_at:new Date().toISOString() };
+    return { via:VIA||undefined, changes:ch, confirms:cf, memo:S.memo, no_change:ch.length===0, warnings:check().WARN, state:{ on:S.on, after:S.after, note:S.note, sub:S.sub, conf:S.conf, confNote:S.confNote, who:S.who, memo:S.memo }, sent_at:new Date().toISOString() };
   }
   function summaryHtml(a){   // 回答の中身（確認画面・控えで使う）
     var h='<div class="rv-sum"><div class="rv-sumh">① 確認</div>'+Object.keys(a.confirms||{}).map(function(g){ var x=a.confirms[g]; return '<div>・'+esc(x.title)+'：<b>'+(x.ok?'間違いありません':'間違いがある')+'</b>'+(!x.ok&&x.note?'（'+esc(x.note)+'）':'')+'</div>'; }).join('');
@@ -4485,6 +4492,26 @@ if(!window._selectCaseListenerAdded){
       ov.querySelector('#rvTSkip').onclick=end; ov.querySelector('#rvTNext').onclick=function(){ if(i<steps.length-1){ i++; show(); } else end(); }; };
     var end=function(){ root.querySelectorAll('.rv-tourhl').forEach(function(x){ x.classList.remove('rv-tourhl'); }); ov.remove(); try{ localStorage.setItem(key,'1'); }catch(e){} };
     show(); }
+  // ver.20261217.01: 「この内容で進める」（案内文の &ok=1 のリンク）。①の確認をすべて「間違いありません」・変更なしで送る
+  function quickOk(){
+    if(S.done||S.locked) return;
+    var titles=Object.keys(CONF).map(function(g){ return CONF[g].title; });
+    var ov=document.createElement('div'); ov.className='rv-modal';
+    ov.innerHTML='<div class="rv-mbox" role="dialog" aria-modal="true"><h2>この内容で進めますか？</h2>'
+      +'<p class="rv-mnote">雇用契約書・雇用条件書（1-5・1-6）の内容に<b>変更がなければ</b>、下の［✅ この内容で進める］を押すだけでご回答が完了します。送れるのは<b>1回だけ</b>です。</p>'
+      +(titles.length?'<div class="rv-sum"><div class="rv-sumh">次の点も、すべて間違いないものとして送ります</div>'+titles.map(function(t){ return '<div>・'+esc(t)+'</div>'; }).join('')+'</div>':'')
+      +'<p class="rv-mnote">直したい所がある・確かめたい所があるときは［書類を見て確認する］を押して、いつもの画面でご回答ください。</p>'
+      +'<div class="rv-mbtns"><button class="rv-btn" id="rvQkBack">書類を見て確認する</button><button class="rv-btn pri" id="rvQkGo">✅ この内容で進める</button></div></div>';
+    document.getElementById('rvRoot').appendChild(ov);
+    ov.querySelector('#rvQkBack').onclick=function(){ ov.remove(); };
+    ov.querySelector('#rvQkGo').onclick=function(){
+      Object.keys(CONF).forEach(function(g){ S.conf[g]='ok'; });
+      Object.keys(S.on).forEach(function(k){ S.on[k]=false; }); S.memo='';
+      try{ Object.keys(S.on).forEach(syncDoc); }catch(e){}
+      renderSide(); refresh();
+      var c=check(); if(c.P.length){ ov.remove(); toast('この書類は「押すだけ」では送れません。画面で次をご確認ください：'+c.P.join('、')); return; }
+      ov.remove(); VIA='mail_button'; send(true); };
+  }
   function confirmSend(){
     var a=answers(), ov=document.createElement('div'); ov.className='rv-modal';
     ov.innerHTML='<div class="rv-mbox" role="dialog" aria-modal="true"><h2>この内容で送りますか？</h2><p class="rv-mnote">送れるのは<b>1回だけ</b>です。送ったあとに変えたいときは、大房行政書士法人にご連絡ください。</p>'+summaryHtml(a)
