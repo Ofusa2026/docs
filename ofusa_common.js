@@ -10749,6 +10749,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
    ③ 時間外労働が「無」なら、割増率（所定外60H以内・60H超・所定超・法定休日・法定外休日）を 0 に（深夜はそのまま）
        「有」に戻したら、0 のままの欄は 25／50／25／35／25 に戻す
    ④ 時刻の書き方：「8:00」→「08:00」、終業の「00:00」→「24:00」（ヒアリングの答えの形のまま入っていた）
+   ver.20261217.01: ③に「時間外労働が無でも割増率を書く（法定どおり）」のチェックを追加。チェック中・手で直したあとは 0 にしない。法定より低い割増率は赤いアラート
    ============================================================ */
 (function(){
   if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
@@ -10771,7 +10772,61 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   // ② ③ 時間外労働
   var RATES=[['es_ot60under','25'],['es_ot60over','50'],['es_otPrescribed','25'],['es_holidayLegal','35'],['es_holidayNonLegal','25']];
   function otNo(){ var cs=window.cbState||{}; return cs.overtime_no===true && cs.overtime_yes===false; }   // 「有」の□は何もしていないと■（既定）なので、□にしたときだけ
-  function ratesZero(){ var ch=false; RATES.forEach(function(r){ if(put($(r[0]), '0', '時間外労働が「無」なので0にしました')) ch=true; }); return ch; }
+  // ver.20261217.01: 時間外労働が「無」でも割増率を法定どおり書きたい会社がある → 「無でも割増率を書く」のチェック（cbState.ot_rates_keep に保存）。
+  //   チェックがあるときは 0 にしない。時間外労働が「無」のときに割増率の欄を手で直したら、自動でこのチェックを付ける（読み込み直しても 0 に戻さない）
+  function keepOn(){ return (window.cbState||{}).ot_rates_keep===true; }
+  function markKeep(on){ var cs=window.cbState=window.cbState||{}; cs.ot_rates_keep=!!on; try{ if(window._ofMarkDirty) window._ofMarkDirty($('es_ot60under')); }catch(_e){} }
+  function keepBox(){
+    try{
+      var a=$('es_ot60under'); if(!a) return; var fg=a.closest('.fg')||a.parentElement; if(!fg||!fg.parentElement) return;
+      var b=$('ofOtKeepBox');
+      if(!b){
+        b=document.createElement('div'); b.id='ofOtKeepBox';
+        b.style.cssText='font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif;margin:6px 0 8px;padding:7px 9px;border:1px solid #fcd34d;background:#fffbeb;border-radius:6px;font-size:11px;line-height:1.5;color:#78350f;';
+        b.innerHTML='<label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer;font-weight:700;"><input type="checkbox" id="ofOtKeepCb" style="margin-top:2px;">時間外労働が「無」でも、割増率を書く（法定どおり）</label>'
+          +'<div style="font-weight:400;color:#92400e;margin-top:2px;">チェックすると 0% にせず、25／50／25／35／25% を入れます。下の欄で手で直しても、このチェックが付きます。</div>';
+        fg.parentElement.insertBefore(b, fg);
+        $('ofOtKeepCb').addEventListener('change', function(){
+          markKeep(this.checked);
+          if(this.checked ? ratesBack() : ratesZero()) rerender();
+          try{ if(typeof showToast==='function') showToast(this.checked?'✅ 時間外労働「無」でも割増率を書きます':'時間外労働「無」なので割増率を0%にしました'); }catch(_e){}
+        });
+      }
+      b.style.display=otNo()?'':'none';
+      var cb=$('ofOtKeepCb'); if(cb) cb.checked=keepOn();
+      legalWarn(fg);
+    }catch(e){}
+  }
+  // ver.20261217.01: 法定より低い割増率はアラート（時間外 月60H以内25%・月60H超50%、法定休日35%、深夜25%）。
+  //   時間外労働が「無」でチェックなし（0%を書く）ときは、深夜だけ見る。空欄は見ない
+  var LEGAL_MIN=[['es_ot60under',25,'所定外（法定超）月60時間以内'],['es_ot60over',50,'所定外（法定超）月60時間超'],['es_holidayLegal',35,'法定休日'],['es_nightPremium',25,'深夜']];
+  function legalWarn(fg){
+    try{
+      var w=$('ofOtLegalWarn');
+      if(!w){ w=document.createElement('div'); w.id='ofOtLegalWarn';
+        w.style.cssText='font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif;margin:6px 0 8px;padding:7px 9px;border:1.5px solid #fca5a5;background:#fef2f2;border-radius:6px;font-size:11px;line-height:1.6;color:#b91c1c;display:none;';
+        fg.parentElement.insertBefore(w, fg); }
+      var zeroOk=otNo() && !keepOn(), bad=[];
+      LEGAL_MIN.forEach(function(r){
+        var e=$(r[0]); if(!e) return;
+        var t=g(r[0]).replace(/[%％\s]/g,''); var low=false;
+        if(t!=='' && !(zeroOk && r[0]!=='es_nightPremium')){ var n=parseFloat(t); if(!isNaN(n) && n<r[1]){ low=true; bad.push(r[2]+'：'+t+'%（法定 '+r[1]+'%以上）'); } }
+        e.style.boxShadow=low?'0 0 0 2px #ef4444':''; e.title=low?('法定（'+r[1]+'%以上）より低い割増率です'):(e.title||'');
+      });
+      w.innerHTML=bad.length?('⚠️ <b>法定より低い割増率があります</b><br>'+bad.map(function(x){ return '・'+x; }).join('<br>')+'<br><span style="color:#7f1d1d;">労働基準法の最低ラインより低いと、入管・国交省で指摘されます。会社に確認してください。</span>'):'';
+      w.style.display=bad.length?'':'none';
+    }catch(e){}
+  }
+  document.addEventListener('input', function(e){ try{ if(e.target && /^es_(ot60|otPrescribed|holiday|nightPremium)/.test(e.target.id||'')) setTimeout(keepBox, 50); }catch(_e){} }, true);
+  document.addEventListener('input', function(e){   // 「無」のとき割増率を手で直した → 0 に戻さない
+    try{
+      var t=e.target; if(!e.isTrusted || !t || !otNo() || keepOn()) return;
+      if(!RATES.some(function(r){ return r[0]===t.id; })) return;
+      if(/^0*$/.test(String(t.value||'').normalize('NFKC').trim())) return;
+      markKeep(true); keepBox();
+    }catch(_e){}
+  }, true);
+  function ratesZero(){ if(keepOn()) return false; var ch=false; RATES.forEach(function(r){ if(put($(r[0]), '0', '時間外労働が「無」なので0にしました')) ch=true; }); return ch; }
   function ratesBack(){ var ch=false; RATES.forEach(function(r){ var e=$(r[0]); if(e && /^0+$/.test(g(r[0]))) { if(put(e, r[1], '時間外労働が「有」なので元の割増率に戻しました')) ch=true; } }); return ch; }
   function otFromHearing(){
     try{
@@ -10805,7 +10860,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
       if(hcYear(false)) msgs.push('初回の定期健診の年');
       if(otFromHearing()) msgs.push('時間外労働「無」');
       if(otNo() && ratesZero()) msgs.push('割増率を0');
-      lastNo=otNo();
+      lastNo=otNo(); keepBox();
       if(msgs.length){ rerender(); try{ if(typeof showToast==='function') showToast('✅ ヒアリングの答えから入れました：'+msgs.join('・')); }catch(_e){} }
     }catch(e){ console.warn('[1-6 ヒアリングから]', e); }
   }
@@ -10813,6 +10868,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   setInterval(function(){   // 書類の□で「有／無」を切り替えたとき
     try{
       if(!$('es_ot60under')) return;
+      keepBox();
       var n=otNo(); if(lastNo===null){ lastNo=n; return; }
       if(n===lastNo) return; lastNo=n;
       if(n ? ratesZero() : ratesBack()) rerender();
