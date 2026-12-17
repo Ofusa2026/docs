@@ -1,5 +1,7 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261217.01
+ * - feat: 住所の英語は、日本郵便のデータの読みを見て訳す（読みにくい町名の読みまちがいを防ぐ）
  * ver.20261214.02
  * - fix: ログインの鍵が切れていたとき、書類が「ログインが切れています」で止まる前に自動で鍵を新しくする
  * - fix: パソコンの時計がずれていても、ログインしたのに「ログインが切れています」と出続けないようにする
@@ -4921,6 +4923,10 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       var _e=pairs.filter(_isE), _o=pairs.filter(function(x){ return !_isE(x); });
       var _re=_e.length? await _callTranslate(_e,'en',key,[]) : [], _ro=_o.length? await _callTranslate(_o,lang,key,gl) : [];
       var _ie=0,_io=0; return pairs.map(function(x){ return _isE(x) ? (_re[_ie++]||'') : (_ro[_io++]||''); });
+    }
+    // ver.20261217.01: 住所があるときは、APIキーがあってもサーバーで訳す（日本郵便のデータの読みを見て訳すため）。だめなら今までどおり
+    if(key && _aiAvail('') && pairs.some(function(p){ return _isAddr(p.ja)||_isAddr(p.en); })){
+      try{ return await _srvTranslate(pairs.map(function(p){ return String(p.ja.value||''); }), lang, gl, pairs.map(function(p){ return _isAddr(p.ja)||_isAddr(p.en); })); }catch(_e){ console.warn('[住所の翻訳]', _e); }
     }
     if(!key) return await _srvTranslate(pairs.map(function(p){ return String(p.ja.value||''); }), lang, gl, pairs.map(function(p){ return _isAddr(p.ja)||_isAddr(p.en); }));   // ver.20261116.12
       var hasAddr=false;
