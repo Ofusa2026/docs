@@ -49,7 +49,7 @@ input.chk-box:checked::after{content:'';position:absolute;left:3px;top:0px;width
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 様式第２（第３条関係）雇用契約に係る重要事項事前説明書（英語）</div>
-    <div class="ver">ver.20261211.01</div>
+    <div class="ver">ver.20261217.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -720,7 +720,7 @@ async function loadFromDB(passedInfo){
     S('f_allowance3Name', _es.allowance3Name); S('f_allowance3NameEn', _es.allowance3NameEn);
     S('f_allowance4Calc', _es.allowance4Cond); S('f_allowance4CalcEn', _es.allowance4CondEn);   // ver.20261030.09: (d)4つ目の手当
     S('f_allowance4Amount', _es.allowance4Amount);
-    S('f_allowance4Name', _es.allowance4Name); S('f_allowance4NameEn', _es.allowance4NameEn);
+    S('f_allowance4Name', _es.allowance4Name); S('f_allowance4NameEn', _es.allowance4NameEn);   try{ /* ver.20261217.01: 雇用条件の手当が5つ以上（⑤⑥）あるときは、様式が(d)までなので、④〜⑥を(d)に「名目/名目」「金額/金額」でまとめる（その他控除と同じ書き方） */ const _aN=x=>{const t=String(x==null?'':x).normalize('NFKC').replace(/[,，\s円]/g,''); return /^\d+(\.\d+)?$/.test(t)?Number(t).toLocaleString('ja-JP'):'';}; const _aR=[4,5,6].map(n=>{const am=String(_es['allowance'+n+'Amount']!=null&&_es['allowance'+n+'Amount']!==''?_es['allowance'+n+'Amount']:(_es['allowance'+n+'Amt']||'')).trim(); const nu=_aN(am); return {nm:String(_es['allowance'+n+'Name']||'').trim(), en:String(_es['allowance'+n+'NameEn']||'').trim(), am:am, nu:nu, amEn:String(_es['allowance'+n+'AmtEn']||_es['allowance'+n+'AmountEn']||'').trim(), cd:String(_es['allowance'+n+'Cond']||'').trim(), cdEn:String(_es['allowance'+n+'CondEn']||'').trim()};}).filter(a=>a.nm||a.am); if(_aR.length>=2 && _aR.slice(1).length && [5,6].some(n=>String(_es['allowance'+n+'Name']||'').trim()||String(_es['allowance'+n+'Amount']||_es['allowance'+n+'Amt']||'').trim())){ const _aF=(id,val)=>{const e=document.getElementById(id); if(!e) return; const c=String(e.value||'').trim(); if(!c || !/[\/／]/.test(c)) e.value=val;}; _aF('f_allowance4Name', _aR.map(a=>a.nm||'手当').join('/')); _aF('f_allowance4NameEn', _aR.map(a=>a.en||a.nm||'Allowance').join('/')); _aF('f_allowance4Amount', _aR.map(a=>a.nu?a.nu+'円':(a.am||'0円')).join('/')); _aF('f_allowance4AmountEn', _aR.map(a=>a.nu?a.nu+' yen':(a.amEn||a.am||'0 yen')).join('/')); _aF('f_allowance4Calc', _aR.map(a=>a.cd||'-').join('/')); _aF('f_allowance4CalcEn', _aR.map(a=>a.cdEn||a.cd||'-').join('/')); } }catch(_ja){ console.warn('[juuyou 手当⑤⑥]',_ja); }
     S('f_workType', _es.category || (cas&&cas.job_category)); S('f_workTypeEn', _es.categoryEn || (cas&&cas.job_category_en));
     S('f_workCat', (per&&per.kokko_jyuji_koujigyo)?String(per.kokko_jyuji_koujigyo).split(',').join('、'):'');
     if(per&&per.kokko_jyuji_koujigyo){ var _e=document.getElementById('f_workCatEn');
@@ -890,7 +890,7 @@ function jyPrintCheck(){
     ['f_deductFood',['deductFood'],'５．(d)食費'],['f_deductHousing',['deductHousing'],'５．(e)居住費'],['f_deductUtility',['deductUtility'],'５．(f)水道光熱費'],['f_deductOther1Amount',['deductOther1Amount'],'５．(g)その他'],
     ['f_deductTotal',['deductTotal'],'５．控除する金額（合計）'],['f_netPay',['netPay'],'６．手取り支給額']];
   CMPF.forEach(x=>{
-    if(!has(x[0])) return;   if(x[0]==='f_deductOther1Amount' && /[\/／]/.test(g(x[0]))) return;   // ver.20261204.01: その他控除をまとめたときは1つずつ比べない（合計で比べる）
+    if(!has(x[0])) return;   if(x[0]==='f_deductOther1Amount' && /[\/／]/.test(g(x[0]))) return;   if(x[0]==='f_allowance4Amount' && /[\/／]/.test(g(x[0]))) return;   /* ver.20261217.01: ④〜⑥をまとめた(d)は1つずつ比べない */   // ver.20261204.01: その他控除をまとめたときは1つずつ比べない（合計で比べる）
     if(x[0]==='f_fixedOTAmount' && (typeof _fixedOTState!=='undefined'&&_fixedOTState)!=='有') return;
     let ev=null; for(const k of x[1]){ const n=num(es[k]); if(n!=null){ ev=n; break; } }
     if(ev==null) return;                         // 雇用条件に数字が無い項目は比べない
