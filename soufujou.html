@@ -30,7 +30,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 書類送付状</div>
-    <div class="ver">ver.20261111.02</div>
+    <div class="ver">ver.20261217.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -84,7 +84,11 @@
           <option value="sofu_ohin">送付状｜押印書類</option>
           <option value="sofu_zairyu">送付状｜在留カード・パスポート</option>
           <option value="sofu_nintei">送付状｜建設受入計画 認定証</option>
+          <option value="sofu_keiyaku">送付状｜契約書（企業向け・取引基本契約書など）</option>
         </select>
+      </div>
+      <div class="fg" id="fg_docname" style="display:none;"><label>契約書の名前（本文と同封物に入ります）</label>
+        <input id="f_docname" oninput="onDocnameInput()" placeholder="例：取引基本契約書／業務委託契約書／登録支援委託契約書">
       </div>
     </div>
     <div class="fs"><div class="fs-title">宛先・日付</div>
@@ -157,8 +161,25 @@ var TPL = {
 '上記の方の建設特定技能受入計画認定証をお送りいたしますので、ご確認の上ご査収いただけますようお願い申し上げます。',
     closing:'今後ともどうぞよろしくお願い致します。',
     items:'・建設特定技能受入計画認定証',
-    note:'' }
+    note:'' },
+  // ver.20261217.01: 取引先との契約書などを企業へ送るとき（申請人の氏名リストは入れない）
+  sofu_keiyaku: { kojin:false, noNames:true, namesAfter:false, docname:'取引基本契約書', body:
+'{doc}をお送りいたしますので、ご確認の上ご査収いただきますようお願い申し上げます。',
+    closing:'ご不明な点等ございましたら、お気軽にご連絡ください。\n今後ともどうぞよろしくお願い致します。',
+    items:'・{doc}　２部\n・返信用封筒',
+    note:'※ご記名・ご押印の上、１部をご返送ください。\n※もう１部は貴社にて保管をお願いいたします。\n\nよろしくお願いいたします。' }
 };
+function _tplNoNames(){ var k=(document.getElementById('f_tpl')||{}).value||''; return !!(k&&TPL[k]&&TPL[k].noNames); }
+// 契約書の名前を変えたら、本文・同封物の中の前の名前を置き換える（手で直した文はそのまま）
+var _prevDocname='';
+function onDocnameInput(){
+  var nv=v('f_docname')||''; var ov=_prevDocname;
+  if(ov && nv && ov!==nv){
+    ['f_body','f_items'].forEach(function(id){ var e=document.getElementById(id); if(e&&e.value) e.value=e.value.split(ov).join(nv); });
+  }
+  if(nv) _prevDocname=nv;
+  p();
+}
 function applyTemplate(){
   var k=(document.getElementById('f_tpl')||{}).value||'';
   if(!k||!TPL[k]) { p(); return; }
@@ -166,7 +187,16 @@ function applyTemplate(){
   var set=function(id,val){var e=document.getElementById(id);if(e)e.value=val;};
   set('f_body',t.body); set('f_closing',t.closing); set('f_items',t.items); set('f_note',t.note);
   set('f_namesAfter', t.namesAfter?'1':'');
-  if(t.kojin){
+  var dg=document.getElementById('fg_docname'); if(dg) dg.style.display=t.docname?'':'none';
+  if(t.docname){
+    var dn=v('f_docname')||t.docname; set('f_docname',dn); _prevDocname=dn;
+    set('f_body',t.body.split('{doc}').join(dn)); set('f_items',t.items.split('{doc}').join(dn));
+  }
+  if(t.noNames){
+    // 契約書（企業向け）：宛先＝所属機関、氏名リストは使わない
+    if(window._lastCompanyName){ set('f_recipient', window._lastCompanyName); }
+    set('f_names','');
+  }else if(t.kojin){
     // 個人向け：宛先＝申請人本人、氏名リストは使わない
     if(window._lastApplicant){ set('f_recipient', window._lastApplicant); }
     set('f_names','');
@@ -251,6 +281,7 @@ async function loadFromDB(passedInfo){
       const s=(id,val)=>{const e=document.getElementById(id);if(e&&val&&!e.value)e.value=val;};
       const kojin=(v('f_tpl')&&TPL[v('f_tpl')]&&TPL[v('f_tpl')].kojin);
       if(kojin){ s('f_recipient', window._lastApplicant); }
+      else if(_tplNoNames()){ s('f_recipient', window._lastCompanyName); }
       else{
         s('f_recipient', window._lastCompanyName);
         if(window._lastApplicant) s('f_names','－'+window._lastApplicant+'様');
@@ -352,11 +383,12 @@ function msApply(){
     s('f_names','');
   }else{
     if(compKeys.length===1) s('f_recipient', compKeys[0]);
-    s('f_names', rows.map(function(r){return '－'+(r.applicant||'')+'様';}).join('\n'));
+    if(_tplNoNames()) s('f_names','');
+    else s('f_names', rows.map(function(r){return '－'+(r.applicant||'')+'様';}).join('\n'));
   }
   window._lastApplicant=(rows[0].applicant||'').trim();
   if(compKeys.length===1) window._lastCompanyName=compKeys[0];
-  if(rows.length>=2){
+  if(rows.length>=2&&!_tplNoNames()){
     var it=document.getElementById('f_items');
     if(it&&it.value){
       var ls=it.value.split('\n');
