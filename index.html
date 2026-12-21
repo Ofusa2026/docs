@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261217.05</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261221.01</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -2416,6 +2416,14 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261221.01',
+    date: '2026-12-21',
+    notify: false,
+    items: [
+      '🔧 案シスを別のサイトに移す準備：書類一式を作った記録の「作った人」を、ログインのメールからも引けるようにしました。1-17号（英語）の O-Link 公開の知らせを、移ったあとの案シスにも届くようにしました。見た目は変わりません。'
+    ]
+  },
   {
     version: 'ver.20261217.05',
     date: '2026-12-17',
@@ -7245,6 +7253,7 @@ async function _isaPostSetLog(S, P){
   try{
     var em=''; try{ var ss=await _sbDocs.auth.getSession(); em=(ss&&ss.data&&ss.data.session&&ss.data.session.user&&ss.data.session.user.email)||''; }catch(e){}
     var un=''; try{ un=String(localStorage.getItem('ofusa_currentUser')||''); }catch(e){}
+    if(!un && em){ try{ var ur=await _sbDocs.from('users').select('name').ilike('email',em).limit(1); un=(ur&&ur.data&&ur.data[0]&&ur.data[0].name)||''; }catch(e){} }   // ver.20261221.01: 案シスが別のサイトに移って案シスの保存が読めなくても、ログインのメールから名前を引く
     var ch=(P.res&&P.res.checks)||[], cnt={out:0,warn:0,ok:0}; ch.forEach(function(c){ if(cnt[c.severity]!=null) cnt[c.severity]++; });
     var docs=[]; P.collected.forEach(function(c){ var n=c.dk==='drive'?'drive':(c.dk==='isa_ichiran'?'一覧表':_bpShortDoc(c.dk)); docs.push(n); });
     var row={event:'isa_set', doc_key:'isa_set', file:'index.html', user_email:em, user_name:un,
