@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261221.02</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261221.03</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -175,6 +175,11 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
   <button class="notif-btn" onclick="openDocsWhatsNew()" title="アップデート履歴">
     🔔<span id="docsNotifBadge" class="notif-badge" style="display:none;"></span>
   </button>
+  <!-- ver.20261221.03: いまログインしている人とログアウト（_docsWhoShow / docsLogout） -->
+  <div id="docsWho" style="display:none;align-items:center;gap:8px;margin-left:10px;font-size:11px;color:#cbd5e1;">
+    <span id="docsWhoMail" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+    <button type="button" onclick="docsLogout()" title="ログアウトして、別のIDで入り直します" style="padding:4px 10px;border:1px solid #475569;border-radius:6px;background:#1e293b;color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">ログアウト</button>
+  </div>
   <!-- ver.20261124.14: ⚙️（優先書類の設定）は外した。優先書類の欄は 11/18 に外していて、設定しても画面に出なかったため。よく使う書類は ☆ で入れる -->
 </div>
 
@@ -603,8 +608,8 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <script>
 // ver.20260819.08: iframe内書類HTMLのグローバルキャッシュバスター
 //   index.htmlをリロードする度に変わり、案件変更や書類切替で毎回新しい版を要求
-window.__DOCS_CACHE_BUSTER__ = '2612211358';
-window.__DOCS_CACHE_BUSTER__ = '2612211358';
+window.__DOCS_CACHE_BUSTER__ = '2612211618';
+window.__DOCS_CACHE_BUSTER__ = '2612211618';
 // idx系グローバル変数を前置宣言（TDZ回避）
 // ※元の let 宣言は後段のidxInit周辺で行われるが、open_doc('1_4')がそれより先に
 //   実行されて idxSelectedCase / idxAllCases を参照するため、ここで var 宣言しておく
@@ -675,9 +680,9 @@ const docs={
   '16_1':{navId:'nav-16_1',frameId:'frame-16_1',file:'16_1.html?v=1794393342'},
   '17_1':{navId:'nav-17_1',frameId:'frame-17_1',file:'17_1.html?v=1794393342'},
   '18_1':{navId:'nav-18_1',frameId:'frame-18_1',file:'18_1.html?v=1794393342'},
-  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=1797482500'},
-  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=1797482500'},
-  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=1797482500'},
+  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=2612211618'},
+  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=2612211618'},
+  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=2612211618'},
   '7_2':{navId:'nav-7_2',frameId:'frame-7_2',file:'7_2.html?v=1794393342'},
   '8_2':{navId:'nav-8_2',frameId:'frame-8_2',file:'8_2.html?v=1794393342'},
   '9_2':{navId:'nav-9_2',frameId:'frame-9_2',file:'9_2.html?v=1794393342'},
@@ -749,9 +754,9 @@ const docs={
   '16_1':{navId:'nav-16_1',frameId:'frame-16_1',file:'16_1.html?v=1794393342'},
   '17_1':{navId:'nav-17_1',frameId:'frame-17_1',file:'17_1.html?v=1794393342'},
   '18_1':{navId:'nav-18_1',frameId:'frame-18_1',file:'18_1.html?v=1794393342'},
-  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=1797482500'},
-  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=1797482500'},
-  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=1797482500'},
+  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=2612211618'},
+  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=2612211618'},
+  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=2612211618'},
   '7_2':{navId:'nav-7_2',frameId:'frame-7_2',file:'7_2.html?v=1794393342'},
   '8_2':{navId:'nav-8_2',frameId:'frame-8_2',file:'8_2.html?v=1794393342'},
   '9_2':{navId:'nav-9_2',frameId:'frame-9_2',file:'9_2.html?v=1794393342'},
@@ -2395,19 +2400,37 @@ async function _docsDoLogin(){
     var token=res.data && res.data.session && res.data.session.access_token;
     if(!token){ throw new Error('セッションを取得できませんでした'); }
     IDX_TOKEN=token;
-    _docsHideLogin();
+    _docsHideLogin(); _docsWhoShow();
     idxInit();
   }catch(e){
     if(msg){ msg.style.display='block'; msg.textContent='ログイン失敗：'+((e&&e.message)||'メールまたはパスワードが違います'); }
     if(btn){ btn.disabled=false; btn.textContent='ログイン'; }
   }
 }
+// ===== ver.20261221.03: ログイン中の人の表示とログアウト =====
+//   案シスを別のサイトに移してから、Saysay のログインは案シスと別になった。前の共用ID（mail@）が残っていると案件が見つからないので、自分で入り直せるようにする
+async function _docsWhoShow(){
+  try{
+    var s=await _sbDocs.auth.getSession(), em=(s&&s.data&&s.data.session&&s.data.session.user&&s.data.session.user.email)||'';
+    var w=document.getElementById('docsWho'), m=document.getElementById('docsWhoMail'); if(!w||!m) return;
+    m.textContent=em?('👤 '+em):''; m.title=em; w.style.display='flex';
+  }catch(e){}
+}
+async function docsLogout(){
+  var n=0; try{ n=_dirtyList().length; }catch(e){}
+  if(!confirm((n?'⚠️ 保存していない書類が '+n+' 件あります。ログアウトすると、その入力は消えます。\n\n':'')+'Saysayからログアウトします。よろしいですか？\n（案シスはログインしたままです）')) return;
+  // このパソコンの Saysay だけ（scope:'local'）。止めたIDのときはサーバーがエラーを返すことがあるので、端末に残ったログインも必ず消す
+  try{ if(_sbDocs) await Promise.race([_sbDocs.auth.signOut({scope:'local'}), new Promise(function(r){ setTimeout(r,4000); })]); }catch(e){}
+  try{ Object.keys(localStorage).forEach(function(k){ if(/^sb-ehwlgbwpycglmopiqyty-auth-token/.test(k)) localStorage.removeItem(k); }); }catch(e){}
+  IDX_TOKEN=IDX_KEY;
+  location.reload();
+}
 async function _docsAuthGateInit(){
   if(!_sbDocs){ _docsShowLogin('認証ライブラリを読み込めませんでした。ページを再読み込みしてください。'); return; }
   try{
     var s=await _sbDocs.auth.getSession();
     var token=s && s.data && s.data.session && s.data.session.access_token;
-    if(token){ IDX_TOKEN=token; idxInit(); }
+    if(token){ IDX_TOKEN=token; _docsWhoShow(); idxInit(); }
     else { _docsShowLogin(); }
   }catch(e){ _docsShowLogin(); }
 }
@@ -2416,6 +2439,16 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261221.03',
+    date: '2026-12-21',
+    notify: true,
+    items: [
+      '🌐 <b>AI翻訳が「invalid x-api-key」で止まっていたのを直しました</b>。訳が空の欄の自動入力・🌐ボタンでの翻訳が、また使えます。ログインしていれば、設定は何もいりません。',
+      '🤖 1-6号のチェックの「AIの判定」も、同じ理由で止まっていたのを直しました。',
+      '🚪 <b>右上に、いまログインしているIDと［ログアウト］を付けました</b>。「該当するcaseが見つかりません」と出るときは、IDが mail@gyosei-cambo.com になっていないか見て、［ログアウト］を押し、案シスと同じ自分のIDで入り直してください。'
+    ]
+  },
   {
     version: 'ver.20261221.02',
     date: '2026-12-21',

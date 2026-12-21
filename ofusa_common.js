@@ -1,5 +1,8 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261221.03
+ * - fix: AI翻訳・1-6号チェックのAI判定が「invalid x-api-key」で止まっていたのを修正。AIの鍵はブラウザに置かなくなったので、
+ *   翻訳はサーバーのAI（translate-fields）、AI判定はログインした職員だけが使える中継（anken-ai-proxy）を通す
  * ver.20261217.04
  * - feat: 分野参考様式19-1（リネンサプライ）・20-1・20-2（物流倉庫）を追加
  * ver.20261217.01
@@ -348,7 +351,7 @@ async function sb(path,opts={}){
 // ver.20260911.07: 1-6号 AI判定（koyoujoukensho-check スキル移植）
 //   雇用条件書の入力値を ⛔/⚡/✅ で提出前チェックする。
 //   ・機械計算できる項目（最低賃金・控除合計・手取り・週=年÷52.14・休憩・年休）は JS で確定判定
-//   ・文言や整合の総合判断は Claude API（AI翻訳と同じ localStorage の ofusa_apiKey）に委譲
+//   ・文言や整合の総合判断は AI に委譲（ログインした職員だけが使える中継 anken-ai-proxy を通す）
 //   ・過検知防止ルール（G4/G6/G8/G13/G16 相当）をプロンプトに埋め込み
 // ============================================================
 window.OFUSA_MIN_WAGE = { // 令和7年度(2025年10月改定)。毎年10月改定時に更新すること
@@ -688,11 +691,12 @@ window.aiCheck16 = async function(){
     if(e.type==='checkbox'){ if(e.checked) vals[e.id]='checked'; return; }
     var v=String(e.value||'').trim(); if(v) vals[e.id]=v;
   });
-  var key=''; try{ key=localStorage.getItem('ofusa_apiKey')||localStorage.getItem('claudeApiKey')||''; }catch(e){}
+  // ver.20261221.03: AIの鍵はブラウザに置かない（中-30）。ログインしていれば中継（anken-ai-proxy）を通してAIで判定する
+  var aiTok=''; try{ var _t0=_sbToken(); if(_sbUserTokOk(_t0)) aiTok=_t0; }catch(e){}
   var aiChecks=[]; var aiErr='';
   window._c16Last={checks:local.slice(), rules:rules};
-  _renderCheckPanel(local, [], rules, {loading: !!key, note: key?'':'AIのAPIキーが未設定のため、自動計算のチェックのみ表示しています（AI翻訳と同じAPIキー設定で全項目判定できます）。'});
-  if(key){
+  _renderCheckPanel(local, [], rules, {loading: !!aiTok, note: aiTok?'':'ログインが切れているため、自動計算のチェックのみ表示しています（ログインし直すとAIの判定も出ます）。'});
+  if(aiTok){
     try{
       var aiRuleText='';
       if(rules&&rules.pages){
@@ -707,12 +711,13 @@ window.aiCheck16 = async function(){
         +'【自動計算済みの結果（参考・再指摘不要）】'+JSON.stringify(local.map(function(c){return c.severity+':'+c.title;}))+'\n'
         +'【入力値】'+JSON.stringify(vals)+'\n'
         +'出力はJSONのみ（前置き・コードブロック禁止）: {"checks":[{"page":"P1〜P7または全体","severity":"out|warn|ok","category":"...","title":"...","detail":"..."}]} 。out=提出不可級、warn=要確認、ok=問題なし確認済み。最大10件、okは重要なもの2件まで。';
-      var r=await fetch('https://api.anthropic.com/v1/messages',{
+      var r=await fetch(SB_URL+'/functions/v1/anken-ai-proxy',{
         method:'POST',
-        headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiTok,'anthropic-version':'2023-06-01'},
         body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:2500,messages:[{role:'user',content:prompt}]})
       });
       var j=await r.json();
+      if(!r.ok || (j&&j.error)) throw new Error((j&&j.error&&j.error.message)||('AI '+r.status));
       var txt=(j&&j.content&&j.content[0]&&j.content[0].text)||'';
       txt=txt.replace(/```json|```/g,'').trim();
       var parsed=JSON.parse(txt);
@@ -4823,9 +4828,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
  * 翻訳欄（ID末尾 "En" で、対応する日本語欄が存在するもの）の横に 🌐 を出し、
  * 押した欄だけをこの書類の言語に翻訳する（一括翻訳・自動翻訳はしない）。
  * ver.20260831.03: 案シスの「AI翻訳」と同じ方式に統一。
- *   Claude API をブラウザから直接呼び、APIキーは localStorage('ofusa_apiKey')
- *   を共用する（案シスで設定済みなら Saysay でもそのまま使える）。
- *   Supabase Edge Function 経由をやめたため GEMINI_API_KEY の登録は不要。
+ * ver.20261221.03: ブラウザにはAIの鍵を置かない。いつもサーバーのAI（translate-fields）で訳す。
  * 翻訳結果は入力欄に入るだけなので、各書類の 💾DB保存 で従来どおり保存される。
  */
 (function(){
@@ -4854,7 +4857,8 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     ]
   };
   function _apiKey(){
-    try{ return localStorage.getItem('ofusa_apiKey') || localStorage.getItem('claudeApiKey') || ''; }catch(e){ return ''; }
+    // ver.20261221.03: AIの鍵はブラウザに置かない（中-30）。端末に残っている 'server' は案シスの目印で、鍵ではないので使わない → いつもサーバーのAIで訳す
+    return '';
   }
   // ver.20261116.12: APIキーが無い人でも、ログインしていればサーバーのAIで訳せる（Supabase translate-fields）
   function _aiAvail(key){ try{ return !!key || (typeof _sbToken==='function' && typeof _sbUserTokOk==='function' && _sbUserTokOk(_sbToken())); }catch(e){ return !!key; } }
@@ -4927,40 +4931,8 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       var _re=_e.length? await _callTranslate(_e,'en',key,[]) : [], _ro=_o.length? await _callTranslate(_o,lang,key,gl) : [];
       var _ie=0,_io=0; return pairs.map(function(x){ return _isE(x) ? (_re[_ie++]||'') : (_ro[_io++]||''); });
     }
-    // ver.20261217.01: 住所があるときは、APIキーがあってもサーバーで訳す（日本郵便のデータの読みを見て訳すため）。だめなら今までどおり
-    if(key && _aiAvail('') && pairs.some(function(p){ return _isAddr(p.ja)||_isAddr(p.en); })){
-      try{ return await _srvTranslate(pairs.map(function(p){ return String(p.ja.value||''); }), lang, gl, pairs.map(function(p){ return _isAddr(p.ja)||_isAddr(p.en); })); }catch(_e){ console.warn('[住所の翻訳]', _e); }
-    }
-    if(!key) return await _srvTranslate(pairs.map(function(p){ return String(p.ja.value||''); }), lang, gl, pairs.map(function(p){ return _isAddr(p.ja)||_isAddr(p.en); }));   // ver.20261116.12
-      var hasAddr=false;
-    var payload = pairs.map(function(p,i){
-      var isA=_isAddr(p.ja)||_isAddr(p.en); if(isA) hasAddr=true;
-      return (i+1)+'. '+(isA?'[ADDRESS] ':'')+String(p.ja.value).replace(/\n/g,' ').slice(0,500);
-    }).join('\n');
-    var prompt = '日本の特定技能（雇用条件書などの公的様式）の記載内容を翻訳します。\n'
-      + '次の各項目を '+LANG_EN[lang]+' に翻訳してください。\n'
-      + '・様式に印字される文言として簡潔・丁寧に\n・数字、単位（円・時間・日・月）、固有名詞はそのまま保持\n・説明や注釈は加えない\n'
-      + (hasAddr ? ('・[ADDRESS] が付いた項目は日本の住所です。欧米式の語順（小さい単位→大きい単位）に並べ替えて'+LANG_EN[lang]+'表記にしてください。\n'
-        + '  例: 愛知県北名古屋市沖村山ノ神54番地 → 54 Okimura-Yamanokami, Kitanagoya-shi, Aichi\n'
-        + '  例: 東京都港区南青山二丁目5-17 ポーラ青山ビル3F → 3F Pola Aoyama Bldg., 2-5-17 Minami-Aoyama, Minato-ku, Tokyo\n'
-        + '  丁目・番地・号は 2-5-17 のようにハイフンでまとめ、都=Tokyo、道府県=そのままローマ字、市区町村は -shi/-ku/-cho/-mura を付ける。郵便番号は入力にあるときだけ残す。\n'
-        + '  出力に [ADDRESS] の文字は含めないこと。\n') : '')
-      + (gl.length ? ('・次の用語が含まれる場合は、必ずこの対訳を使うこと：\n'
-        + gl.map(function(g){ return '  「'+g[0]+'」 → '+g[1]; }).join('\n') + '\n') : '')
-      + '\n' + payload + '\n\n回答は文字列のJSON配列のみ（順序は入力と同じ）。例: ["...","..."]  JSON以外のテキストは含めないでください。';
-    var r = await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:2000,messages:[{role:'user',content:prompt}]})
-    });
-    var j = await r.json();
-    if(j.error) throw new Error(j.error.message||'API error');
-    var text=(j.content&&j.content[0]&&j.content[0].text)||'';
-    var cleaned=text.replace(/```json\s*/g,'').replace(/```\s*/g,'').trim();
-    var arr;
-    arr=_ofJsonArr(cleaned, pairs.length);   // ver.20261126.03: AIの答えに余分な文が付いても、読める配列を使う（以前は全部捨てて止まっていた）
-    if(!Array.isArray(arr)) arr=[];
-    return arr;
+    // ver.20261221.03: いつもサーバーのAI（translate-fields）で訳す。住所は日本郵便のデータの読みを見て訳す
+    return await _srvTranslate(pairs.map(function(p){ return String(p.ja.value||''); }), lang, gl, pairs.map(function(p){ return _isAddr(p.ja)||_isAddr(p.en); }));
   }
   window.translateEmptyFields = async function(onlyKey){
     var lang=_docLang(), key=_apiKey();
