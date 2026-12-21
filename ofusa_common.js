@@ -6281,7 +6281,7 @@ window._batchCheck=function(){
     if(!/(^|\/)(1_6|15_7)(_[a-z]+)?\.html/.test(location.pathname) && typeof window._wlSummary==='function'){ var _wls=window._wlSummary(); if(_wls) out.push('⛔ 訳が別の言語になっています（'+_wls+'）'); }
     if(typeof window._jyTotalsIssue==='function'){ window._jyTotalsIssue().forEach(function(x){ out.push(x); }); }
     if(typeof jyPrintCheck==='function'){
-      var j=jyPrintCheck(); (j.diff||[]).forEach(function(x){ out.push('⚠ 雇用条件と違う：'+x); });
+      var j=jyPrintCheck(); (j.diff||[]).forEach(function(x){ out.push('⚠ 雇用条件と違う：'+x); }); (j.pre||[]).forEach(function(x){ out.push('⚠ 国交省プレチェック：'+x); });
       if((j.miss||[]).length) out.push('空欄：'+j.miss.join('、'));
       if((j.tr||[]).length) out.push('🌐 訳がない欄 '+j.tr.length+'か所');
     }
@@ -6876,10 +6876,18 @@ function _juuyouCatKey(x){
   if(/^建築/.test(t)) return '建築';
   return '';
 }
+// ver.20261222.01: 「土木・建築」のように1つの欄に2つ以上の業務区分が入っていても、全部取り出す（前は1つ目の「土木」だけになり、作業内容と工事業から建築が抜けていた）
+function _juuyouCatKeys(x){
+  var t=String(x||'').normalize('NFKC').replace(/\([^)]*\)/g,'').replace(/[\s　]/g,'').replace(/ライフライン[・･、,\/]?設備/g,'ライフライン');
+  var ps=t.split(/[・･、,\/&]|及び|および|と/).filter(Boolean), M={'土木':'土木','土木区分':'土木','建築':'建築','建築区分':'建築','ライフライン':'ライフライン・設備'};
+  if(ps.length>1 && ps.every(function(q){ return M[q]; })) return ps.map(function(q){ return M[q]; }).filter(function(q,i,a){ return a.indexOf(q)===i; });
+  var k=_juuyouCatKey(x); return k?[k]:[];
+}
+window._juuyouCatKeys=_juuyouCatKeys;
 // 戻り値 {type,typeEn,detail,detailEn,keys} … 判定できない項目は空文字
 function juuyouWorkAuto(es, lang, is2go){
   es=es||{};
-  var keys=[]; [es.category, es.category2].forEach(function(c){ var k=_juuyouCatKey(c); if(k && keys.indexOf(k)<0) keys.push(k); });
+  var keys=[]; [es.category, es.category2].forEach(function(c){ _juuyouCatKeys(c).forEach(function(k){ if(keys.indexOf(k)<0) keys.push(k); }); });
   var out={type:'',typeEn:'',detail:'',detailEn:'',keys:keys};
   if(!keys.length) return out;
   out.type=keys.join('・');
@@ -6940,7 +6948,7 @@ function _koujiKey(x){
 }
 // cats: 業務区分の値の配列（例 ['土木（建設分野・特定技能１号）','建築…']）。区分が判定できないときは絞らない。
 function koujiAllowedFor(cats){
-  var keys=(cats||[]).map(function(c){ return typeof _juuyouCatKey==='function'?_juuyouCatKey(c):''; }).filter(Boolean);
+  var keys=[]; (cats||[]).forEach(function(c){ keys=keys.concat(_juuyouCatKeys(c)); });
   if(!keys.length) return null;
   var ok={}; keys.forEach(function(k){ (KOUJI_TAIOU[k]||[]).forEach(function(x){ ok[x]=1; }); });
   return ok;

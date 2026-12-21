@@ -49,12 +49,12 @@ input.chk-box:checked::after{content:'';position:absolute;left:3px;top:0px;width
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 様式第２（第３条関係）雇用契約に係る重要事項事前説明書（英語）</div>
-    <div class="ver">ver.20261217.01</div>
+    <div class="ver">ver.20261222.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
     <button class="btn" id="styleModeBtn" onclick="toggleStyleMode()" style="background:#0f766e;color:white;">🎨 スタイル編集</button>
-    <button class="btn" onclick="saveFormGeneric('juuyou',{revMap:_J_REV})" style="background:#16a34a;color:white;">🛢 DB保存</button>
+    <button class="btn" onclick="saveFormGeneric('juuyou',{revMap:_J_REV_SAVE})" style="background:#16a34a;color:white;">🛢 DB保存</button>
     <button class="btn" onclick="saveEditedHTML()" style="background:#0369a1;color:white;">📥 編集保存</button>
     <button class="btn" onclick="loadEditedHTML()" style="background:#0369a1;color:white;">📂 編集呼出</button>
     <button class="btn btn-print" onclick="doPrint()">🖨️ 印刷・PDF</button>
@@ -198,7 +198,7 @@ input.chk-box:checked::after{content:'';position:absolute;left:3px;top:0px;width
   <div id="pageArea"></div>
 </div>
 </div>
-<script src="ofusa_common.js?v=2612211618"></script>
+<script src="ofusa_common.js?v=2612220801"></script>
 <script>
 // 固定残業代の状態（左パネルセレクト or プレビュー上☑クリックで切替・双方向連動）
 let _fixedOTState = '無';
@@ -597,6 +597,61 @@ function _jRaiseTimeFromCond(c){
   if(/毎年|[1一]年毎|[1一]年ごと|年\s*[1一]\s*回/.test(t)) return '年1回';
   return '';
 }
+/* ver.20261222.01: 案シスの昇給条件の文から、時期と昇給額を外して「条件」だけを取り出す（時期と金額は別の欄にあるため、毎回手で消していた）。
+   文の頭の「年1回4月」「毎年入社月」「1,000円以上昇給」などと、「経験年数に応じて1,000円以上昇給」のような途中の金額を外す。
+   はっきり読み取れないとき（日にちつき・★月・月が2つ・但し書きだけ残る など）は null を返し、元の文のまま残す。 */
+function _jRaiseSplit(c){
+  var src=String(c||'').trim(); if(!src) return null;
+  var o=Array.from(src), t=o.map(function(x){ var n=x.normalize('NFKC'); return n.length===1?n:x; }).join(''); o=o.join('');   // 1文字ずつ半角にして、位置を元の文とそろえる
+  if(o.length!==t.length || /★|昇給時期|昇給額[：:は]/.test(t)) return null;
+  var AMT='(?:昇給額|金額)?\\s*(?:月額|月給|月当たり|月)?\\s*(?:最低)?\\s*(?:(?:基本給|基本賃金|月給)\\s*(?:を|の|から|に)?\\s*)?(?:月額)?\\s*(?:最低)?\\s*(?:[0-9][0-9,]*\\s*円?\\s*[~〜～ー-]\\s*[0-9][0-9,]*\\s*円|[0-9][0-9,]*\\s*円\\s*(?:[~〜～]\\s*(?:up)?)?|[0-9.]+\\s*%?\\s*[~〜～-]\\s*[0-9.]+\\s*%|[0-9.]+\\s*%)\\s*(?:/\\s*月)?\\s*(?:以上|程度)?\\s*(?:/\\s*月)?\\s*(?:以上)?';
+  var SEP=/^[\s、,。.・\/※【】]+/, m, i=0, months=[], amts=[], time=false;
+  var T=[/^(?:[1一]年に?[1一]回|年に?[1一]回|毎年[1一]回|毎年|[1一]年毎|[1一]年ごと)に?/, /^[(]?\s*(?:入社)?\s*(1[0-2]|[1-9])\s*月(?![額給分])\s*(?:頃|ごろ)?\s*[)]?\s*に?(?![0-9]+日)/, /^[(]?\s*入社月\s*(?:頃|ごろ)?\s*[)]?\s*に?/, /^[(]?\s*入社(?:してから)?\s*[1一]年後\s*[)]?\s*に?/];
+  var A=new RegExp('^[(]?\\s*('+AMT+')\\s*(?:を目安に|(?:を|の|で|は)?\\s*(?:昇給|支給)(?:する|します)?(?=[\\s、,。)]|$)|を|で)?\\s*[)]?','i');
+  for(var g=0; g<20 && i<t.length; g++){
+    var r=t.slice(i), hit=false;
+    if(m=r.match(SEP)){ i+=m[0].length; continue; }
+    for(var k=0;k<T.length;k++){ if(m=r.match(T[k])){ if(k===1) months.push(m[1]); if(k===2) months.push('入社月'); if(k===3) months.push('入社後'); i+=m[0].length; time=hit=true; break; } }
+    if(hit) continue;
+    if(m=r.match(A)){ amts.push(m[1]); i+=m[0].length; continue; }
+    break;
+  }
+  var rest=t.slice(i), out=o.slice(i);
+  if(m=rest.match(new RegExp('('+AMT+')\\s*(?:を目安に|を|の|で|は)?\\s*(?=昇給)','i'))){   // 「…に応じて1,000円以上昇給する」
+    amts.push(m[1]); out=out.slice(0,m.index)+out.slice(m.index+m[0].length); rest=rest.slice(0,m.index)+rest.slice(m.index+m[0].length);
+  }
+  if((!time && i===0) || amts.length>1 || months.filter(function(x,n,a){ return a.indexOf(x)===n; }).length>1) return null;
+  if(time && !_jRaiseTimeFromCond(src)) return null;
+  // 残りの文の頭と終わりを整える（全体がかっこに入っているときは外す）
+  if(/^\(.*\)[。]?$/.test(rest) && !/[()]/.test(rest.replace(/^\(|\)[。]?$/g,''))){ out=out.replace(/^./,'').replace(/[)）]([。]?)$/,'$1'); rest=rest.replace(/^\(/,'').replace(/\)([。]?)$/,'$1'); }
+  out=out.trim(); rest=rest.trim();
+  if(rest.length<5 || !/応じ|基づ|基 づ|考慮|勘案|により|による|によっ|次第|評価|査定|良好|成績|業績/.test(rest)) return null;
+  if(/^(入社|昇給|を|は|の|が|で|に|から|も|と|月|額|日|頃|回|以上|以降|程度|円|up|[0-9)]|ただし|但し|その他|加算|また)/i.test(rest)) return null;
+  if(/毎年|年\s*[1一]\s*回|入社月|[0-9]\s*月|[0-9]\s*[%円]/.test(rest)) return null;   // まだ時期・金額が残っている
+  if((rest.match(/\(/g)||[]).length!==(rest.match(/\)/g)||[]).length) return null;
+  var amt=_jRaiseAmtFromCond(src);
+  if(!amt && amts.length) amt=amts[0].replace(/\s+/g,'').replace(/^(昇給額|金額)/,'').replace(/up$/i,'UP').replace(/([~～])/g,'〜').replace(/[0-9][0-9,]*(?=円|〜)/g,function(x){ var n=Number(x.replace(/,/g,'')); return n>=1000?n.toLocaleString('ja-JP'):x; });
+  if(amts.length && !amt) return null;
+  return {cond:out, amt:amt, time:_jRaiseTimeFromCond(src)};
+}
+// 昇給条件の欄に案シスの文がそのまま入っているときだけ、条件だけの文に入れ替える（手で直した文・サイン書類を送ったあとの書類・直接編集した書類は変えない）
+function _jRaiseSplitApply(es, status){
+  try{
+    var raw=String((es&&es.salaryRaiseCond)||'').trim(), e=document.getElementById('f_raiseCond'), en=document.getElementById('f_raiseCondEn');
+    if(!raw || !e || String(e.value||'').trim()!==raw || window._htmlFrozen || !_kenFmtStatusOk(status)) return;
+    var r=_jRaiseSplit(raw); if(!r) return;
+    var am=document.getElementById('f_raiseAmount'), ti=document.getElementById('f_raiseTime');
+    if(r.amt && am && !am.value) setAutoDefault('f_raiseAmount', r.amt);
+    if(r.time && ti && !ti.value) setAutoDefault('f_raiseTime', r.time);
+    setAutoDefault('f_raiseCond', r.cond);
+    if(en){   // 訳は長い文のものなので入れ替える。定型の文は用意した訳、ほかは空にして、いつもの「前に確認した訳 → AI翻訳」に任せる
+      en.value=''; if(en.dataset) delete en.dataset.autofill;
+      try{ var tr=(window._empLoadedSet||{})['_tr_'+window._trDocLang()]; if(tr) delete tr.raiseCondEn; }catch(_e){}
+      var z=function(x){ return String(x).replace(/[\s　。]/g,''); };
+      if(z(r.cond)===z(_JK_JA.cond)) setAutoDefault('f_raiseCondEn', _JK_TR.cond);
+    }
+  }catch(x){ console.warn('[昇給条件の振り分け]', x); }
+}
 var _jmOrig={};   // ver.20261116.03: 開いたときに書類に入っていた値（そのままならOKで触らない）
 function _jKensetsuModal(){
   try{
@@ -674,6 +729,9 @@ function _koujiTr(s){
 }
 const _J_REV={f_deductOther1Name:'deductOther1Name',f_deductOther1NameEn:'deductOther1NameEn',f_allowance1AmountEn:'allowance1AmtEn',f_allowance2AmountEn:'allowance2AmtEn',f_allowance3AmountEn:'allowance3AmtEn',f_allowance4AmountEn:'allowance4AmtEn',f_deductTax:'deductTax',f_deductFood:'deductFood',f_deductHousing:'deductHousing',f_deductUtility:'deductUtility',f_deductTotal:'deductTotal',f_deductSocialIns:'deductSocial',f_deductEmpIns:'deductEmployment',f_bonusCond:'bonusCond',f_raiseCond:'salaryRaiseCond',f_salaryTotal:'totalMonthly',f_allowance1Calc:'allowance1Cond',f_allowance2Calc:'allowance2Cond',f_allowance3Calc:'allowance3Cond',f_allowance3Amount:'allowance3Amount',f_allowance3Name:'allowance3Name',f_allowance4Calc:'allowance4Cond',f_allowance4Amount:'allowance4Amount',f_allowance4Name:'allowance4Name',f_workType:'category',f_workDetail:'foreignerJobDesc',f_fixedOTCalc:'fixedOTName',f_retirementDetail:'retirementDetail'};
 
+// ver.20261222.01: 昇給条件は案シスに書き戻さない（重説は時期・金額を別の欄に分けた短い文なので、書き戻すと案シスと1-6号から時期・金額が消えていた）
+const _J_REV_SAVE=Object.assign({}, _J_REV); delete _J_REV_SAVE.f_raiseCond;
+
 // ver.20260910.01: 実費フラグ（1-6号と同仕様）。案シスの雇用条件 deductXxxType(true) が
 //   共通 loadCaseToForm の橋渡しで es_deductXxxJippi/Est に入る。手動チェックも可。
 function _jpJ(base){ var cb=document.getElementById(base+'Jippi'); var est=document.getElementById(base+'Est'); return !!(cb&&cb.checked)||/実費/.test((est&&est.value)||''); }
@@ -711,6 +769,7 @@ async function loadFromDB(passedInfo){
     S('f_raiseCondEn', _es.salaryRaiseCondEn);
     S('f_raiseTime', _jRaiseTimeFromCond(_es.salaryRaiseCond));
     S('f_raiseAmount', _jRaiseAmtFromCond(_es.salaryRaiseCond));   // ver.20261117.15   // ver.20261117.12: 昇給時期は、案シスの昇給条件の文から取り出す（「年1回12月」「年1回入社月」など）
+    _jRaiseSplitApply(_es, cas&&cas.status);   // ver.20261222.01: 昇給条件は、時期と金額を外した文にする
     S('f_salaryTotal', _es.totalMonthly);
     [1,2,3,4].forEach(function(n){ S('f_allowance'+n+'AmountEn', _es['allowance'+n+'AmtEn']||_es['allowance'+n+'AmountEn']); });   // ver.20261112.06: 金額（訳）
     S('f_allowance1Calc', _es.allowance1Cond); S('f_allowance1CalcEn', _es.allowance1CondEn);
@@ -897,7 +956,26 @@ function jyPrintCheck(){
     const jv=num(g(x[0]));
     if(jv!==ev && !(jv==null && ev===0)) diff.push(x[2]+'：この書類 '+fmt(jv)+' ／ 雇用条件 '+fmt(ev));
   });
-  return {miss:miss, tr:tr, diff:diff};
+  // ver.20261222.01: 国交省プレチェック・補正で引っかかりやすい所（昇給・賞与・業務区分）を印刷の前に知らせる
+  const pre=[];
+  const nz=x=>String(x==null?'':x).normalize('NFKC').replace(/\s/g,'');
+  const rc=nz(es.salaryRaiseCond), ra=nz(g('f_raiseAmount')), rt=nz(g('f_raiseTime')), cd=nz(g('f_raiseCond'));
+  if(rc){
+    if(/頃|ごろ/.test(rc) || /頃|ごろ/.test(rt)) pre.push('昇給時期に「頃」があります。「年1回4月」「年1回入社月」のようにはっきり書き、1-6号とこの書類を同じにしてください');
+    if(!/[0-9]\s*月|入社月|入社.*年(後|目)/.test(rc)) pre.push('案シス（1-6号）の昇給の文に、何月に昇給するかがありません'+(rt?'（この書類は「'+g('f_raiseTime')+'」）':''));
+    if(!/[0-9][0-9,]*(円|%|~|〜)/.test(rc)) pre.push('案シス（1-6号）の昇給の文に、昇給額がありません'+(ra?'（この書類は「'+g('f_raiseAmount')+'」）':''));
+    const wt=nz(_jRaiseTimeFromCond(es.salaryRaiseCond)).replace(/頃/,''), mn=x=>(x.match(/([0-9]+)月|入社月/)||[''])[0];
+    if(mn(wt) && mn(rt) && mn(wt)!==mn(rt)) pre.push('昇給時期が違います：この書類「'+g('f_raiseTime')+'」／ 1-6号「'+_jRaiseTimeFromCond(es.salaryRaiseCond)+'」');
+    const n1=x=>((x.match(/[0-9][0-9,]*(?=円)/)||[''])[0]).replace(/,/g,'');
+    if(n1(rc) && n1(ra) && n1(rc)!==n1(ra)) pre.push('昇給額が違います：この書類「'+g('f_raiseAmount')+'」／ 1-6号は '+Number(n1(rc)).toLocaleString('ja-JP')+'円');
+  }
+  if(cd && !/必ず|経験年数|勤続年数|勤務年数/.test(cd) && /良好|次第|査定|評価|業績|態度|習熟|成績|による/.test(cd)) pre.push('昇給条件が「条件を満たさないと昇給しない」と読めます。「経験年数に基づき必ず実施し、…を考慮する」のように、毎年必ず昇給することが分かる文にしてください（会社に確認のうえ、1-6号も同じに）');
+  if(/有|あり|true/.test(String(es.bonus==null?'':es.bonus)) && !/[0-9一二三]/.test(nz(es.bonusCond)+nz(es.bonusDetails))) pre.push('1-6号の賞与が「有」ですが、回数・時期・金額がありません（例：年2回 7月・12月 基本給の1か月分）');
+  if(typeof _juuyouCatKeys==='function'){
+    const a=_juuyouCatKeys(g('f_workType')), b=[es.category,es.category2].reduce((r,c)=>r.concat(_juuyouCatKeys(c)),[]).filter((x,i,l)=>l.indexOf(x)===i);
+    if(a.length && b.length && a.slice().sort().join()!==b.slice().sort().join()) pre.push('業務区分が違います：この書類「'+g('f_workType')+'」／ 1-6号「'+b.join('・')+'」');
+  }
+  return {miss:miss, tr:tr, diff:diff, pre:pre};
 }
 (function(){
   const _orig=window.doPrint;
@@ -905,9 +983,10 @@ function jyPrintCheck(){
   window.doPrint=function(){
     if(!window._skipOverflowCheck && !((typeof _editMode!=='undefined')&&_editMode)){
       const r=jyPrintCheck();
-      if(r.miss.length || r.tr.length || r.diff.length){
+      if(r.miss.length || r.tr.length || r.diff.length || r.pre.length){
         let msg='';
         if(r.diff.length) msg+='金額が雇用条件（案シスの雇用条件・1-6号）と違います：\n・'+r.diff.join('\n・')+'\n\n';
+        if(r.pre.length) msg+='国交省プレチェックで引っかかりそうな所があります：\n・'+r.pre.join('\n・')+'\n\n';
         if(r.miss.length) msg+='次の欄を確認してください（空欄など）：\n・'+r.miss.join('\n・')+'\n\n';
         if(r.tr.length) msg+='次の欄は外国語の訳が入っていません：\n・'+r.tr.join('\n・')+'\n（左の「🌐 訳が空いている欄をまとめて翻訳」で入れられます）\n\n';
         if(!confirm(msg+'このまま印刷しますか？')) return;
