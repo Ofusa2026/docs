@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案シスの引っ越し（画面の設定の引き継ぎ）</title>
+<!-- ver.20261221.01: 案シスを ofusa2026.github.io/anken から ansys.gyosei-cambo.com に移すときに、
+     この端末のブラウザに保存してある案シスの画面の設定（並び順・フィルター・下書きなど）を、新しい案シスに渡すだけのページ。
+     ・新しい案シスの［引き継ぐ］ボタンから開いたときだけ動く（window.opener があるときだけ）。
+     ・渡す先は https://ansys.gyosei-cambo.com だけ（postMessage の宛先を固定。ほかのサイトには渡らない）。
+     ・ログインの情報（sb-…）・AI や LINE の鍵・Saysay／定期報告／O-Link の保存は渡さない（案シスの画面の設定だけ）。
+     秘密の質問 回答済で作成（2026/12/21） -->
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;margin:0;padding:28px 22px;color:#0f2040;background:#f8fafc;}
+.card{max-width:420px;margin:0 auto;background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:22px;}
+h1{font-size:17px;margin:0 0 10px;}
+p{font-size:13.5px;line-height:1.7;margin:6px 0;color:#334155;}
+.ok{color:#15803d;font-weight:800;}
+.ng{color:#b91c1c;font-weight:800;}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📦 案シスの引っ越し</h1>
+  <p id="msg">準備しています…</p>
+</div>
+<script>
+(function(){
+  var TO='https://ansys.gyosei-cambo.com';
+  var msg=document.getElementById('msg');
+  var say=function(h){ msg.innerHTML=h; };
+  // 案シス（anken/index.html）が使っている保存の名前だけを渡す
+  var ALLOW=/^(ofusa_|applicant_token_|company_token_|org_token_|jaim_q_open_|kanbanV_|kensetsu_open_|kokko_open_|zairyu_open_|ms_banner_|ininGfRecent$|kzClaudeNextSkip$|lcView$|manualSeenId$|mg_bureau_last$|part_filters_v1$|receipBannerCollapsed$|ws_annex_lang$)/;
+  var DENY=/^(ofusa_apiKey|ofusa_lineToken|claudeApiKey|ofusa_lastAuthEmail|ofusa_rememberLogin|ofusa_loginAt)$/;
+  if(!window.opener){ say('<span class="ng">このページは、新しい案シスの［引き継ぐ］ボタンから開いてください。</span>'); return; }
+  try{
+    var data={}, n=0;
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i)||'';
+      if(!ALLOW.test(k) || DENY.test(k)) continue;
+      data[k]=localStorage.getItem(k); n++;
+    }
+    window.opener.postMessage({type:'ANSHIS_MOVE_V1', data:data, n:n}, TO);
+    say('<span class="ok">✅ '+n+' 件の設定を新しい案シスに渡しました。</span><br>この画面は自動で閉じます（閉じないときは閉じてかまいません）。');
+    setTimeout(function(){ try{ window.close(); }catch(e){} }, 1500);
+  }catch(e){
+    say('<span class="ng">引き継げませんでした。このまま新しい案シスを使ってかまいません（画面の設定が初めの状態になるだけです）。</span>');
+  }
+})();
+</script>
+</body>
+</html>
