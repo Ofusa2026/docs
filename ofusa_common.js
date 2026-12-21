@@ -5969,7 +5969,7 @@ function _p16CbOn(id){
   return false;
 }
 /* ver.20261209.02: 夜勤（22時〜5時に働く時間がある）なら、定期健診は6か月以内ごとに1回（労働安全衛生規則第45条）。
-   始業・終業とシフト1〜10を見て、深夜にかかる時間帯を返す。21:00〜9:00 のように日をまたぐ時間も見る */
+   始業・終業とシフト1〜13を見て、深夜にかかる時間帯を返す。21:00〜9:00 のように日をまたぐ時間も見る */
 function _p16NightSpans(){
   var out=[];
   try{
@@ -5978,7 +5978,7 @@ function _p16NightSpans(){
     var chk=function(a,b,lbl){ var s=tm(a), e=tm(b); if(s==null||e==null||s===e) return; if(e<s) e+=1440;
       var hit=[[0,300],[1320,1740],[2760,2880]].some(function(r){ return s<r[1] && e>r[0]; }); if(hit) out.push(lbl+' '+a+'〜'+b); };
     chk(g('es_startTime'), g('es_endTime'), '始業・終業');
-    for(var i=1;i<=10;i++) chk(g('es_shift'+i+'Start'), g('es_shift'+i+'End'), 'シフト'+i);
+    for(var i=1;i<=13;i++) chk(g('es_shift'+i+'Start'), g('es_shift'+i+'End'), 'シフト'+i);
   }catch(e){}
   return out;
 }
@@ -10200,7 +10200,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
     ['o','supportManagerName',['es_soMgr'],'text'],['o','supportManagerName',['f_roSm'],'text',/支援責任者/],['o','supportManagerKana',['es_soMgrKana'],'text'],['o','supportManagerTitle',['es_soMgrTitle'],'text'],
     ['o','supportStaffCount',['es_soSupportStaffCount'],'num'],['o','supporterCount',['es_soSupporterCount'],'num']];
   [1,2,3,4,5,6].forEach(function(i){ HM.push(['c','allowance'+i+'Name',['es_a'+i+'Name'],'text'],['c','allowance'+i+'Amount',['es_a'+i+'Amt'],'num'],['c','allowance'+i+'Cond',['es_a'+i+'Calc'],'text']); });
-  [1,2,3,4,5,6,7,8,9,10].forEach(function(i){ HM.push(['c','shift'+i+'Start',['es_shift'+i+'Start'],'time'],['c','shift'+i+'End',['es_shift'+i+'End'],'time']); });
+  [1,2,3,4,5,6,7,8,9,10,11,12,13].forEach(function(i){ HM.push(['c','shift'+i+'Start',['es_shift'+i+'Start'],'time'],['c','shift'+i+'End',['es_shift'+i+'End'],'time']); });
   var DAYS=[['Mon','月'],['Tue','火'],['Wed','水'],['Thu','木'],['Fri','金'],['Sat','土'],['Sun','日']];
   function src(m){ return m[0]==='p'?HP:m[0]==='o'?HO:HC; }
   function hearVal(m){
@@ -10844,7 +10844,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   // ④ 時刻の書き方：「8:00」→「08:00」（全角も半角に）。終業の「0:00／00:00」→「24:00」
   function timeFmt(){
     var ch=false, ids=['es_startTime','es_endTime'];
-    for(var i=1;i<=10;i++){ ids.push('es_shift'+i+'Start','es_shift'+i+'End'); }
+    for(var i=1;i<=13;i++){ ids.push('es_shift'+i+'Start','es_shift'+i+'End'); }
     ids.forEach(function(id){
       var e=$(id); if(!e) return; var s=g(id).replace(/[：]/g,':'), m=s.match(/^(\d{1,2}):(\d{2})$/); if(!m) return;
       var h=parseInt(m[1],10); if(h>48) return;

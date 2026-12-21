@@ -60,7 +60,7 @@ function _rlInput(){
 }
 
 /* ver.20261109.03: 始業・終業の時刻の書き方をそろえる（「0900」「9:00」「９：００」→「09:00」）。入力中の欄は触らない */
-var _HM_RE=/^es_(startTime|endTime|shift\d(Start|End))$/;
+var _HM_RE=/^es_(startTime|endTime|shift\d+(Start|End))$/;
 function _hmNorm(x){
   var s=String(x||'').normalize('NFKC').trim(); if(!s) return x;
   var pre=''; var m0=s.match(/^(翌日?|翌朝)\s*(.*)$/); if(m0){ pre=m0[1]; s=m0[2]; }
@@ -86,7 +86,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－６号　雇用条件書（インドネシア語版）</div>
-    <div class="ver">ver.20261217.07</div>
+    <div class="ver">ver.20261221.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck16()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -366,6 +366,45 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
         </div>
         <div class="fg"><label>適用日（訳）<span class="fid">es.shift10DaysEn</span></label><input id="es_shift10DaysEn" oninput="p()"></div>
       </div>
+      <div class="fg" style="background:#f8fafc;border-radius:4px;padding:4px 6px;margin-bottom:2px;">
+        <label style="font-size:8.5px;font-weight:700;color:#374151;">シフト11</label>
+        <div class="fg3">
+          <div class="fg"><label>始業<span class="fid">es.shift11Start</span></label><input id="es_shift11Start" placeholder="09:00" oninput="p()"></div>
+          <div class="fg"><label>終業<span class="fid">es.shift11End</span></label><input id="es_shift11End" placeholder="18:00" oninput="p()"></div>
+          <div class="fg"><label>所定(H)<span class="fid">es.shift11H</span></label><input id="es_shift11H" placeholder="8" oninput="p()"></div>
+        </div>
+        <div class="fg2">
+          <div class="fg"><label>所定(分)<span class="fid">es.shift11Min</span></label><input id="es_shift11Min" placeholder="0" oninput="p()"></div>
+          <div class="fg"><label>適用日（日）<span class="fid">es.shift11Days</span></label><input id="es_shift11Days" placeholder="月〜金" oninput="p()"></div>
+        </div>
+        <div class="fg"><label>適用日（訳）<span class="fid">es.shift11DaysEn</span></label><input id="es_shift11DaysEn" oninput="p()"></div>
+      </div>
+      <div class="fg" style="background:#f8fafc;border-radius:4px;padding:4px 6px;margin-bottom:2px;">
+        <label style="font-size:8.5px;font-weight:700;color:#374151;">シフト12</label>
+        <div class="fg3">
+          <div class="fg"><label>始業<span class="fid">es.shift12Start</span></label><input id="es_shift12Start" placeholder="09:00" oninput="p()"></div>
+          <div class="fg"><label>終業<span class="fid">es.shift12End</span></label><input id="es_shift12End" placeholder="18:00" oninput="p()"></div>
+          <div class="fg"><label>所定(H)<span class="fid">es.shift12H</span></label><input id="es_shift12H" placeholder="8" oninput="p()"></div>
+        </div>
+        <div class="fg2">
+          <div class="fg"><label>所定(分)<span class="fid">es.shift12Min</span></label><input id="es_shift12Min" placeholder="0" oninput="p()"></div>
+          <div class="fg"><label>適用日（日）<span class="fid">es.shift12Days</span></label><input id="es_shift12Days" placeholder="月〜金" oninput="p()"></div>
+        </div>
+        <div class="fg"><label>適用日（訳）<span class="fid">es.shift12DaysEn</span></label><input id="es_shift12DaysEn" oninput="p()"></div>
+      </div>
+      <div class="fg" style="background:#f8fafc;border-radius:4px;padding:4px 6px;margin-bottom:2px;">
+        <label style="font-size:8.5px;font-weight:700;color:#374151;">シフト13</label>
+        <div class="fg3">
+          <div class="fg"><label>始業<span class="fid">es.shift13Start</span></label><input id="es_shift13Start" placeholder="09:00" oninput="p()"></div>
+          <div class="fg"><label>終業<span class="fid">es.shift13End</span></label><input id="es_shift13End" placeholder="18:00" oninput="p()"></div>
+          <div class="fg"><label>所定(H)<span class="fid">es.shift13H</span></label><input id="es_shift13H" placeholder="8" oninput="p()"></div>
+        </div>
+        <div class="fg2">
+          <div class="fg"><label>所定(分)<span class="fid">es.shift13Min</span></label><input id="es_shift13Min" placeholder="0" oninput="p()"></div>
+          <div class="fg"><label>適用日（日）<span class="fid">es.shift13Days</span></label><input id="es_shift13Days" placeholder="月〜金" oninput="p()"></div>
+        </div>
+        <div class="fg"><label>適用日（訳）<span class="fid">es.shift13DaysEn</span></label><input id="es_shift13DaysEn" oninput="p()"></div>
+      </div>
     </div>
     <div class="fs"><div class="fs-title">Ⅴ 休日</div>
       <div class="fg"><label>定例休日（日）<span class="fid">es.fixedDay1</span></label><input id="es_fixedDay1" oninput="p()"></div>
@@ -580,7 +619,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612171740"></script>
+<script src="ofusa_common.js?v=2612211358"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
@@ -778,14 +817,14 @@ function p(){
   if(_currentDoc==='iko'){ p_iko(); return; }
   resetCbSeq();
   // シフト入力があれば shift_work を自動ON（手動変更は維持）
-  const _shiftHasData = [1,2,3,4,5].some(i=>document.getElementById('es_shift'+i+'Start')?.value||document.getElementById('es_shift'+i+'End')?.value);
+  const _shiftHasData = [1,2,3,4,5,6,7,8,9,10,11,12,13].some(i=>document.getElementById('es_shift'+i+'Start')?.value||document.getElementById('es_shift'+i+'End')?.value);
   if(_shiftHasData && !('shift_work' in cbState)) cbState['shift_work']=true;
   if(_shiftHasData && !('shift_work_id' in cbState)) cbState['shift_work_id']=true;
   const w=document.getElementById('pageArea');if(!w)return;
   const rn=v('es_renewal');
   // シフトパターン（最大5）
   const shifts=[];
-  for(let i=1;i<=10;i++){   // ver.20261118.02: 10パターンまで（5つ目からは別紙）
+  for(let i=1;i<=13;i++){   // ver.20261221.01: 13パターンまで（入りきらないときは別紙）
     const s=v('es_shift'+i+'Start'),e=v('es_shift'+i+'End');
     if(s||e){
       // ver.20261208.16: 値を欄と結びつけて出す（ほかの欄と同じく画面で黄色になり、押すと左の欄へ飛べる）
@@ -1504,7 +1543,7 @@ function _shiftOverflow(){
   const area=document.getElementById('pageArea'); if(!area) return;
   const hb=area.querySelector('[data-cbid="shift_work"]'); if(!hb) return;
   const head=hb.closest('div'); if(!head) return;
-  let n=0; for(let i=1;i<=10;i++){ if(v('es_shift'+i+'Start')||v('es_shift'+i+'End')) n++; }
+  let n=0; for(let i=1;i<=13;i++){ if(v('es_shift'+i+'Start')||v('es_shift'+i+'End')) n++; }
   if(!n) return;
   const lang=((location.pathname.split('/').pop()||'').match(/^1_6_([a-z]{2})\.html$/i)||[0,'id'])[1].toLowerCase();
   const T=_SO_TR[lang]||_SO_TR.en;
@@ -4391,7 +4430,7 @@ if(!window._selectCaseListenerAdded){
     if(g==='flex'&&a==='yes'){ h+=sPick('flex.unit','変形労働単位',[['1年','1年'],['1か月','1か月'],['1週間','1週間']])+sInT('flex.unitEn','変形労働単位（翻訳）','空欄なら担当者が訳します');
       if(S.sub['flex.unit']==='1年') h+='<div class="rv-sub"><b style="font-size:14px;color:#1a2d66">年間カレンダー・協定届の写し</b><span style="font-size:13px;color:#566070">あとで担当者からアップロードのご案内をお送りします。</span></div>'; }
     if(g==='shift'&&a==='yes'){ var n=+S.sub['shift.rows']||1; for(var i=1;i<=n;i++) h+=sIn('shift.'+i+'.s','シフト'+i+'　始業','例：22:00')+sIn('shift.'+i+'.e','シフト'+i+'　終業','例：7:00')+sIn('shift.'+i+'.d','シフト'+i+'　適用日','例：月・水・金')+sInT('shift.'+i+'.dEn','シフト'+i+'　適用日（翻訳）','空欄なら担当者が訳します');
-      if(n<10) h+='<button class="rv-btn" data-sk="shift.rows" data-inc="1">＋ シフトを追加（最大10）</button>'; h+='<div class="rv-link">シフトごとの1日の所定労働時間は、始業・終業・休憩から自動で計算します。</div>'; }
+      if(n<13) h+='<button class="rv-btn" data-sk="shift.rows" data-inc="1">＋ シフトを追加（最大13）</button>'; h+='<div class="rv-link">シフトごとの1日の所定労働時間は、始業・終業・休憩から自動で計算します。</div>'; }
     if(g==='saltype'&&a) h+=sIn('sal.amt',{monthly:'月給（円）',daily:'日給（円）',hourly:'時給（円）'}[a],'例：240000');
     if(g==='ins'){ h+=sPick('ins.sel','加入しているもの（チェックを付け直してください）',[['ins_kousei','厚生年金'],['ins_kenko','健康保険'],['ins_koyo','雇用保険'],['ins_rousai','労災保険'],['ins_kokumin','国民年金'],['ins_kokumin_kenko','国民健康保険'],['ins_other','その他']],true); if((S.sub['ins.sel']||{}).ins_other) h+=sIn('ins.other','その他の内容','例：建設国保'); }
     if((g==='bonus'||g==='taisho')&&a==='yes') h+=sIn(g+'.detail',g==='bonus'?'賞与条件':'退職金詳細',g==='bonus'?'例：年2回（7月・12月）業績による':'例：勤続3年以上、退職金規程による')+sInT(g+'.detailEn',(g==='bonus'?'賞与条件':'退職金詳細')+'（翻訳）','空欄なら担当者が訳します');
