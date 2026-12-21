@@ -5654,7 +5654,7 @@ function slog(event, extra){
     if(window._docCheckMode) return;   // ver.20261116.15: 全書類チェックで開いただけのときは利用ログに残さない
     var body=_slogBuild(event, extra);
     fetch(SB_URL+'/rest/v1/saysay_logs',{method:'POST',keepalive:true,
-      headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SB_KEY,'Authorization':'Bearer '+(function(){ try{ var t=_sbToken(); return _sbUserTokOk(t)?t:SB_KEY; }catch(_t){ return SB_KEY; } })(),'Content-Type':'application/json','Prefer':'return=minimal'},   // ver.20261221: 低-21 ログもログインした職員として書く（公開用の鍵では書けなくするため）
       body:JSON.stringify(body)}).catch(function(){});
   }catch(_e){}
 }

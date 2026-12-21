@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261221.01</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261221.02</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -2416,6 +2416,14 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261221.02',
+    date: '2026-12-21',
+    notify: false,
+    items: [
+      '🔒 利用ログ（印刷・保存・書類一式を作った記録）を、ログインした職員として書くようにしました（セキュリティ診断 低-21）。使い方は変わりません。'
+    ]
+  },
   {
     version: 'ver.20261221.01',
     date: '2026-12-21',
@@ -7263,7 +7271,7 @@ async function _isaPostSetLog(S, P){
         review:(P.review||[]).length, failed:(P.failed||[]).length, failedList:(P.failed||[]).slice(0,10).map(function(x){ return String(x).slice(0,90); }), /* ver.20261126.03: 何が作れなかったかも残す（あとで直すため） */ ichiran:S.ichiranPath||'', stale:!!S.ichiranStale,
         noIchiran:!S.tk && !P.collected.some(function(c){ return c.dk==='isa_ichiran'; }), tk:!!S.tk,
         links:{person:S.folder||'', sign:(S.links&&S.links.sign)||'', up:(S.links&&S.links.up)||'', scan:(S.scanDir&&S.scanDir.id)?('https://drive.google.com/drive/folders/'+S.scanDir.id):''},   /* ver.20261119.05: 案シスのタスクからすぐ開けるように */ parts:P.collected.length, docs:docs.slice(0,80), keys:(S.K&&S.K.keys)||[]}};
-    await fetch(IDX_URL+'saysay_logs',{method:'POST',keepalive:true,headers:{'apikey':IDX_KEY,'Authorization':'Bearer '+IDX_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(row)});
+    await fetch(IDX_URL+'saysay_logs',{method:'POST',keepalive:true,headers:{'apikey':IDX_KEY,'Authorization':'Bearer '+IDX_TOKEN,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(row)});
   }catch(e){ console.warn('isa log', e); }
 }
 function _isaPcPrint(){
@@ -7784,7 +7792,7 @@ function _bpPostLogs(collected){
   try{
     var rows=collected.map(function(c){ return c.html&&c.html.logBody; }).filter(Boolean);
     if(!rows.length) return;
-    fetch(IDX_URL+'saysay_logs',{method:'POST',keepalive:true,headers:{'apikey':IDX_KEY,'Authorization':'Bearer '+IDX_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(rows)}).catch(function(){});
+    fetch(IDX_URL+'saysay_logs',{method:'POST',keepalive:true,headers:{'apikey':IDX_KEY,'Authorization':'Bearer '+IDX_TOKEN,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(rows)}).catch(function(){});
   }catch(e){}
 }
 // ver.20261109.08: 人ごと・書類ごとに別々のPDFにするときの一覧（ブラウザの「PDFに保存」は自動で押せないので、1つずつ押してもらう）
