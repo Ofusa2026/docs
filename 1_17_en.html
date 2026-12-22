@@ -590,7 +590,7 @@ input.bl:focus{ background: #e8f0fe; outline: 1px solid #4285f4; outline-offset:
 <div class="app-bar">
   <div>
     <div class="app-bar-title" id="docTitle">📄 参考様式第１－１７号　支援計画書（英語版・変更）</div>
-    <div class="ver">ver.20261222.01</div>
+    <div class="ver">ver.20261222.02</div>
   </div>
   <div class="bar-btns">
     <button class="btn" onclick="aiCheck17()" style="background:#b45309;color:white;">🧬 AI判定</button>
@@ -2713,6 +2713,7 @@ async function loadFromDB(passedInfo){
   var info=passedInfo;
   if(!info){ var sel=document.getElementById('caseSelect'); if(!sel||!sel.value) return; try{info=JSON.parse(sel.value);}catch(e){return;} }
   if(!info||!info.caseId) return;
+  window._p17FeeNone = false; window._p17FeeNoneCleared = false;   // ver.20261222.02: 居住費の徴収「無」の持ち越しを防ぐ
   window._p17DefUsed = []; window._p17HouseDef = []; window._p17Att = null; window._p17AttOrg = ''; window._p17ExInterp = []; window._p17MgrReal = null; window._p17OfficeNote = null;   // ver.20261105.11: 前の案件の名簿を持ち越さない
   window._p17OfficeRoster = null;   // ver.20261130.04: どの事業所の名簿で作ったか
   window._p17OfficeKinds = [];
@@ -2870,17 +2871,23 @@ async function loadFromDB(passedInfo){
           C.f125 = !nintei; C.f126 = nintei;
           C.f129 = !/未/.test(String(_es.roomArea75||'')); C.f132 = !/未/.test(String(_es.bedroomArea45||''));   // ver.20261120.04: 居室7.5㎡・寝室4.5㎡（雇用条件セットで「未確保」のときだけ外す）
           if(String(_es.cohabitants||'')!=='') T.f131 = String(_es.cohabitants);
-          if(/^\d+$/.test(fee)){
-            var yes = parseInt(fee,10) > 0;
+          /* ver.20261222.02: 居住費の徴収が「無」のときは、そのマスは「無」の☑だけにする（有・金額・提供する宿泊施設の具体的な内容（自己所有／借上）・実費相当であることの説明は入れない）。
+             2026/12/22 ユーザー指示「居住費徴収無しの場合にもチェックが入っている／徴収無しのみ☑、他入らないようにする」 */
+          window._p17FeeNone = false;
+          if(/^\d+$/.test(fee) || fee===''){
+            var yes = /^\d+$/.test(fee) && parseInt(fee,10) > 0;   // ver.20261104.09: 住居の内容はあるのに居住費が空欄 → 給与控除が無いので「無」
             C.f133 = yes; C.f134 = !yes; C.f135 = yes; C.f136 = !yes;
-            if(yes){ T.f138 = Number(fee).toLocaleString('ja-JP'); var _hf=document.getElementById('es_housingFee'); if(_hf) _hf.value = T.f138; }
-            else { var _hf0=document.getElementById('es_housingFee'); if(_hf0) _hf0.value=''; }   // 居住費「無」なら金額欄は空欄
-          } else if(fee===''){
-            /* ver.20261104.09: 住居の内容はあるのに居住費が空欄 → 給与控除が無いので「無」にする。 */
-            C.f133 = false; C.f134 = true; C.f135 = false; C.f136 = true;
-            var _hf1=document.getElementById('es_housingFee'); if(_hf1) _hf1.value='';
+            var _hf=document.getElementById('es_housingFee');
+            if(yes){ T.f138 = Number(fee).toLocaleString('ja-JP'); if(_hf) _hf.value = T.f138; }
+            else {
+              window._p17FeeNone = true;
+              T.f138 = ''; if(_hf) _hf.value='';                                                   // 居住費「無」なら金額欄は空欄
+              var _ac=document.getElementById('es_actualCostDesc');                                // 実費相当であることの説明も空欄（徴収しないので説明は要らない）
+              if(_ac && String(_ac.value||'').trim()!==''){ _ac.value=''; window._p17FeeNoneCleared = true; }
+            }
           }
-          if(/■\s*自己所有/.test(own) || /^\s*自己所有/.test(own)){ C.f139 = true; C.f140 = false; C.f141 = true; C.f142 = false; }
+          if(window._p17FeeNone){ C.f139 = false; C.f140 = false; C.f141 = false; C.f142 = false; }  // 徴収「無」は物件の種類の■も付けない
+          else if(/■\s*自己所有/.test(own) || /^\s*自己所有/.test(own)){ C.f139 = true; C.f140 = false; C.f141 = true; C.f142 = false; }
           else if(/■\s*借/.test(own) || /^\s*借/.test(own)){ C.f139 = false; C.f140 = true; C.f141 = false; C.f142 = true; }
           else { C.f139 = false; C.f140 = true; C.f141 = false; C.f142 = true; window._p17HouseDef.push('物件の種類（借上げ）'); }   // 未記入は借上げ（3-ア b と同じ扱い）
         })();
@@ -3848,6 +3855,7 @@ function _p17TodoItems(){
   /* ver.20261117.01: 対応時間は機関ごとに違うので決めて入れない。空なら知らせる。標準の内容で入れた項目はお知らせに出す */
   if(!window._p17SelfWhy && g('es_soName') && !['Mon','Tue','Wed','Thu','Fri','Sat','Sun','Hol'].some(function(d){ return g('es_h'+d+'F')||g('es_h'+d+'T'); }))
     items.push({t:'対応時間が空欄（登録支援機関の回答が無いため。O-Linkかヒアリングフォームで入れてもらうか、ここで入れてください）', go:"_p17GoField('es_hMonF')"});
+  if(window._p17FeeNone) items.push({t:'居住費の徴収が「無」なので、そのマスは「無」の☑だけにしました（金額・物件の種類（自己所有／借上）・実費相当であることの説明は空欄）'+(window._p17FeeNoneCleared?'。雇用条件にあった実費相当の説明は載せていません':'')});
   if(window._p17HouseDef && window._p17HouseDef.length) items.push({t:'雇用条件に住居の情報が無いので標準の書き方で入れました：'+window._p17HouseDef.join('・')+'（社宅（自己所有）なら直してください）', go:"_p17Flash(document.getElementById('f139'))", info:1});
   if(window._p17DefUsed && window._p17DefUsed.length) items.push({t:'回答が無いので標準の内容で入れました：'+window._p17DefUsed.join('・'), go:"_p17Flash(document.getElementById('p17HearingNote'))", info:1});
   need.forEach(function(x){ var e=document.getElementById(x[0]); if(e && !g(x[0])) items.push({t:x[1]+'が空欄', go:"_p17GoField('"+x[0]+"')"}); });
