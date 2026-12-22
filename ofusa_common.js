@@ -1858,6 +1858,65 @@ function _printDocLabel(){
   if(/雇用条件書/.test(t)) return '雇用条件書';
   return t.replace(/[\\\/:*?"<>|]/g,'').slice(0,40);
 }
+// 2026-12-22 書体の読み込みを待ってから印刷・PDFにする（ユーザー指示「各PCで最初に開いたときだけMS明朝で出る」を直す）。
+//   Saysay の書体（fonts/saysay_fonts.css：IPA明朝と Noto Serif）は、そのPCで最初に開いたときネットから届くまで数秒かかり、
+//   その間に印刷すると MS明朝など、そのPCの書体で出ていた。
+//   saysayFontsReady(ms, doc)：書類の文字に要る書体を全部読み込むまで待つ（最大 ms。届いたら true、間に合わなければ false）。
+//   AI（saysay_render.py）・案シスの電子署名PDF（_saysayRenderPdfB64）もこれを呼んでから撮る。
+(function(){
+  function _ssText(doc){ var a=doc.getElementById('pageArea')||doc.body; var t=(a&&a.textContent)||''; var s={},o=''; for(var ch of t){ if(!s[ch]){ s[ch]=1; o+=ch; } } return o||'あ'; }
+  function _ssUsesP(doc){
+    try{ if(doc.querySelector('[style*="PMincho"]')) return true; }catch(e){}
+    try{ for(var i=0;i<doc.styleSheets.length;i++){ var rs; try{ rs=doc.styleSheets[i].cssRules; }catch(e){ continue; }
+      for(var j=0;rs&&j<rs.length;j++){ var r=rs[j]; if(r.type===1 && /Saysay PMincho/.test(r.cssText)) return true; } } }catch(e){}
+    return false;
+  }
+  window.saysayFontsReady=function(ms, doc){
+    doc=doc||document; ms=ms||20000;
+    if(!doc.fonts || !doc.fonts.load) return Promise.resolve(true);
+    var u=_ssText(doc), fams=['Saysay Mincho']; if(_ssUsesP(doc)) fams.push('Saysay PMincho');
+    var p=Promise.all(fams.map(function(f){ return doc.fonts.load('400 10pt "'+f+'"', u); }))
+      .then(function(){ return doc.fonts.ready; })
+      .then(function(){ var ok=fams.every(function(f){ try{ return doc.fonts.check('400 10pt "'+f+'"', u); }catch(e){ return true; } }); if(ok && doc===document) window._ssFontsOk=true; return ok; })
+      .catch(function(e){ console.warn('[saysayFontsReady]', e); return false; });
+    return Promise.race([p, new Promise(function(r){ setTimeout(function(){ r(false); }, ms); })]);
+  };
+  // Ctrl+P・ブラウザのメニューから印刷したときの見張り：Saysay の書体を読み込み中は html に ss-font-wait（ofusa_common.css が印刷を止めて案内を出す）。
+  //   30秒たっても終わらない（回線が切れた等）ときは外す（その場合はPCの書体で印刷される）
+  var _ssW0=0;
+  function _ssUpd(){
+    try{
+      var busy=false; document.fonts.forEach(function(f){ if(f.status==='loading' && /^["']?Saysay/.test(f.family)) busy=true; });
+      if(busy){ if(!_ssW0) _ssW0=Date.now(); if(Date.now()-_ssW0>30000) busy=false; } else _ssW0=0;
+      document.documentElement.classList.toggle('ss-font-wait', busy);
+      if(busy) setTimeout(_ssUpd, 1000);
+    }catch(e){}
+  }
+  try{ ['loading','loadingdone','loadingerror'].forEach(function(ev){ document.fonts.addEventListener(ev,_ssUpd); }); _ssUpd(); }catch(e){}
+  // 印刷ボタン（doPrint）は、いちばん外側で書体を待つ。doPrint は書類ごとに上から包まれていく（1-17・重説など）ので、
+  //   読み込み直後の1分間は1秒ごとに見て、いちばん外側がこの見張りでなければ包み直す。
+  function _ssWrap(){
+    var f=window.doPrint; if(typeof f!=='function' || f.__ssfw) return;
+    var w=function(){
+      var self=this, args=arguments;
+      if(window.__ssPrintGo) return f.apply(self,args);
+      var fast=window._ssFontsOk && document.fonts && document.fonts.status==='loaded';
+      if(fast) return f.apply(self,args);
+      var tm=setTimeout(function(){ try{ if(typeof showToast==='function') showToast('🔤 書体を読み込んでいます。終わったら印刷します…', 20000); }catch(e){} }, 300);
+      window.saysayFontsReady(20000).then(function(ok){
+        clearTimeout(tm); try{ if(typeof clearToasts==='function') clearToasts(); }catch(e){}
+        if(!ok && !confirm('書体の読み込みが終わりませんでした（回線が遅いかもしれません）。\nこのまま印刷すると、字の形がほかのパソコンと変わることがあります。\n\n［OK］このまま印刷する\n［キャンセル］やめる（少し待ってから、もう一度［印刷］）')) return;
+        window.__ssPrintGo=true; try{ f.apply(self,args); }finally{ window.__ssPrintGo=false; }
+      });
+    };
+    for(var k in f){ try{ if(Object.prototype.hasOwnProperty.call(f,k)) w[k]=f[k]; }catch(e){} }
+    w.__ssfw=true; w.__ssInner=f; window.doPrint=w;
+  }
+  var _ssN=0, _ssT=setInterval(function(){ _ssWrap(); if(++_ssN>=60) clearInterval(_ssT); }, 1000);
+  window.addEventListener('load', function(){ _ssWrap(); });
+  // 開いたらすぐ書体を読み込み始める（印刷を押すまでに届くように）
+  setTimeout(function(){ try{ window.saysayFontsReady(60000); }catch(e){} }, 1500);
+})();
 function doPrint(){
   // ver.20261120.02: 書類に直接打った内容（直接編集）がまだDB保存されていないまま印刷すると、
   //   紙（PDF）だけ直って、案シスには残らない（呼び戻すと元に戻る）。印刷の前に保存するか聞く。
@@ -2210,6 +2269,8 @@ async function printBoth(){
     try{ window.__combinedMO=new MutationObserver(_nukeToasts); window.__combinedMO.observe(document.body,{childList:true,subtree:true}); }catch(_e){}
     window.addEventListener('afterprint',cleanup);
     // 進捗表示が確実にDOMから消え、再描画されてから印刷する
+    // 2026-12-22 書体が届くまで待つ（この書類と、いっしょに印刷する相方の書類の両方）
+    try{ await window.saysayFontsReady(20000); if(ifr && ifr.contentWindow && typeof ifr.contentWindow.saysayFontsReady==='function') await ifr.contentWindow.saysayFontsReady(20000); }catch(_fw){}
     await new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(function(){ setTimeout(r,200); }); }); });
     _nukeToasts();
     window.print();
