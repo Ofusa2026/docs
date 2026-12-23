@@ -4910,6 +4910,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
  * ver.20260831.03: 案シスの「AI翻訳」と同じ方式に統一。
  * ver.20261221.03: ブラウザにはAIの鍵を置かない。いつもサーバーのAI（translate-fields）で訳す。
  * ver.20261223.01: 国旗で言語を変えたとき、前の言語の訳が残らないようにした。
+ * ver.20261223.02: 訳し直せなかった欄（ログインが切れているときなど）は空にせず、元の文字に戻してオレンジの枠を付ける。
  *   ①ベトナム語を見つける字を増やす（Ngay・thang・Co など）／②ミャンマー語などはその言語の文字が無ければ別の言語とみなす／
  *   ③ほかの言語の訳として保存ずみの文字列は別の言語とみなす（ラテン文字どうしでも分かる）／④入れ直しはこのセットのこの言語の訳を先に使う。
  * 翻訳結果は入力欄に入るだけなので、各書類の 💾DB保存 で従来どおり保存される。
@@ -5288,8 +5289,16 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
           try{ var arr=await _callTranslate(part, lang, key, gl); part.forEach(function(pr,i){ var t=String(arr[i]||'').trim(); if(t){ pr.en.value=t; ai++; } }); }catch(e){ console.warn('[自動翻訳]', e); }
         }
       }
+      // ver.20261223.02: 訳せなかった欄は空のままにせず、元の文字に戻す（ログインが切れているときなど。
+      //   空のまま印刷すると書類の欄が抜けてしまうため。オレンジの枠を付けて、別の言語のままだと分かるようにする）
+      var back=0;
+      prs.forEach(function(pr){
+        if(String(pr.en.value||'').trim()) return;
+        var u=null; for(var ui=0;ui<undo.length;ui++){ if(undo[ui].el===pr.en){ u=undo[ui]; break; } }
+        if(u && String(u.v||'').trim()){ pr.en.value=u.v; pr.en.classList.add('wl-mark'); pr.en.style.outline='2px solid #f97316'; back++; }
+      });
       var fixes={};
-      prs.forEach(function(pr){ if(String(pr.en.value||'').trim()){ pr.en.dataset.autofill='1'; pr.en.style.background='#ecfdf5'; fixes[_wlDbKey(pr.en)]=pr.en.value; } });
+      prs.forEach(function(pr){ if(String(pr.en.value||'').trim() && !pr.en.classList.contains('wl-mark')){ pr.en.dataset.autofill='1'; pr.en.style.background='#ecfdf5'; fixes[_wlDbKey(pr.en)]=pr.en.value; } });
       if(typeof p==='function'){ try{ p(); }catch(e){} }
       try{ if(typeof window.snapshotEmpBaselineAuto==='function') window.snapshotEmpBaselineAuto(); else if(typeof window.snapshotEmpBaseline==='function') window.snapshotEmpBaseline(); }catch(e){}
       var saved=await _wlSaveTr(lang, fixes);
@@ -5297,11 +5306,11 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       // 結果を出す
       var old=document.getElementById('trWrong'); if(old) old.remove();
       var host=document.querySelector('.fp-inner')||document.querySelector('.fp'); if(!host) return;
-      var left=prs.filter(function(pr){ return !String(pr.en.value||'').trim(); }).length;
+      var left=back;
       var box=document.createElement('div'); box.id='trWrong';
       box.style.cssText='margin:0 0 8px;padding:7px 9px;border:1px solid #86efac;border-radius:8px;background:#f0fdf4;color:#166534;font-size:11px;line-height:1.55;';
       box.innerHTML='<b>🌐 別の言語だった訳を '+list.length+' か所、自動で'+(LANG_JA[lang]||'')+'に入れ直しました</b>'
-        +'<br>（前に確認した訳 '+mem+' か所'+(ai?'・AI翻訳 '+ai+' か所':'')+(left?'・<span style="color:#b91c1c;">訳せなかった '+left+' か所</span>':'')+'）緑の欄を確認してください。'
+        +'<br>（前に確認した訳 '+mem+' か所'+(ai?'・AI翻訳 '+ai+' か所':'')+(left?'・<span style="color:#b91c1c;">訳せなかった '+left+' か所は元の文字のままにしました（オレンジの枠）</span>':'')+'）緑の欄を確認してください。'
         +(saved?'<br>次からはこの訳が自動で入ります。':'')
         +(ai?'<br><span style="color:#92400e;">AIの訳は念のため内容を確認してください。</span>':'')
         +(left&&!_aiAvail(key)?'<br><span style="color:#b91c1c;">ログインが切れているため、AI翻訳はしていません。</span>':'')

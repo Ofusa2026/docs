@@ -10,7 +10,7 @@
 <script id="ofusaScriptFontUse">(function(){var n=0,t=setInterval(function(){var d=document.querySelector('.doc');if(d||++n>150)clearInterval(t);if(!d||document.getElementById('ofusaScriptFontRule'))return;var css=[];[].forEach.call(document.styleSheets,function(ss){var rs;try{rs=ss.cssRules;}catch(e){return;}[].forEach.call(rs||[],function(r){if(!r.style||!r.selectorText||!r.style.fontFamily||!/\.doc\b/.test(r.selectorText)||/OfusaScript/.test(r.style.fontFamily))return;css.push(r.selectorText.split(',').map(function(s){return 'html body '+s.trim();}).join(',')+'{font-family:"OfusaScript",'+r.style.fontFamily+';}');});});if(!css.length)css.push('html body .doc{font-family:"OfusaScript",'+(getComputedStyle(d).fontFamily||'serif')+';}');var s=document.createElement('style');s.id='ofusaScriptFontRule';s.textContent=css.join('\n');document.head.appendChild(s);},100);})();</script>
 <script>
 (function(){
-  var v='2612231245';   // 本体はいつも同じ番号で読む（案シスの画面が先に読み込んでおいた本体を、そのまま使えるように）
+  var v='2612231255';   // 本体はいつも同じ番号で読む（案シスの画面が先に読み込んでおいた本体を、そのまま使えるように）
   var x=new XMLHttpRequest(); x.open('GET','1_5.html?v='+encodeURIComponent(v),false);
   try{ x.send(); }catch(e){}
   if(x.status===200) document.write(x.responseText);
