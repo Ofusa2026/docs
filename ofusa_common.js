@@ -4890,6 +4890,9 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
  * 押した欄だけをこの書類の言語に翻訳する（一括翻訳・自動翻訳はしない）。
  * ver.20260831.03: 案シスの「AI翻訳」と同じ方式に統一。
  * ver.20261221.03: ブラウザにはAIの鍵を置かない。いつもサーバーのAI（translate-fields）で訳す。
+ * ver.20261223.01: 国旗で言語を変えたとき、前の言語の訳が残らないようにした。
+ *   ①ベトナム語を見つける字を増やす（Ngay・thang・Co など）／②ミャンマー語などはその言語の文字が無ければ別の言語とみなす／
+ *   ③ほかの言語の訳として保存ずみの文字列は別の言語とみなす（ラテン文字どうしでも分かる）／④入れ直しはこのセットのこの言語の訳を先に使う。
  * 翻訳結果は入力欄に入るだけなので、各書類の 💾DB保存 で従来どおり保存される。
  */
 (function(){
@@ -5120,7 +5123,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
   window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ setTimeout(_p6RangeWarn, 4500); } }catch(_e){} });
   // ===== ver.20261111.04: 訳の欄に、この書類と別の言語の訳が入っていないか見る =====
   //   案シスの雇用条件セットの訳の欄は全言語で同じ欄のため、別の言語版で保存すると上書きされる（例：インドネシア語版にベトナム語）。
-  var _WL_NAME={vi:'ベトナム語',km:'クメール語',my:'ミャンマー語',th:'タイ語',ne:'ネパール語',ko:'韓国語',ja:'日本語のまま',zh:'中国語',si:'シンハラ語',mn:'モンゴル語',tl:'タガログ語'};
+  var _WL_NAME={vi:'ベトナム語',km:'クメール語',my:'ミャンマー語',th:'タイ語',ne:'ネパール語',ko:'韓国語',ja:'日本語のまま',zh:'中国語',en:'英語',id:'インドネシア語',other:'この言語の文字でない',si:'シンハラ語',mn:'モンゴル語',tl:'タガログ語'};
   function _scriptOf(t){
     t=String(t||''); if(!t.trim()) return '';
     if(/[\u1780-\u17FF]/.test(t)) return 'km';
@@ -5134,17 +5137,53 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     if(/[\u4E00-\u9FFF]/.test(t)) return 'ja';   // 漢字だけの日本語（例：土曜・日曜）も日本語あつかい（中国語版では下で除く）
     var vi=(t.match(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸ]/g)||[]).length;
     if(vi>=2) return 'vi';
+    // ver.20261223.01: ăâđêôơư や点つきの字を1つでも使っていればベトナム語。
+    //   「Ngày 10 tháng sau」「Có」「1 nam」のように基本のアクセントだけの語も見つける（これまでは見つけられず、
+    //   ミャンマー語版などに切り替えてもベトナム語のまま残っていた）
+    if(vi>=1) return 'vi';
+    var vi2=(t.match(/[\u00E0\u00E1\u00E8\u00E9\u00EC\u00ED\u00F2\u00F3\u00F9\u00FA\u00FD\u00E3\u00F5\u0129\u0169\u1EBD\u1EF9\u00C0\u00C1\u00C8\u00C9\u00CC\u00CD\u00D2\u00D3\u00D9\u00DA\u00DD\u00C3\u00D5\u0128\u0168\u1EBC\u1EF8]/g)||[]).length;
+    if(vi2>=2) return 'vi';
+    if(vi2>=1 && t.replace(/[^A-Za-z\u00C0-\u1EF9]/g,'').length<=12) return 'vi';
     return '';
   }
+  // ver.20261223.01: その言語の文字で書く言語は、文字が1つも入っていなければ別の言語の訳
+  var _WL_SCRIPT={my:/[\u1000-\u109F]/,km:/[\u1780-\u17FF]/,th:/[\u0E00-\u0E7F]/,ne:/[\u0900-\u097F]/,si:/[\u0D80-\u0DFF]/,mn:/[\u0400-\u04FF]/,ko:/[\uAC00-\uD7AF]/,zh:/[\u4E00-\u9FFF\u3040-\u30FF]/};
+  // 金額・時間・％など、数字と記号だけの欄はどの言語でも同じなので見ない
+  function _wlNumLike(v){ return /^[\d\s.,:\uFF1A\u30FB\uFF65\-\u2013\u2014~\u301C\/\uFF05%\u5186\u00A5()\uFF08\uFF09]+$/.test(String(v||'').normalize('NFKC')); }
+  // ver.20261223.01: 共通の訳の欄の文字列が、ほかの言語の訳として保存されているか（雇用条件セットの _tr_<言語>）。
+  //   文字の種類では見分けられない言語どうし（ベトナム語・インドネシア語・英語・タガログ語）でも、別の言語だと分かる。
+  function _trSrcLang(dbKey, val){
+    try{
+      var es=window._empLoadedSet; if(!es||!dbKey) return '';
+      var v=String(val||'').trim(), cur=_docLang(); if(!v) return '';
+      var mine=es['_tr_'+cur];
+      if(mine && typeof mine==='object' && String(mine[dbKey]==null?'':mine[dbKey]).trim()===v) return '';   // この言語の訳として保存ずみ＝正しい
+      var hit='';
+      Object.keys(es).forEach(function(k){
+        if(hit || k.indexOf('_tr_')!==0) return;
+        var L=k.slice(4); if(L===cur) return;
+        var t=es[k]; if(!t||typeof t!=='object') return;
+        if(String(t[dbKey]==null?'':t[dbKey]).trim()===v) hit=L;
+      });
+      return hit;
+    }catch(e){ return ''; }
+  }
+  window._trSrcLang=_trSrcLang;
   function _wrongLangPairs(){
     var lang=_docLang(), out=[];
     if(/(^|\/)(shinsei_|tsuika_)/.test(location.pathname)) return out;   // 申請書・追加資料は対象外
     _pairs().forEach(function(p){
       var v=String(p.en.value||''); if(!v.trim()) return;
       if(/(applicant|Applicant|rep|Rep|Mgr|mgr|Author|author|interp|Interp|staff|Staff|person|Person|resp|Resp|manager|Manager|contact|Contact|family|Family|kin|Kin)[A-Za-z0-9]*Name\d*En$|(Addr|addr|Address|address|Kana|kana|Mail|mail|Tel|tel)\d*En$/.test(p.en.id)) return;   // 人の名前・住所などは本国の書き方のことがあるので見ない
-      var sc=_scriptOf(v); if(!sc || sc===lang) return;
-      if(sc==='ja' && lang==='zh') return;
-      out.push({p:p, sc:sc});
+      if(/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(p.en.id)) return;   // ver.20261223.01: 事業所名・所在地はどの言語版でも英語
+      var sc=_scriptOf(v);
+      if(sc && sc!==lang && !(sc==='ja' && lang==='zh')){ out.push({p:p, sc:sc}); return; }
+      if(sc===lang || _wlNumLike(v)) return;
+      var _src=_trSrcLang(_wlDbKey(p.en), v);
+      if(_src){ out.push({p:p, sc:_src}); return; }   // ほかの言語の訳として保存されている文字列
+      // ver.20261223.01: ミャンマー語版などで、その言語の文字が1つも無い訳（ベトナム語・英語のまま等）も別の言語とみなす
+      var _re=_efIsLangDoc() ? _WL_SCRIPT[lang] : null;
+      if(_re && !_re.test(v)) out.push({p:p, sc:'other'});
     });
     return out;
   }
@@ -5198,6 +5237,14 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       return true;
     }catch(e){ console.warn('[言語ごとの訳の自動保存]', e); return false; }
   }
+  // ver.20261223.01: 入れ直すとき、まずこの雇用条件セットに保存されている「この言語の訳」(_tr_<言語>)を使う
+  function _trSelfHit(pr, lang){
+    try{
+      var es=window._empLoadedSet; if(!es) return '';
+      var t=es['_tr_'+lang]; if(!t||typeof t!=='object') return '';
+      return String(t[_wlDbKey(pr.en)]==null?'':t[_wlDbKey(pr.en)]).trim();
+    }catch(e){ return ''; }
+  }
   async function _wlAutoFix(){
     if(window._docCheckMode) return;   // ver.20261116.15: 全書類チェック中は直さない（見るだけ）
     if(window._wlBusy) return; window._wlBusy=true;
@@ -5212,6 +5259,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       prs.forEach(function(pr){
         var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
         for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
+        if(!hit) hit=_trSelfHit(pr, lang);   // ver.20261223.01: この雇用条件セットのこの言語の訳
         if(!hit && _TRD[lang]) hit=_TRD[lang][_trdKey(pr.ja.value)]||'';
         if(hit){ pr.en.value=hit; mem++; } else need.push(pr);
       });
@@ -5294,6 +5342,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       prs.forEach(function(pr){
         var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
         for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
+        if(!hit) hit=_trSelfHit(pr, lang);   // ver.20261223.01: この雇用条件セットのこの言語の訳
         if(!hit && _TRD[lang]) hit=_TRD[lang][_trdKey(pr.ja.value)]||'';
         if(hit){ pr.en.value=hit; mem++; } else need.push(pr);
       });
