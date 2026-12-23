@@ -33,7 +33,7 @@
 <div class="app-bar">
   <div>
     <div class="app-bar-title">📄 参考様式第１－１０号（２号建設用）　技能移転に係る申告書</div>
-    <div class="ver">ver.20261111.02</div>
+    <div class="ver">ver.20261223.01</div>
   </div>
   <div class="bar-btns">
     <button class="btn" id="editModeBtn" onclick="toggleEditMode()" style="background:#7c3aed;color:white;">✏️ 直接編集</button>
@@ -82,7 +82,7 @@
   <div id="pageArea"></div>
 </div>
 </div>
-<script src="ofusa_common.js?v=2612231305"></script>
+<script src="ofusa_common.js?v=2612231448"></script>
 <script>
 function p(){
   if(_editMode) return;
@@ -148,12 +148,20 @@ async function loadFromDB(passedInfo){
   }
   if(!info || !info.caseId) return;
   const {caseId}=info;
+  let _usedHearing='';
   try{
-    const [cases,persons]=await Promise.all([
+    // ver.20261223.01: 技能実習2号の職種・作業は、人材情報が空のときヒアリングフォームの回答で補う。
+    //   特定技能2号の案件では「技能の証明」が2号評価試験になるため、案シスで職種・作業の欄が隠れ、
+    //   空のまま（または消されたまま）になって、作業名が入らない不備が出ていた。
+    const [cases,persons,forms]=await Promise.all([
       caseId?sb('cases?select=applicant,doc_create_date&id=eq.'+caseId):Promise.resolve([]),
-      caseId?sb('persons?select=applicant_name_en,gender,nationality,birthdate,gijutsu_type,gijutsu_work&case_id=eq.'+caseId):Promise.resolve([])
+      caseId?sb('persons?select=applicant_name_en,gender,nationality,birthdate,gijutsu_type,gijutsu_work&case_id=eq.'+caseId):Promise.resolve([]),
+      caseId?sb('form_responses?select=response,submitted_at&case_id=eq.'+encodeURIComponent(caseId)+'&deleted_at=is.null&order=submitted_at.desc.nullslast&limit=10'):Promise.resolve([])
     ]);
     const cas=cases&&cases[0]; const pd=persons&&persons[0];
+    // ヒアリングフォームの回答（新しいものから、値が入っている最初のもの）
+    const _hf=(k)=>{ for(const r of (forms||[])){ const x=((r&&r.response)||{})[k]; if(x&&String(x).trim()) return String(x).trim(); } return ''; };
+    const hfType=_hf('gijutsuType'), hfWork=_hf('gijutsuWork');
     const s=(id,val)=>{const e=document.getElementById(id);if(e&&val&&!e.value)e.value=val;};
     const sf=(id,val)=>{const e=document.getElementById(id);if(e&&val)e.value=val;};
     // 氏名（ローマ字優先）
@@ -171,8 +179,15 @@ async function loadFromDB(passedInfo){
       //   本国への移転に努める技能等＝「技能実習2号 作業」(persons.gijutsu_work)。
       //   従来は2箇所とも職種で、職種と作業が違う案件（例：鋳造／非鉄金属鋳物鋳造）で同じ値になっていた。
       //   作業が未登録の人材は従来どおり職種を入れる。
-      s('f_skill1',pd.gijutsu_type||'');
-      s('f_skill2',pd.gijutsu_work||pd.gijutsu_type||'');
+      // ver.20261223.01: 人材情報が空ならヒアリングフォームの回答を使う（使ったときは画面で知らせる）
+      const gType=(pd.gijutsu_type||'').trim()||hfType;
+      const gWork=(pd.gijutsu_work||'').trim()||hfWork;
+      s('f_skill1',gType||'');
+      s('f_skill2',gWork||gType||'');
+      if((!(pd.gijutsu_type||'').trim()&&hfType)||(!(pd.gijutsu_work||'').trim()&&hfWork)){
+        _usedHearing=[hfType&&!(pd.gijutsu_type||'').trim()?('職種「'+hfType+'」'):'',
+                      hfWork&&!(pd.gijutsu_work||'').trim()?('作業「'+hfWork+'」'):''].filter(Boolean).join('・');
+      }
     }
     // 申告年月日 = 雇用契約書の作成日 (cases.doc_create_date)。無ければ今日。
     const dcd=(cas&&cas.doc_create_date)?String(cas.doc_create_date).split(/[-\/]/):[];
@@ -181,7 +196,9 @@ async function loadFromDB(passedInfo){
     }else if(!v('f_docYear')){
       const n=new Date();sf('f_docYear',String(n.getFullYear()));sf('f_docMonth',String(n.getMonth()+1));sf('f_docDay',String(n.getDate()));
     }
-    p(); showToast('✅ データを読み込みました');
+    p();
+    if(_usedHearing){ showToast('⚠️ 人材情報が空のため、ヒアリングフォームの回答から '+_usedHearing+' を入れました。合っているか確認してください', 9000); }
+    else showToast('✅ データを読み込みました');
   }catch(e){showToast('⚠️ 読込エラー: '+e.message);console.error(e);}
 }
 initCaseSelect(); p();
