@@ -4911,6 +4911,8 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
  * ver.20261221.03: ブラウザにはAIの鍵を置かない。いつもサーバーのAI（translate-fields）で訳す。
  * ver.20261223.01: 国旗で言語を変えたとき、前の言語の訳が残らないようにした。
  * ver.20261223.02: 訳し直せなかった欄（ログインが切れているときなど）は空にせず、元の文字に戻してオレンジの枠を付ける。
+ * ver.20261223.03: 全言語で見分けられるようにした。①インドネシア語・英語・タガログ語はよく出る言葉で見分ける／
+ *   ②みんなで共有している訳（tr_dict）からも何語か引く／③担当者名の欄は訳さない／④金額の「円」などで日本語と誤判定しない。
  *   ①ベトナム語を見つける字を増やす（Ngay・thang・Co など）／②ミャンマー語などはその言語の文字が無ければ別の言語とみなす／
  *   ③ほかの言語の訳として保存ずみの文字列は別の言語とみなす（ラテン文字どうしでも分かる）／④入れ直しはこのセットのこの言語の訳を先に使う。
  * 翻訳結果は入力欄に入るだけなので、各書類の 💾DB保存 で従来どおり保存される。
@@ -5154,7 +5156,9 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     if(/[\u0400-\u04FF]/.test(t)) return 'mn';   // ver.20261116.08: モンゴル語（キリル文字）
     if(/[\uAC00-\uD7AF]/.test(t)) return 'ko';
     if(/[\u3040-\u309F\u30A1-\u30FA\u30FD-\u30FF]/.test(t)) return 'ja';   // ver.20261112.15: 「・」「ー」はどの言語の訳でも使うので日本語あつかいしない（直しても同じ欄がくり返し「別の言語」と判定されていた）
-    if(/[\u4E00-\u9FFF]/.test(t)) return 'ja';   // 漢字だけの日本語（例：土曜・日曜）も日本語あつかい（中国語版では下で除く）
+    // ver.20261223.03: 円・日・時などの単位をのぞいて漢字が2文字以上あるときだけ日本語あつかい。
+    //   「1.000 円/日」「166円×21日」のような、訳の中の金額・時間の書き方を「日本語のまま」と誤って判定していた
+    if((t.replace(/[円時分日月年名人歳個回週計約上限以下来翌当該各]/g,'').match(/[\u4E00-\u9FFF]/g)||[]).length>=2) return 'ja';
     var vi=(t.match(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸ]/g)||[]).length;
     if(vi>=2) return 'vi';
     // ver.20261223.01: ăâđêôơư や点つきの字を1つでも使っていればベトナム語。
@@ -5165,6 +5169,53 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     if(vi2>=2) return 'vi';
     if(vi2>=1 && t.replace(/[^A-Za-z\u00C0-\u1EF9]/g,'').length<=12) return 'vi';
     return '';
+  }
+  // ver.20261223.03: ローマ字で書く言語（インドネシア語・英語・タガログ語）は、よく出てくる言葉で見分ける。
+  //   ベトナム語は上の _scriptOf が字（ăâđêôơư・点つき）で見分ける。見分けがつかないときは '' を返して何もしない。
+  var _LW={
+    id:['yang','dan','atau','setiap','bulan','tahun','hari','kerja','bekerja','perusahaan','biaya','tunjangan','sesuai','dengan','untuk','pada','akan','dapat','diberikan','dibayarkan','berdasarkan','jumlah','karyawan','libur','kenaikan','gaji','tergantung','aktual','penuh','kantor','pusat','bidang','perawatan','ditentukan','ketentuan','peraturan','masa','kali','sekitar','lainnya','serta','adalah','tidak','ada','dalam','mulai','rata-rata','jam','orang','pekerjaan','makan','asrama','listrik','air','pajak','asuransi','musim','panas','dingin','prestasi','kemampuan','kinerja','internal','diterapkan','sebesar'],
+    tl:['ang','ng','sa','mga','bawat','buwan','taon','trabaho','kumpanya','oras','araw','ayon','bayad','sahod','upa','humigit-kumulang','maaaring','ibibigay','kada','kompanya','pagtaas','panuntunan','nakasaad','pang-araw-araw','tanghalian','naaayon','batay','pagkain','tirahan','kuryente','tubig','buwanang','taunang','pahinga','pista','opisyal'],
+    en:['the','each','month','year','company','work','allowance','according','based','salary','days','hours','paid','office','regulations','annual','average','shift','increase','full','amount','every','and','with','from','times','rules','internal','meal','dormitory','electricity','water','tax','insurance','summer','winter','performance','ability','determined','provided','employee','calendar','bonus','holiday','holidays','leave','none','etc']
+  };
+  function _latinLangOf(t){
+    try{
+      var toks=String(t||'').toLowerCase().normalize('NFKC').split(/[^a-z\-]+/).filter(Boolean);
+      if(!toks.length) return '';
+      var sc={id:0,tl:0,en:0};
+      Object.keys(_LW).forEach(function(k){ toks.forEach(function(w){ if(_LW[k].indexOf(w)>=0) sc[k]++; }); });
+      var ord=Object.keys(sc).sort(function(a,b){ return sc[b]-sc[a]; });
+      if(sc[ord[0]]===0 || sc[ord[0]]===sc[ord[1]]) return '';
+      if(sc[ord[0]]>=2 || toks.length<=4) return ord[0];
+      return '';
+    }catch(e){ return ''; }
+  }
+  window._latinLangOf=_latinLangOf;
+  // ver.20261223.03: みんなで共有している訳（settings.tr_dict_<言語>）を全言語ぶん読み、「この訳は何語か」を引けるようにする。
+  //   1回だけ読む（全部で20KBほど）。案件を選んだときに先に読んでおく。
+  var _TRDREV=null;
+  async function _trdRevLoad(){
+    if(_TRDREV) return _TRDREV;
+    var m={};
+    try{
+      var rs=await sb('settings?select=key,value&key=like.tr_dict_*');
+      (rs||[]).forEach(function(r){
+        var L=String(r.key||'').replace('tr_dict_',''); if(!L) return;
+        var d={}; try{ d=JSON.parse(r.value)||{}; }catch(_e){ d=(r.value&&typeof r.value==='object')?r.value:{}; }
+        Object.keys(d).forEach(function(k){
+          var v=String(d[k]==null?'':d[k]).trim(); if(!v) return;
+          (m[v]=m[v]||{})[L]=1;
+        });
+      });
+    }catch(e){ console.warn('[共有の訳の言語]', e); }
+    _TRDREV=m; return m;
+  }
+  window._trdRevLoad=_trdRevLoad;
+  function _trdRevLang(v){
+    try{
+      var cur=_docLang(), h=_TRDREV&&_TRDREV[String(v||'').trim()]; if(!h) return '';
+      if(h[cur]) return '';
+      var ks=Object.keys(h); return ks.length?ks[0]:'';
+    }catch(e){ return ''; }
   }
   // ver.20261223.01: その言語の文字で書く言語は、文字が1つも入っていなければ別の言語の訳
   var _WL_SCRIPT={my:/[\u1000-\u109F]/,km:/[\u1780-\u17FF]/,th:/[\u0E00-\u0E7F]/,ne:/[\u0900-\u097F]/,si:/[\u0D80-\u0DFF]/,mn:/[\u0400-\u04FF]/,ko:/[\uAC00-\uD7AF]/,zh:/[\u4E00-\u9FFF\u3040-\u30FF]/};
@@ -5195,12 +5246,15 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     _pairs().forEach(function(p){
       var v=String(p.en.value||''); if(!v.trim()) return;
       if(/(applicant|Applicant|rep|Rep|Mgr|mgr|Author|author|interp|Interp|staff|Staff|person|Person|resp|Resp|manager|Manager|contact|Contact|family|Family|kin|Kin)[A-Za-z0-9]*Name\d*En$|(Addr|addr|Address|address|Kana|kana|Mail|mail|Tel|tel)\d*En$/.test(p.en.id)) return;   // 人の名前・住所などは本国の書き方のことがあるので見ない
+      if(/Person\d*En$/.test(p.en.id)) return;   // ver.20261223.03: 担当者名（contactPersonEn など）は人の名前なので訳さない
       if(/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(p.en.id)) return;   // ver.20261223.01: 事業所名・所在地はどの言語版でも英語
       var sc=_scriptOf(v);
       if(sc && sc!==lang && !(sc==='ja' && lang==='zh')){ out.push({p:p, sc:sc}); return; }
       if(sc===lang || _wlNumLike(v)) return;
-      var _src=_trSrcLang(_wlDbKey(p.en), v);
+      var _src=_trSrcLang(_wlDbKey(p.en), v) || _trdRevLang(v);   // ver.20261223.03: 共有の訳からも見分ける
       if(_src){ out.push({p:p, sc:_src}); return; }   // ほかの言語の訳として保存されている文字列
+      var _lw=_latinLangOf(v);   // ver.20261223.03: インドネシア語・英語・タガログ語は言葉で見分ける
+      if(_lw && _lw!==lang){ out.push({p:p, sc:_lw}); return; }
       // ver.20261223.01: ミャンマー語版などで、その言語の文字が1つも無い訳（ベトナム語・英語のまま等）も別の言語とみなす
       var _re=_efIsLangDoc() ? _WL_SCRIPT[lang] : null;
       if(_re && !_re.test(v)) out.push({p:p, sc:'other'});
@@ -5345,7 +5399,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     var gl=GLOSS[lang]||[];
     return (jas||[]).map(function(ja){ var jv=String(ja||'').replace(/[\s　]/g,''); for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv) return gl[gi][1]; } return (_TRD[lang]&&_TRD[lang][_trdKey(ja)])||''; });
   };
-  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ var o=document.getElementById('trWrong'); if(o) o.remove(); setTimeout(_wlAutoFix, 5500); setTimeout(function(){ if(!document.getElementById('trWrong') && !window._wlBusy) _wlShow(); }, 12000); } }catch(_e){} });
+  window.addEventListener('message', function(e){ try{ if(e.data && e.data.type==='SELECT_CASE'){ var o=document.getElementById('trWrong'); if(o) o.remove(); try{ _trdRevLoad(); }catch(_r){} setTimeout(_wlAutoFix, 5500); setTimeout(function(){ if(!document.getElementById('trWrong') && !window._wlBusy) _wlShow(); }, 12000); } }catch(_e){} });
   // ===== ver.20261116.12: 訳が空の欄を、開いたときに自動で入れる（1-5・1-6・1-16・重要事項説明書の言語版） =====
   //   雇用条件セットに、この言語の訳がまだ無い会社でも、訳の欄が空のまま書類にならないように。
   //   順番：前に確認した訳（共有の訳）→ 用語集 → AI翻訳（APIキーが無くてもログイン中ならサーバーで訳す）。
