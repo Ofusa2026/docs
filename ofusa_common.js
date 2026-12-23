@@ -4885,6 +4885,25 @@ if(document.readyState!=='loading') ofusaMasterGate();
 else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
 /* ===== /マスター編集ゲート＆書き出し ===== */
 
+/* ver.20261223.01: 書類の題の「（○○語版）」を、いま開いている言語に合わせる。
+ *   これまでは言語版ファイルの差し替え表で題名を直していたため、本体のバージョンを上げると
+ *   ミャンマー語版なのに題名だけ「（インドネシア語版）」のまま、ということが起きていた。 */
+(function(){
+  var _TN={id:'インドネシア語',en:'英語',vi:'ベトナム語',th:'タイ語',ne:'ネパール語',my:'ミャンマー語',km:'クメール語',ko:'韓国語',zh:'中国語',si:'シンハラ語',mn:'モンゴル語',tl:'タガログ語'};
+  function _fixTitle(){
+    try{
+      var el=document.getElementById('docTitle'); if(!el) return;
+      var m=(location.pathname.split('/').pop()||'').match(/_(en|vi|th|ne|my|km|ko|zh|id|si|mn|tl)\.html$/i);
+      var n=_TN[m?m[1].toLowerCase():'id']; if(!n) return;
+      var t=String(el.textContent||''); if(!/（[^（）]*語版/.test(t)) return;
+      var nt=t.replace(/（[^（）]*語版/, '（'+n+'版');
+      if(nt!==t) el.textContent=nt;
+    }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',_fixTitle); else setTimeout(_fixTitle,0);
+  setTimeout(_fixTitle,1500);
+})();
+
 /* ===== ver.20260831.03: 共通翻訳機能（全書類） =====
  * 翻訳欄（ID末尾 "En" で、対応する日本語欄が存在するもの）の横に 🌐 を出し、
  * 押した欄だけをこの書類の言語に翻訳する（一括翻訳・自動翻訳はしない）。
