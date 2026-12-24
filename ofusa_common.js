@@ -1,5 +1,11 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261224.04
+ * - feat: どの言語版でも「英語」で書く欄を _EN_FIX（1か所）にまとめ、1-6号・1-5号だけでなく
+ *   1-16号・1-17号・重要事項事前説明書・15-6/15-7/15-9/15-10・thai_furoku もそろえた。
+ *   会社・機関の名前と住所（所属機関・登録支援機関）、事業所名・所在地・都道府県・市区町村、
+ *   代表者/支援責任者/作成責任者の氏名・役職、相談窓口と待遇相違窓口の部署名、到着空港。
+ *   空のときも英語で入れる（_efPairs）。英語でない字が入っていたら開いたときに英語で入れ直す（_wrongLangPairs）。
  * ver.20261224.02
  * - fix: 代表者役職の訳は、どの言語版でも英語にする（署名欄は機関名・代表者役職・代表者氏名を英語でそろえる）。
  *   会社に登録した英語（rep_title_en）をそのまま使い、登録が無ければ空の訳を入れるときに英語で訳す。
@@ -5018,11 +5024,19 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     return cands[0];
   }
   window._ofJsonArr=_ofJsonArr;
+  // ver.20261224.03: どの言語版でも「英語」で書く欄（2026/12/24 ユーザー指示「ここは英語でいいよ、会社の住所・名前・代表者名と役職も」）。
+  //   会社名・所在地／事業所名・所在地／代表者名・代表者役職／相談窓口・待遇相違窓口の部署名。
+  //   1-6号などの訳の行の中でも、ここだけは申請人の言語に訳さず英語でそろえる。
+  //   ver.20261224.04: 1-6号・1-5号だけでなく、1-16号・1-17号・重要事項事前説明書など
+  //   ほかの様式の同じ欄（所属機関・登録支援機関・支援責任者・作成責任者・事業所の都道府県/市区町村）も同じ基準にそろえた。
+  var _EN_FIX=/^(es_|f_)?(orgName|orgAddress|officeName|officeAddress|officePref|officeCity|subOfficeName|subOfficeAddress|dispatchOfficeName|dispatchOfficeAddress|coName|coAddress|coMgrName|coMgrTitle|coAuthorName|soName|soAddress|soOfficeAddress|soRepName|soRep|soTitle|company|author|authorTitle|repName|repTitle|contactDept|diffContactDept|arrivalAirport)En$/;
+  window._EN_FIX=_EN_FIX;
   async function _callTranslate(pairs, lang, key, gl){
     // ver.20261116.01: 1-6号の事業所名・所在地は、どの言語版でも英語で書く（案シスの会社名・住所の英語と同じ扱い）
     // ver.20261224.02: 代表者役職も同じ。署名欄は「機関名・代表者役職・代表者氏名」を英語でそろえる
-    if(lang!=='en' && pairs.some(function(x){ return x && x.en && /^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$|^(es_|f_)?repTitleEn$/.test(x.en.id); })){
-      var _isE=function(x){ return /^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$|^(es_|f_)?repTitleEn$/.test(x.en.id); };
+    // ver.20261224.03: 会社名・所在地・代表者名・窓口の部署名も同じ扱いにし、_EN_FIX に1か所でまとめた
+    if(lang!=='en' && pairs.some(function(x){ return x && x.en && _EN_FIX.test(x.en.id); })){
+      var _isE=function(x){ return !!(x && x.en && _EN_FIX.test(x.en.id)); };
       var _e=pairs.filter(_isE), _o=pairs.filter(function(x){ return !_isE(x); });
       var _re=_e.length? await _callTranslate(_e,'en',key,[]) : [], _ro=_o.length? await _callTranslate(_o,lang,key,gl) : [];
       var _ie=0,_io=0; return pairs.map(function(x){ return _isE(x) ? (_re[_ie++]||'') : (_ro[_io++]||''); });
@@ -5255,12 +5269,19 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
     if(/(^|\/)(shinsei_|tsuika_)/.test(location.pathname)) return out;   // 申請書・追加資料は対象外
     _pairs().forEach(function(p){
       var v=String(p.en.value||''); if(!v.trim()) return;
+      // ver.20261224.03: 英語で書く欄（_EN_FIX）は、英語でない字が入っているときだけ入れ直す。
+      //   ローマ字のままなら触らない（「その言語の字が1つも無い＝別の言語」の判定はここには当てない）。
+      //   名前・住所の除外より先に見る（repNameEn・orgAddressEn などが下の行で素通りするため）。
+      if(_EN_FIX.test(p.en.id)){
+        if(_wlNumLike(v)) return;
+        var _se=_scriptOf(v);                                        // 日本語・ミャンマー語・ベトナム語などの字＝英語ではない
+        if(_se){ out.push({p:p, sc:_se}); return; }
+        var _le=_latinLangOf(v);                                     // ローマ字でも、インドネシア語・タガログ語と分かるもの
+        if(_le && _le!=='en'){ out.push({p:p, sc:_le}); return; }
+        return;
+      }
       if(/(applicant|Applicant|rep|Rep|Mgr|mgr|Author|author|interp|Interp|staff|Staff|person|Person|resp|Resp|manager|Manager|contact|Contact|family|Family|kin|Kin)[A-Za-z0-9]*Name\d*En$|(Addr|addr|Address|address|Kana|kana|Mail|mail|Tel|tel)\d*En$/.test(p.en.id)) return;   // 人の名前・住所などは本国の書き方のことがあるので見ない
       if(/Person\d*En$/.test(p.en.id)) return;   // ver.20261223.03: 担当者名（contactPersonEn など）は人の名前なので訳さない
-      if(/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(p.en.id)) return;   // ver.20261223.01: 事業所名・所在地はどの言語版でも英語
-      // ver.20261224.02: 代表者役職は、署名欄を「機関名・代表者役職・代表者氏名」で英語にそろえるため、どの言語版でも英語。
-      //   英語の役職を登録していない会社は、空の訳を入れるときに英語で訳す（_callTranslate）
-      if(/^(es_|f_)?repTitleEn$/.test(p.en.id)) return;
       var sc=_scriptOf(v);
       if(sc && sc!==lang && !(sc==='ja' && lang==='zh')){ out.push({p:p, sc:sc}); return; }
       if(sc===lang || _wlNumLike(v)) return;
@@ -5344,7 +5365,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       try{ await _trdLoad(lang); }catch(_t){}
       var need=[];
       prs.forEach(function(pr){
-        if(/^(es_|f_)?repTitleEn$/.test(pr.en.id)){ need.push(pr); return; }   // ver.20261224.02: 代表者役職は用語集・前の訳を使わず、必ず英語で訳す
+        if(_EN_FIX.test(pr.en.id)){ need.push(pr); return; }   // ver.20261224.03: 英語で書く欄（会社名・所在地・事業所名・代表者名/役職・窓口の部署名）は用語集・前の訳を使わず、必ず英語で訳す
         var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
         for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
         if(!hit) hit=_trSelfHit(pr, lang);   // ver.20261223.01: この雇用条件セットのこの言語の訳
@@ -5421,7 +5442,8 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
   var _EF_SKIP=/(applicant|Applicant|rep|Rep|Mgr|mgr|Author|author|interp|Interp|staff|Staff|person|Person|resp|Resp|manager|Manager|contact|Contact|family|Family|kin|Kin)[A-Za-z0-9]*Name\d*En$|(Addr|addr|Address|address|Kana|kana|Mail|mail|Tel|tel)\d*En$/;
   window._trSkipRe=_EF_SKIP;   // ver.20261203.13: 名前・住所・電話など自動で訳さない欄
   function _efIsLangDoc(){ return /^(1_5|1_6|15_6|15_7|1_16|15_9|juuyou)(_[a-z]{2})?\.html$/i.test(location.pathname.split('/').pop()||''); }
-  function _efPairs(){ return _emptyPairs().filter(function(pr){ return !_EF_SKIP.test(pr.en.id) && !/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(pr.en.id); }); }
+  // ver.20261224.03: 英語で書く欄（_EN_FIX）は、空なら英語で入れる（_EF_SKIP の名前・住所の除外より優先。_callTranslate が lang='en' で訳す）
+  function _efPairs(){ return _emptyPairs().filter(function(pr){ return _EN_FIX.test(pr.en.id) || !_EF_SKIP.test(pr.en.id); }); }
   window._efPairs=_efPairs;
   async function _efAutoFill(){
     if(!_efIsLangDoc() || window._docCheckMode) return;   // ver.20261116.15: 全書類チェック中は入れない（見るだけ）
@@ -5436,7 +5458,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       try{ await _trdLoad(lang); }catch(_t){}
       var need=[];
       prs.forEach(function(pr){
-        if(/^(es_|f_)?repTitleEn$/.test(pr.en.id)){ need.push(pr); return; }   // ver.20261224.02: 代表者役職は用語集・前の訳を使わず、必ず英語で訳す
+        if(_EN_FIX.test(pr.en.id)){ need.push(pr); return; }   // ver.20261224.03: 英語で書く欄（会社名・所在地・事業所名・代表者名/役職・窓口の部署名）は用語集・前の訳を使わず、必ず英語で訳す
         var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
         for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
         if(!hit) hit=_trSelfHit(pr, lang);   // ver.20261223.01: この雇用条件セットのこの言語の訳
