@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261224.02</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261224.05</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -608,8 +608,8 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <script>
 // ver.20260819.08: iframe内書類HTMLのグローバルキャッシュバスター
 //   index.htmlをリロードする度に変わり、案件変更や書類切替で毎回新しい版を要求
-window.__DOCS_CACHE_BUSTER__ = '2612241211';
-window.__DOCS_CACHE_BUSTER__ = '2612241211';
+window.__DOCS_CACHE_BUSTER__ = '2612241620';
+window.__DOCS_CACHE_BUSTER__ = '2612241620';
 // idx系グローバル変数を前置宣言（TDZ回避）
 // ※元の let 宣言は後段のidxInit周辺で行われるが、open_doc('1_4')がそれより先に
 //   実行されて idxSelectedCase / idxAllCases を参照するため、ここで var 宣言しておく
@@ -2439,6 +2439,17 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261224.05',
+    date: '2026-12-24',
+    notify: true,
+    items: [
+      '🌐 <b>書類の「英語で書く欄」をはっきりさせました</b>。機関名・所在地、代表者の氏名と役職、事業所名・所在地（②・派遣先も）、相談窓口と待遇相違窓口の部署名と担当者名、申請人の氏名は、どの言語版でも英語で出ます。これまでミャンマー語やインドネシア語に訳されて出ていた部署名・担当者名も英語になります。',
+      '🏷️ <b>1-6号・1-5号の入力欄のラベルを（英）にそろえました</b>。これまで「相談窓口部署（ID）」のように書いてあったため、インドネシア語を入れる欄と間違えやすくなっていました。1-17号の「(英)」、重要事項事前説明書の「（ローマ字）」と同じ表記にそろえています。',
+      '📄 <b>支援計画書（1-17号）・雇用の経緯の説明書（1-16号）・重要事項事前説明書なども同じ決まりにしました</b>。登録支援機関の名称・住所・代表者氏名、支援責任者の氏名と役職、事業所の都道府県・市区町村が英語で出ます。出迎え空港は今までどおりその言語に訳します。',
+      '♻️ これまでに作った書類で外国語のままになっているものは、Saysayで開き直すと英語に入れ替わります（インドネシア語・タガログ語はローマ字のため自動では直りません）。'
+    ]
+  },
   {
     version: 'ver.20261224.02',
     date: '2026-12-24',
