@@ -1,10 +1,15 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261224.05
+ * - fix: 相談窓口・待遇相違窓口の担当者名と、申請人氏名も英語で書く欄に加えた（人の名前はローマ字）。
+ *   出迎え空港は 1-17号のラベルが「（翻訳）」なので英語から外した（その言語に訳す）。
+ *   1-6号・1-5号の入力欄のラベルを（ID）→（英）にそろえ、画面で英語の欄が分かるようにした。
  * ver.20261224.04
  * - feat: どの言語版でも「英語」で書く欄を _EN_FIX（1か所）にまとめ、1-6号・1-5号だけでなく
  *   1-16号・1-17号・重要事項事前説明書・15-6/15-7/15-9/15-10・thai_furoku もそろえた。
  *   会社・機関の名前と住所（所属機関・登録支援機関）、事業所名・所在地・都道府県・市区町村、
- *   代表者/支援責任者/作成責任者の氏名・役職、相談窓口と待遇相違窓口の部署名、到着空港。
+ *   代表者/支援責任者/作成責任者の氏名・役職、相談窓口と待遇相違窓口の部署名と担当者名、申請人氏名。
+ *   出迎え空港は 1-17号のラベルが「（翻訳）」なので対象外（その言語に訳す）。
  *   空のときも英語で入れる（_efPairs）。英語でない字が入っていたら開いたときに英語で入れ直す（_wrongLangPairs）。
  * ver.20261224.02
  * - fix: 代表者役職の訳は、どの言語版でも英語にする（署名欄は機関名・代表者役職・代表者氏名を英語でそろえる）。
@@ -5029,7 +5034,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
   //   1-6号などの訳の行の中でも、ここだけは申請人の言語に訳さず英語でそろえる。
   //   ver.20261224.04: 1-6号・1-5号だけでなく、1-16号・1-17号・重要事項事前説明書など
   //   ほかの様式の同じ欄（所属機関・登録支援機関・支援責任者・作成責任者・事業所の都道府県/市区町村）も同じ基準にそろえた。
-  var _EN_FIX=/^(es_|f_)?(orgName|orgAddress|officeName|officeAddress|officePref|officeCity|subOfficeName|subOfficeAddress|dispatchOfficeName|dispatchOfficeAddress|coName|coAddress|coMgrName|coMgrTitle|coAuthorName|soName|soAddress|soOfficeAddress|soRepName|soRep|soTitle|company|author|authorTitle|repName|repTitle|contactDept|diffContactDept|arrivalAirport)En$/;
+  var _EN_FIX=/^(es_|f_)?(orgName|orgAddress|officeName|officeAddress|officePref|officeCity|subOfficeName|subOfficeAddress|dispatchOfficeName|dispatchOfficeAddress|coName|coAddress|coMgrName|coMgrTitle|coAuthorName|soName|soAddress|soOfficeAddress|soRepName|soRep|soTitle|company|author|authorTitle|repName|repTitle|contactDept|diffContactDept|contactPerson|diffContactPerson|applicantName)En$/;
   window._EN_FIX=_EN_FIX;
   async function _callTranslate(pairs, lang, key, gl){
     // ver.20261116.01: 1-6号の事業所名・所在地は、どの言語版でも英語で書く（案シスの会社名・住所の英語と同じ扱い）

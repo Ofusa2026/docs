@@ -132,17 +132,17 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
     </div>
     <div class="fs"><div class="fs-title">所属機関</div>
       <div class="fg"><label>機関名（日）<span class="fid">es.orgName</span></label><input id="es_orgName" oninput="p()"></div>
-      <div class="fg"><label>機関名（ID）<span class="fid">es.orgNameEn</span></label><input id="es_orgNameEn" oninput="p()"></div>
+      <div class="fg"><label>機関名（英）<span class="fid">es.orgNameEn</span></label><input id="es_orgNameEn" oninput="p()"></div>
       <div class="fg"><label>所在地（日）<span class="fid">es.orgAddress</span></label><textarea id="es_orgAddress" oninput="p()" rows="2"></textarea></div>
-      <div class="fg"><label>所在地（ID）<span class="fid">es.orgAddressEn</span></label><textarea id="es_orgAddressEn" oninput="p()" rows="2"></textarea></div>
+      <div class="fg"><label>所在地（英）<span class="fid">es.orgAddressEn</span></label><textarea id="es_orgAddressEn" oninput="p()" rows="2"></textarea></div>
       <div class="fg"><label>電話番号<span class="fid">es.orgTel</span></label><input id="es_orgTel" oninput="p()"></div>
       <div class="fg2">
         <div class="fg"><label>代表者役職（日）<span class="fid">es.repTitle</span></label><input id="es_repTitle" oninput="p()"></div>
         <div class="fg"><label>代表者氏名（日）<span class="fid">es.repName</span></label><input id="es_repName" oninput="p()"></div>
       </div>
       <div class="fg2">
-        <div class="fg"><label>代表者役職（ID）<span class="fid">es.repTitleEn</span></label><input id="es_repTitleEn" oninput="p()"></div>
-        <div class="fg"><label>代表者氏名（ID）<span class="fid">es.repNameEn</span></label><input id="es_repNameEn" oninput="p()"></div>
+        <div class="fg"><label>代表者役職（英）<span class="fid">es.repTitleEn</span></label><input id="es_repTitleEn" oninput="p()"></div>
+        <div class="fg"><label>代表者氏名（英）<span class="fid">es.repNameEn</span></label><input id="es_repNameEn" oninput="p()"></div>
       </div>
     </div>
     <div class="fs"><div class="fs-title">Ⅰ 雇用契約期間</div>
@@ -174,25 +174,25 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
     <div class="fs"><div class="fs-title">Ⅱ 就業の場所（直接雇用）</div>
       <div id="oaBox" style="margin:0 0 4px;font-size:10.5px;"><div style="text-align:right;"><button type="button" onclick="oaOpenBesshi()" title="就業先を「別紙」にして、就業の場所別紙を付けます" style="font-size:10.5px;padding:1px 8px;border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:4px;cursor:pointer;">📎 別紙にする</button></div><div id="oaOpts" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:5px 7px;margin-top:4px;color:#334155;line-height:1.7;"><label style="cursor:pointer;"><input type="checkbox" id="oaOptName" checked> 事業所名を「別紙のとおり」にする</label><br><label style="cursor:pointer;"><input type="checkbox" id="oaOptClear"> 所在地・連絡先を空にする</label><div style="margin-top:3px;"><button type="button" onclick="oaMakeBesshi()" style="font-size:10.5px;padding:1px 10px;border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:4px;cursor:pointer;">書き換える</button> <button type="button" onclick="oaCloseBesshi()" style="font-size:10.5px;padding:1px 8px;border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:4px;cursor:pointer;">やめる</button></div></div><select id="oaSetSelect" onchange="oaPickSet(this.value)" style="display:none;width:100%;margin-top:4px;font-size:10.5px;padding:2px;"></select><div id="oaBoxMsg" style="margin-top:3px;"></div></div>
       <div class="fg"><label>事業所名（日）<span class="fid">es.officeName</span></label><input id="es_officeName" oninput="p()"></div>
-      <div class="fg"><label>事業所名（ID）<span class="fid">es.officeNameEn</span></label><input id="es_officeNameEn" oninput="p()"></div>
+      <div class="fg"><label>事業所名（英）<span class="fid">es.officeNameEn</span></label><input id="es_officeNameEn" oninput="p()"></div>
       <div class="fg"><label>所在地（日）<span class="fid">es.officeAddress</span></label><textarea id="es_officeAddress" oninput="p()" rows="2"></textarea></div>
-      <div class="fg"><label>所在地（ID）<span class="fid">es.officeAddressEn</span></label><textarea id="es_officeAddressEn" oninput="p()" rows="2"></textarea></div>
+      <div class="fg"><label>所在地（英）<span class="fid">es.officeAddressEn</span></label><textarea id="es_officeAddressEn" oninput="p()" rows="2"></textarea></div>
       <div class="fg"><label>連絡先<span class="fid">es.officeTel</span></label><input id="es_officeTel" oninput="p()"></div>
     </div>
     <div class="fs" id="fsSubOffice" style="display:none;"><div class="fs-title">Ⅱ 就業の場所（直接雇用②）</div>
       <div class="fg"><label>事業所名②（日）<span class="fid">es.subOfficeName</span></label><input id="es_subOfficeName" oninput="p()"></div>
-      <div class="fg"><label>事業所名②（ID）<span class="fid">es.subOfficeNameEn</span></label><input id="es_subOfficeNameEn" oninput="p()"></div>
+      <div class="fg"><label>事業所名②（英）<span class="fid">es.subOfficeNameEn</span></label><input id="es_subOfficeNameEn" oninput="p()"></div>
       <div class="fg"><label>所在地②（日）<span class="fid">es.subOfficeAddress</span></label><textarea id="es_subOfficeAddress" oninput="p()" rows="2"></textarea></div>
-      <div class="fg"><label>所在地②（ID）<span class="fid">es.subOfficeAddressEn</span></label><textarea id="es_subOfficeAddressEn" oninput="p()" rows="2"></textarea></div>
+      <div class="fg"><label>所在地②（英）<span class="fid">es.subOfficeAddressEn</span></label><textarea id="es_subOfficeAddressEn" oninput="p()" rows="2"></textarea></div>
       <div class="fg"><label>連絡先②<span class="fid">es.subOfficeTel</span></label><input id="es_subOfficeTel" oninput="p()"></div>
       <div class="fg" id="plzSwapWrap" style="display:none;"><button type="button" onclick="plzSwapOffices()" style="width:100%;background:#0f766e;color:#fff;padding:7px 4px;border:none;border-radius:4px;cursor:pointer;font-size:12px;">⇄ 左右を入れ替え（直接雇用 ⇄ 変更の範囲）</button><div id="plzSwapNow" style="font-size:12px;font-weight:bold;color:#0f766e;margin-top:4px;"></div><div style="font-size:11px;color:#0f766e;margin-top:3px;">【プレジィールのみ】就業の場所を左（直接雇用）と右（変更の範囲）に分けて表記し、左右を入れ替えできます。左右は人ごとに保存され、雇用条件セットの中身は変わりません。ほかの会社には出ません。</div></div>
     </div>
     <div class="fs"><div class="fs-title">Ⅱ 就業の場所（派遣雇用）</div>
       <div class="fg"><button type="button" onclick="moveOfficeToDispatch()" style="width:100%;background:#7c3aed;color:#fff;padding:7px 4px;border:none;border-radius:4px;cursor:pointer;font-size:12px;">⇄ 直接雇用⇄派遣雇用を切替（内容を移動）</button></div>
       <div class="fg"><label>派遣先事業所名（日）<span class="fid">es.dispatchOfficeName</span></label><input id="es_dispatchOfficeName" oninput="p()"></div>
-      <div class="fg"><label>派遣先事業所名（ID）<span class="fid">es.dispatchOfficeNameEn</span></label><input id="es_dispatchOfficeNameEn" oninput="p()"></div>
+      <div class="fg"><label>派遣先事業所名（英）<span class="fid">es.dispatchOfficeNameEn</span></label><input id="es_dispatchOfficeNameEn" oninput="p()"></div>
       <div class="fg"><label>派遣先所在地（日）<span class="fid">es.dispatchOfficeAddress</span></label><textarea id="es_dispatchOfficeAddress" oninput="p()" rows="2"></textarea></div>
-      <div class="fg"><label>派遣先所在地（ID）<span class="fid">es.dispatchOfficeAddressEn</span></label><textarea id="es_dispatchOfficeAddressEn" oninput="p()" rows="2"></textarea></div>
+      <div class="fg"><label>派遣先所在地（英）<span class="fid">es.dispatchOfficeAddressEn</span></label><textarea id="es_dispatchOfficeAddressEn" oninput="p()" rows="2"></textarea></div>
       <div class="fg"><label>派遣先連絡先<span class="fid">es.dispatchOfficeTel</span></label><input id="es_dispatchOfficeTel" oninput="p()"></div>
     </div>
     <div class="fs"><div class="fs-title">Ⅲ 業務内容</div>
@@ -582,14 +582,14 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
       <div class="fg"><label>定期健診の頻度（受診タイミング）<span class="fid">es.healthCheckFreq</span></label><select id="es_healthCheckFreq" onchange="p()"><option value="">（未選択＝その後１年ごと）</option><option value="年1回（毎年実施）">年1回（その後１年ごとに実施）</option><option value="年2回（半年ごと）">年2回（その後半年ごとに実施）</option><option value="その他">その他（１年ごと表示）</option></select></div>
       <div id="hcNightWarn" hidden style="margin:-4px 0 8px;padding:7px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:12px;line-height:1.6;"></div>
       <div class="fg"><label>待遇相違窓口部署（日）<span class="fid">es.diffContactDept</span></label><input id="es_diffContactDept" oninput="p()"></div>
-      <div class="fg"><label>待遇相違窓口部署（ID）<span class="fid">es.diffContactDeptEn</span></label><input id="es_diffContactDeptEn" oninput="p()"></div>
+      <div class="fg"><label>待遇相違窓口部署（英）<span class="fid">es.diffContactDeptEn</span></label><input id="es_diffContactDeptEn" oninput="p()"></div>
       <div class="fg"><label>待遇相違担当者（日）<span class="fid">es.diffContactPerson</span></label><input id="es_diffContactPerson" oninput="p()"></div>
-      <div class="fg"><label>待遇相違担当者（ID）<span class="fid">es.diffContactPersonEn</span></label><input id="es_diffContactPersonEn" oninput="p()"></div>
+      <div class="fg"><label>待遇相違担当者（英）<span class="fid">es.diffContactPersonEn</span></label><input id="es_diffContactPersonEn" oninput="p()"></div>
       <div class="fg"><label>待遇相違連絡先<span class="fid">es.diffContactTel</span></label><input id="es_diffContactTel" oninput="p()"></div>
       <div class="fg"><label>相談窓口部署（日）<span class="fid">es.contactDept</span></label><input id="es_contactDept" oninput="p()"></div>
-      <div class="fg"><label>相談窓口部署（ID）<span class="fid">es.contactDeptEn</span></label><input id="es_contactDeptEn" oninput="p()"></div>
+      <div class="fg"><label>相談窓口部署（英）<span class="fid">es.contactDeptEn</span></label><input id="es_contactDeptEn" oninput="p()"></div>
       <div class="fg"><label>担当者名（日）<span class="fid">es.contactPerson</span></label><input id="es_contactPerson" oninput="p()"></div>
-      <div class="fg"><label>担当者名（ID）<span class="fid">es.contactPersonEn</span></label><input id="es_contactPersonEn" oninput="p()"></div>
+      <div class="fg"><label>担当者名（英）<span class="fid">es.contactPersonEn</span></label><input id="es_contactPersonEn" oninput="p()"></div>
       <div class="fg"><label>連絡先電話番号<span class="fid">es.contactTel</span></label><input id="es_contactTel" oninput="p()"></div>
     </div>
   </div>
@@ -619,7 +619,7 @@ document.addEventListener('focusout', function(e){ var t=e.target; if(t && t.id 
 </div>
 
 <script>window.OFUSA_DOC_KEY = '1_6';</script>
-<script src="ofusa_common.js?v=2612241440"></script>
+<script src="ofusa_common.js?v=2612241620"></script>
 <script>
 // ver.20261013.02: 空欄チェックの対象＝必須入力箇所のみ（任意欄は黄色にしない）
 window.BLANK_REQUIRED = function(){
