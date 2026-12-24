@@ -156,7 +156,7 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <body>
 <div class="top-bar">
   <div class="logo">📁 O-Link Saysay</div>
-  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261223.03</span></div>
+  <div class="sub" style="cursor:pointer;" onclick="openDocsWhatsNew()">大房行政書士法人 <span style="margin-left:8px;font-size:13px;opacity:1;color:#fff;">ver.20261224.02</span></div>
   <div style="flex:1;"></div>
   <!-- ver.20261105.01: 1-17号 支援計画書の言語（1-17号を開いているときだけ出す。中身は p17RenderLangBar） -->
   <div id="p17LangBar" style="display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;margin-right:10px;font-size:11px;color:#e2e8f0;">
@@ -608,8 +608,8 @@ html[data-uihc="1"] #aiaPanel{font-size:13.5px;}
 <script>
 // ver.20260819.08: iframe内書類HTMLのグローバルキャッシュバスター
 //   index.htmlをリロードする度に変わり、案件変更や書類切替で毎回新しい版を要求
-window.__DOCS_CACHE_BUSTER__ = '2612231448';
-window.__DOCS_CACHE_BUSTER__ = '2612231448';
+window.__DOCS_CACHE_BUSTER__ = '2612241211';
+window.__DOCS_CACHE_BUSTER__ = '2612241211';
 // idx系グローバル変数を前置宣言（TDZ回避）
 // ※元の let 宣言は後段のidxInit周辺で行われるが、open_doc('1_4')がそれより先に
 //   実行されて idxSelectedCase / idxAllCases を参照するため、ここで var 宣言しておく
@@ -680,9 +680,9 @@ const docs={
   '16_1':{navId:'nav-16_1',frameId:'frame-16_1',file:'16_1.html?v=1794393342'},
   '17_1':{navId:'nav-17_1',frameId:'frame-17_1',file:'17_1.html?v=1794393342'},
   '18_1':{navId:'nav-18_1',frameId:'frame-18_1',file:'18_1.html?v=1794393342'},
-  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=2612231448'},
-  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=2612231448'},
-  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=2612231448'},
+  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=2612241211'},
+  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=2612241211'},
+  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=2612241211'},
   '7_2':{navId:'nav-7_2',frameId:'frame-7_2',file:'7_2.html?v=1794393342'},
   '8_2':{navId:'nav-8_2',frameId:'frame-8_2',file:'8_2.html?v=1794393342'},
   '9_2':{navId:'nav-9_2',frameId:'frame-9_2',file:'9_2.html?v=1794393342'},
@@ -754,9 +754,9 @@ const docs={
   '16_1':{navId:'nav-16_1',frameId:'frame-16_1',file:'16_1.html?v=1794393342'},
   '17_1':{navId:'nav-17_1',frameId:'frame-17_1',file:'17_1.html?v=1794393342'},
   '18_1':{navId:'nav-18_1',frameId:'frame-18_1',file:'18_1.html?v=1794393342'},
-  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=2612231448'},
-  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=2612231448'},
-  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=2612231448'},
+  '19_1':{navId:'nav-19_1',frameId:'frame-19_1',file:'19_1.html?v=2612241211'},
+  '20_1':{navId:'nav-20_1',frameId:'frame-20_1',file:'20_1.html?v=2612241211'},
+  '20_2':{navId:'nav-20_2',frameId:'frame-20_2',file:'20_2.html?v=2612241211'},
   '7_2':{navId:'nav-7_2',frameId:'frame-7_2',file:'7_2.html?v=1794393342'},
   '8_2':{navId:'nav-8_2',frameId:'frame-8_2',file:'8_2.html?v=1794393342'},
   '9_2':{navId:'nav-9_2',frameId:'frame-9_2',file:'9_2.html?v=1794393342'},
@@ -2439,6 +2439,15 @@ _docsAuthGateInit();
 // ===== What's New (docs) =====
 var DOCS_WN_KEY = 'docs_whats_new_seen';
 var DOCS_WHATS_NEW = [
+  {
+    version: 'ver.20261224.02',
+    date: '2026-12-24',
+    notify: true,
+    items: [
+      '🖊️ <b>代表者の役職を、どの言語版でも英語で出すようにしました</b>。署名欄は「機関名・代表者役職・代表者氏名」を英語でそろえます。案シスの会社に登録した英語の役職（例：Chairman）をそのまま使い、登録が無い会社は役職を英語に訳して入れます。これまでは12/23の改修で、ミャンマー語版などで英語の役職が「別の言語の訳」と見なされ、自動でその言語に訳し直されていました。',
+      '🪪 <b>1-5号・1-6号で「氏名」の訳だけ空のまま出ていたのを直しました</b>。人材データにローマ字の氏名が入っていない方は、氏名（日）がローマ字であれば、その氏名をそのまま訳の欄にも入れます。'
+    ]
+  },
   {
     version: 'ver.20261223.03',
     date: '2026-12-23',

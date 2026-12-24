@@ -1,5 +1,10 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261224.02
+ * - fix: 代表者役職の訳は、どの言語版でも英語にする（署名欄は機関名・代表者役職・代表者氏名を英語でそろえる）。
+ *   会社に登録した英語（rep_title_en）をそのまま使い、登録が無ければ空の訳を入れるときに英語で訳す。
+ *   ver.20261223.01 の「その言語の文字が無い訳＝別の言語」でミャンマー語などに訳し直されていた
+ * - fix: 人材データにローマ字の氏名が無い人で、1-5号・1-6号の「氏名」の訳が空のまま出ていたのを直す（氏名（日）がローマ字ならそれを使う）
  * ver.20261221.03
  * - fix: AI翻訳・1-6号チェックのAI判定が「invalid x-api-key」で止まっていたのを修正。AIの鍵はブラウザに置かなくなったので、
  *   翻訳はサーバーのAI（translate-fields）、AI判定はログインした職員だけが使える中継（anken-ai-proxy）を通す
@@ -3384,7 +3389,11 @@ async function loadCaseToForm(info, docKey, opts){
 
     // === 申請人 ===
     const applicantNameJp = pd.name_jp || pd.applicant_name || (cas && cas.applicant) || '';
-    const applicantNameEn = pd.name_en || pd.applicant_name_en || '';
+    // ver.20261224.02: 人材データにローマ字の氏名が無く、氏名（日）がすでにローマ字のときは、訳の欄にも同じ氏名を入れる。
+    //   氏名は自動で訳さない欄なので、ミャンマー語版などで「氏名」の訳だけ空のまま出ていた
+    const _apNameEnRaw = pd.name_en || pd.applicant_name_en || '';
+    const applicantNameEn = String(_apNameEnRaw).trim() ? _apNameEnRaw
+      : ((applicantNameJp && !/[\u3040-\u30FF\u4E00-\u9FFF\u1000-\u109F\u1780-\u17FF\u0E00-\u0E7F\u0900-\u097F\u0D80-\u0DFF\u0400-\u04FF\uAC00-\uD7AF]/.test(applicantNameJp)) ? applicantNameJp : '');
     setValMulti(['es_applicantName','applicantName','f_applicant','f_applicantName'], applicantNameJp);
     setValMulti(['es_applicantNameEn','f_applicantEn','f_applicantNameEn'], applicantNameEn);
     // ver.20260612: 職種(分野)の和文・翻訳。emp_sets優先、無ければ案件情報(info)から補完
@@ -5011,8 +5020,9 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
   window._ofJsonArr=_ofJsonArr;
   async function _callTranslate(pairs, lang, key, gl){
     // ver.20261116.01: 1-6号の事業所名・所在地は、どの言語版でも英語で書く（案シスの会社名・住所の英語と同じ扱い）
-    if(lang!=='en' && pairs.some(function(x){ return x && x.en && /^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(x.en.id); })){
-      var _isE=function(x){ return /^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(x.en.id); };
+    // ver.20261224.02: 代表者役職も同じ。署名欄は「機関名・代表者役職・代表者氏名」を英語でそろえる
+    if(lang!=='en' && pairs.some(function(x){ return x && x.en && /^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$|^(es_|f_)?repTitleEn$/.test(x.en.id); })){
+      var _isE=function(x){ return /^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$|^(es_|f_)?repTitleEn$/.test(x.en.id); };
       var _e=pairs.filter(_isE), _o=pairs.filter(function(x){ return !_isE(x); });
       var _re=_e.length? await _callTranslate(_e,'en',key,[]) : [], _ro=_o.length? await _callTranslate(_o,lang,key,gl) : [];
       var _ie=0,_io=0; return pairs.map(function(x){ return _isE(x) ? (_re[_ie++]||'') : (_ro[_io++]||''); });
@@ -5248,6 +5258,9 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       if(/(applicant|Applicant|rep|Rep|Mgr|mgr|Author|author|interp|Interp|staff|Staff|person|Person|resp|Resp|manager|Manager|contact|Contact|family|Family|kin|Kin)[A-Za-z0-9]*Name\d*En$|(Addr|addr|Address|address|Kana|kana|Mail|mail|Tel|tel)\d*En$/.test(p.en.id)) return;   // 人の名前・住所などは本国の書き方のことがあるので見ない
       if(/Person\d*En$/.test(p.en.id)) return;   // ver.20261223.03: 担当者名（contactPersonEn など）は人の名前なので訳さない
       if(/^es_(officeName|officeAddress|dispatchOfficeName|dispatchOfficeAddress)En$/.test(p.en.id)) return;   // ver.20261223.01: 事業所名・所在地はどの言語版でも英語
+      // ver.20261224.02: 代表者役職は、署名欄を「機関名・代表者役職・代表者氏名」で英語にそろえるため、どの言語版でも英語。
+      //   英語の役職を登録していない会社は、空の訳を入れるときに英語で訳す（_callTranslate）
+      if(/^(es_|f_)?repTitleEn$/.test(p.en.id)) return;
       var sc=_scriptOf(v);
       if(sc && sc!==lang && !(sc==='ja' && lang==='zh')){ out.push({p:p, sc:sc}); return; }
       if(sc===lang || _wlNumLike(v)) return;
@@ -5331,6 +5344,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       try{ await _trdLoad(lang); }catch(_t){}
       var need=[];
       prs.forEach(function(pr){
+        if(/^(es_|f_)?repTitleEn$/.test(pr.en.id)){ need.push(pr); return; }   // ver.20261224.02: 代表者役職は用語集・前の訳を使わず、必ず英語で訳す
         var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
         for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
         if(!hit) hit=_trSelfHit(pr, lang);   // ver.20261223.01: この雇用条件セットのこの言語の訳
@@ -5422,6 +5436,7 @@ else document.addEventListener('DOMContentLoaded', ofusaMasterGate);
       try{ await _trdLoad(lang); }catch(_t){}
       var need=[];
       prs.forEach(function(pr){
+        if(/^(es_|f_)?repTitleEn$/.test(pr.en.id)){ need.push(pr); return; }   // ver.20261224.02: 代表者役職は用語集・前の訳を使わず、必ず英語で訳す
         var jv=String(pr.ja.value||'').replace(/[\s　]/g,''), hit='';
         for(var gi=0;gi<gl.length;gi++){ if(gl[gi][0]===jv){ hit=gl[gi][1]; break; } }
         if(!hit) hit=_trSelfHit(pr, lang);   // ver.20261223.01: この雇用条件セットのこの言語の訳
