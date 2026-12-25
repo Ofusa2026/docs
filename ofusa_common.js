@@ -1,5 +1,13 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261225.02
+ * - fix: 「🔍 ページがぎりぎりだったので、印刷だけ97%に縮めました」などの画面のお知らせ（黒い帯）が、
+ *   書類のPDF・紙に写り込んでいたのを直す。お客さんに渡る書類なので、どの作り方でも出さない。
+ *   ①AIの自動作成（webdriver・HeadlessChrome・?ai=1 など／window.ofusaToastOff）では、お知らせ自体を出さない。
+ *   ②人が印刷するときは画面には今までどおり出すが、紙・PDFには出さない。
+ *     1-6号のように書類の中で showToast を作り直しているページは __toast の印が付かず、
+ *     ofusa_common.css の「印刷では消す」が効いていなかったので、showToast を包んで印を付ける（_ofToastWrap）。
+ *   印刷のとき縮める動きそのものは変えていない。
  * ver.20261224.05
  * - fix: 相談窓口・待遇相違窓口の担当者名と、申請人氏名も英語で書く欄に加えた（人の名前はローマ字）。
  *   出迎え空港は 1-17号のラベルが「（翻訳）」なので英語から外した（その言語に訳す）。
@@ -1918,7 +1926,7 @@ function _printDocLabel(){
       if(window.__ssPrintGo) return f.apply(self,args);
       var fast=window._ssFontsOk && document.fonts && document.fonts.status==='loaded';
       if(fast) return f.apply(self,args);
-      var tm=setTimeout(function(){ try{ if(typeof showToast==='function') showToast('🔤 書体を読み込んでいます。終わったら印刷します…', 20000); }catch(e){} }, 300);
+      var tm=setTimeout(function(){ try{ window._ofToast('🔤 書体を読み込んでいます。終わったら印刷します…', 20000); }catch(e){} }, 300);
       window.saysayFontsReady(20000).then(function(ok){
         clearTimeout(tm); try{ if(typeof clearToasts==='function') clearToasts(); }catch(e){}
         if(!ok && !confirm('書体の読み込みが終わりませんでした（回線が遅いかもしれません）。\nこのまま印刷すると、字の形がほかのパソコンと変わることがあります。\n\n［OK］このまま印刷する\n［キャンセル］やめる（少し待ってから、もう一度［印刷］）')) return;
@@ -1992,7 +2000,7 @@ function doPrint(){
             if(_ovS.length){ _ofSetPrintZoom(1); }
             else{
               var _zp=Math.round(_zz[_zi-1]*100);
-              try{ if(typeof showToast==='function') showToast('🔍 ページがぎりぎりだったので、印刷だけ '+_zp+'% に縮めました（画面はそのまま）'); }catch(_t){}
+              try{ window._ofToast('🔍 ページがぎりぎりだったので、印刷だけ '+_zp+'% に縮めました（画面はそのまま）'); }catch(_t){}
               var _back2=function(){ window.removeEventListener('afterprint',_back2); _ofSetPrintZoom(1); };
               window.addEventListener('afterprint',_back2); setTimeout(_back2, 60000);
             }
@@ -2002,7 +2010,7 @@ function doPrint(){
       // ver.20261116.19: 数mm（5mm以内）だけはみ出すときは、聞かずに文字を少し（最大1pt）小さくして収める。印刷が終わったら画面の文字は元に戻す
       var _fit=_fitSmallOverflow(_ov);
       if(_fit && _fit.ok){
-        try{ if(typeof showToast==='function') showToast('🔍 少しはみ出していたので、文字を '+_fit.from+'pt → '+_fit.to+'pt にして収めました（画面は元に戻します）'); }catch(_t){}
+        try{ window._ofToast('🔍 少しはみ出していたので、文字を '+_fit.from+'pt → '+_fit.to+'pt にして収めました（画面は元に戻します）'); }catch(_t){}
         var _back=function(){ window.removeEventListener('afterprint',_back); try{ if(_fontSize!==_fit.from) changeFontSize(_fit.from-_fontSize); }catch(_b){} };
         window.addEventListener('afterprint',_back); setTimeout(_back, 60000);
         _ov=[];
@@ -2055,7 +2063,7 @@ function doPrint(){
       var _elMs=Date.now()-_SLOG_LOADED_AT;
       var _elMin=Math.floor(_elMs/60000), _elSec=Math.round((_elMs%60000)/1000);
       if(_elSec===60){ _elMin+=1; _elSec=0; }
-      showToast('🖨 PDF印刷：案件読込から '+(_elMin>0?(_elMin+'分'):'')+_elSec+'秒');
+      window._ofToast('🖨 PDF印刷：案件読込から '+(_elMin>0?(_elMin+'分'):'')+_elSec+'秒');
     }
   }catch(_tm){}
   // ver.20260808.05: 案件書類ジャーナルへ記録（MVP Component 1 - 全書類展開）
@@ -2307,7 +2315,55 @@ async function printBoth(){
   }
 }
 
-function showToast(msg,ms){const t=document.createElement('div');t.className='__toast';t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;color:white;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.3);font-family:sans-serif;';t.textContent=msg;document.body.appendChild(t);var d=(ms===undefined?3000:ms);if(d>0)setTimeout(function(){t.remove();},d);return t;}
+// ver.20261225.01: AI（自動作成）で開いたときは、画面のお知らせ（黒い帯＝トースト）を出さない。
+//   Saysay を自動で開いて印刷・撮影して書類を作るので、「🔍 ページがぎりぎりだったので…」などの
+//   お知らせがそのまま書類のPDFに写り込んでいた。人が開いたときは今までどおり出る。
+//   止める合図（どれか1つでも当てはまれば出さない）：
+//     ・AI側が入れる window.__ofNoToast=true（親フレームに入っていてもよい）
+//     ・自動で動かしているブラウザ（navigator.webdriver・HeadlessChrome）
+//     ・URLに ?ai=1 / ?auto=1 / ?notoast=1
+// ver.20261225.02: 1-6号などは書類の中で showToast を作り直していて、__toast の印が付かないため、
+//   ofusa_common.css の「@media print で消す」が効かず、お知らせが紙・PDFに写り込んでいた。
+//   読み込みのあとに showToast を包み直して、①AIのときは出さない ②出したものに __toast の印を付ける。
+//   （doPrint と同じで、書類ごとに後から上書きされるので、はじめの60秒は1秒ごとに包み直す）
+function _ofToastWrap(){
+  var f=window.showToast; if(typeof f!=='function' || f.__oftw) return;
+  var w=function(){
+    try{ if(window.ofusaToastOff && window.ofusaToastOff()) return; }catch(_g){}
+    var b=document.body, before=[];
+    try{ if(b) before=Array.prototype.slice.call(b.children); }catch(_b){}
+    var r=f.apply(this, arguments);
+    try{
+      if(b) Array.prototype.forEach.call(b.children, function(el){
+        if(before.indexOf(el)<0 && el.nodeType===1 && !el.classList.contains('__toast')) el.classList.add('__toast');
+      });
+    }catch(_c){}
+    return r;
+  };
+  for(var k in f){ try{ if(Object.prototype.hasOwnProperty.call(f,k)) w[k]=f[k]; }catch(_k){} }
+  w.__oftw=true; w.__oftInner=f; window.showToast=w;
+}
+(function(){
+  var n=0, t=setInterval(function(){ _ofToastWrap(); if(++n>=60) clearInterval(t); }, 1000);
+  window.addEventListener('load', function(){ _ofToastWrap(); });
+  _ofToastWrap();
+})();
+window._ofToast=function(msg,ms){
+  try{ if(window.ofusaToastOff&&window.ofusaToastOff()) return; }catch(_t){}
+  try{ if(typeof showToast==='function') showToast(msg,ms); }catch(_t2){}
+};
+window.ofusaToastOff=function(){
+  try{ if(window.__ofNoToast===true) return true; }catch(_a){}
+  try{ if(window.top!==window.self && window.top.__ofNoToast===true) return true; }catch(_b){}
+  try{ if(navigator.webdriver===true) return true; }catch(_c){}
+  try{ if(/HeadlessChrome/.test(navigator.userAgent||'')) return true; }catch(_d){}
+  try{
+    var qs=new URLSearchParams(location.search);
+    if(qs.get('ai')==='1'||qs.get('auto')==='1'||qs.get('notoast')==='1') return true;
+  }catch(_e){}
+  return false;
+};
+function showToast(msg,ms){const t=document.createElement('div');t.className='__toast';t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;color:white;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.3);font-family:sans-serif;';t.textContent=msg;if(window.ofusaToastOff&&window.ofusaToastOff())return t;document.body.appendChild(t);var d=(ms===undefined?3000:ms);if(d>0)setTimeout(function(){t.remove();},d);return t;}
 /* トーストは印刷・PDFに出さない（全書類共通） */
 (function(){try{if(!document.getElementById('__toast-print-hide')){var s=document.createElement('style');s.id='__toast-print-hide';s.textContent='@media print{.__toast,#__combinedProgress{display:none !important;}}';document.head.appendChild(s);}}catch(e){}})();
 function clearToasts(){document.querySelectorAll('.__toast').forEach(function(t){t.remove();});}
