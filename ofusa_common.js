@@ -10264,7 +10264,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
               1-6号はさらに最低賃金・休憩・週40時間・年休・年間日数・控除や手取りの合計（印刷前チェックと同じ計算）。直せるものは［直す］
      📝 ヒアリング … 企業ヒアリング（co_<会社ID>）と申請人ヒアリング（案件ID）の答え。今の値と違えば［この値にする］、空欄なら［入れる］
      🔗 O-Link … 登録支援機関が O-Link で入れた情報（support_org の回答）。名称・登録番号・代表者・電話・住所・支援責任者など。1-17号は O-Link の回答から入れた支援の実施予定にも印
-     🧮 自動計算 … 1-6号の支払概算総額・控除・手取り・税金・社保・雇用保険・換算時給・換算月給の式と数字。手で変えた欄は［計算に戻す］
+     🧮 自動計算 … 1-6号の支払概算総額・控除・手取り・税金・社保・雇用保険・換算時給・換算月給の式と数字。手で変えた欄は［自動計算に戻す］
      🤖 自動で入れた値 … 画面が自動で入れた欄（理由つき）
      ✋ 手入力 … この画面で手で入れた欄（案件を開き直すと消える）
    左の上に件数のバー（押すとその欄へ移動）。右の書類には重ねた透明な層に枠と印（書類のHTMLには何も足さない）。
@@ -10334,7 +10334,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
     function totalNote(id, val, formula){
       var e=$(id); if(!e || !formula) return;
       var cur=N(id), man=e.dataset.manual==='1' && V(id)!=='' && Math.round(cur)!==Math.round(val);
-      R.push([id, man ? 'hand' : 'calc', man ? '✋ <b>手入力</b>：計算では <b>'+yen(val)+'</b><span class="of16why">'+formula+'</span><span class="of16fix"><button data-of16act="retotal" data-id="'+id+'"><span>計算に戻す</span></button></span>'
+      R.push([id, man ? 'hand' : 'calc', man ? '✋ <b>手入力</b>：計算では <b>'+yen(val)+'</b><span class="of16why">'+formula+'</span><span class="of16fix"><button data-of16act="retotal" data-id="'+id+'"><span>自動計算に戻す</span></button></span>'
                       : '🧮 <b>自動計算</b> ＝ <b>'+yen(val)+'</b><span class="of16why">'+formula+'</span>']);
     }
     if(pp.length) totalNote('es_salaryTotal', pay, pp.join(' ＋ '));
@@ -10346,7 +10346,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
         var e=$(x[0]); if(!e || r.values[x[1]]==null) return;
         if(/^(不要|-)$/.test(V(x[0]+'Est')) || (x[0]==='es_deductSocialIns' && ($('es_deductSocialInsNone')||{}).checked)) return;
         var c=Math.round(+r.values[x[1]]||0), cur=N(x[0]), base='月の総支給 '+yen(r.gross)+' から'+x[2];
-        if(e.dataset.taxAuto!=='1' && V(x[0])!=='' && cur!==c) R.push([x[0], 'hand', '✋ <b>手入力</b>：計算では <b>'+yen(c)+'</b><span class="of16why">'+base+'</span><span class="of16fix"><button data-of16act="retax" data-id="'+x[0]+'"><span>計算に戻す</span></button></span>']);
+        if(e.dataset.taxAuto!=='1' && V(x[0])!=='' && cur!==c) R.push([x[0], 'hand', '✋ <b>手入力</b>：計算では <b>'+yen(c)+'</b><span class="of16why">'+base+'</span><span class="of16fix"><button data-of16act="retax" data-id="'+x[0]+'"><span>自動計算に戻す</span></button></span>']);
         else R.push([x[0], 'calc', '🧮 <b>自動計算</b> ＝ <b>'+yen(c)+'</b><span class="of16why">'+base+'</span>']);
       });
     }
@@ -11156,7 +11156,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
    ver.20261208.17: 1-6号 支払概算総額・控除合計・手取り を手で入れたら、それを残す
    これまで：サイドで手入力しても、開き直したあと別の欄を1つでも触ると、自動計算で上書きされて消えていた
      （手入力のしるしが画面の中だけで、保存されていなかった）→ 担当が書類を直接編集して直していた（3週間で約10件）
-   これから：手入力した欄を雇用条件セットに覚える（totalsManual）。開き直しても手入力のまま。欄の下に「✋ 手入力」と［計算に戻す］
+   これから：手入力した欄を雇用条件セットに覚える（totalsManual）。開き直しても手入力のまま。欄の下に「✋ 手入力」と［自動計算に戻す］
    ============================================================ */
 (function(){
   if(!/(^|\/)1_6(_[a-z]{2,})?\.html$/.test(location.pathname)) return;
@@ -11175,7 +11175,7 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
       var e=$(id); if(!e) return; var g=e.closest('.fg')||e.parentNode, b=g.querySelector('._totMan'), on=e.dataset.manual==='1' && String(e.value||'').trim()!=='';
       if(!on){ if(b) b.remove(); return; }
       if(!b){ b=document.createElement('div'); b.className='_totMan'; b.style.cssText='font-size:10.5px;color:#7c3aed;margin-top:2px;font-weight:600;font-family:inherit;';
-        b.innerHTML='✋ 手入力（自動計算しません） <a href="javascript:void(0)" style="color:#2563eb;">計算に戻す</a>'; g.appendChild(b);
+        b.innerHTML='✋ 手入力（自動計算しません） <a href="javascript:void(0)" style="color:#2563eb;">自動計算に戻す</a>'; g.appendChild(b);
         b.querySelector('a').onclick=function(){ e.dataset.manual=''; save(list().filter(function(x){ return x!==id; })); e.value=''; e.dispatchEvent(new Event('input',{bubbles:true}));
           var k=$('es_salaryMonthly')||$('es_calcMonthly'); if(k) k.dispatchEvent(new Event('input',{bubbles:true})); try{ if(typeof window.p==='function') window.p(); }catch(_e){} badge(); };
       }
