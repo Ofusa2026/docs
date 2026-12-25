@@ -96,3 +96,35 @@ body{font-family:'Saysay Mincho','MS Mincho','Yu Mincho','Hiragino Mincho ProN',
   html.ss-font-wait #pageArea, html.ss-font-wait .doc{display:none!important;}
   html.ss-font-wait body::after{content:"書体を読み込んでいます。数秒待ってから、もう一度印刷してください。";display:block;font:16pt sans-serif;padding:40mm 20mm;color:#000;}
 }
+
+/* ===== 2026-12-25（ver.20261225.03）書類の外のものは、紙・PDF・AIが作る書類に出さない =====
+   お客さんに渡る書類に、画面用の案内・ボタン・バーが写り込んでいた。
+   とくに .no-print は、どこにも書いていなくて効いていなかった（♻️編集版を破棄しました・
+   ✏️この書類は直接編集版です、など）。画面には今までどおり出る。 */
+@media print{
+  .no-print,
+  #_sbNeedLoginBar,          /* 🔑 ログインが切れています */
+  #_edBanner,                /* ✏️ この書類は直接編集版です */
+  #_undoDiscard,             /* ♻️ 編集版を破棄しました ＋［元に戻す］ */
+  #_structNotice,            /* ⚠️ 直接編集した書類に出ていないものがあります（黄色） */
+  #_ovBar,                   /* ✏️ 最新の書類に手直しを重ねています（紫） */
+  #ofusaRepSelectBar,        /* 代表者えらび */
+  #__autosaveIndicator,      /* 💾 自動保存中 */
+  #__editingIndicator,       /* 直接編集中 */
+  #__combinedProgress        /* まとめ印刷の進み具合 */
+  { display:none !important; }
+}
+/* AIが自動で作るときは、画面を撮る作り方でも書類だけが写るように、画面からも同じものを消す
+   （html.ss-ai は ofusa_common.js が ofusaToastOff() のときに付ける） */
+html.ss-ai .no-print,
+html.ss-ai .__toast,
+html.ss-ai #_sbNeedLoginBar,
+html.ss-ai #_edBanner,
+html.ss-ai #_undoDiscard,
+html.ss-ai #_structNotice,
+html.ss-ai #_ovBar,
+html.ss-ai #ofusaRepSelectBar,
+html.ss-ai #__autosaveIndicator,
+html.ss-ai #__editingIndicator,
+html.ss-ai #__combinedProgress
+{ display:none !important; }

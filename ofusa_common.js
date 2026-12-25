@@ -1,5 +1,11 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261225.03
+ * - fix: 書類の外の案内・バーが、紙・PDF・AIが作る書類に写り込んでいたのをまとめて直す（ofusa_common.css）。
+ *   「🔑 ログインが切れています」「✏️ この書類は直接編集版です」「♻️ 編集版を破棄しました」
+ *   「⚠️ 直接編集した書類に出ていないものがあります（黄色）」「✏️ 手直しを重ねています（紫）」
+ *   「💾 自動保存中」「代表者えらび」など。.no-print はどこにも書かれておらず効いていなかった。
+ *   AIの自動作成では画面からも消す（html.ss-ai）。人の画面では今までどおり出る。
  * ver.20261225.02
  * - fix: 「🔍 ページがぎりぎりだったので、印刷だけ97%に縮めました」などの画面のお知らせ（黒い帯）が、
  *   書類のPDF・紙に写り込んでいたのを直す。お客さんに渡る書類なので、どの作り方でも出さない。
@@ -2345,9 +2351,14 @@ function _ofToastWrap(){
 }
 (function(){
   var n=0, t=setInterval(function(){ _ofToastWrap(); if(++n>=60) clearInterval(t); }, 1000);
-  window.addEventListener('load', function(){ _ofToastWrap(); });
+  window.addEventListener('load', function(){ _ofToastWrap(); _ofAiMark(); });
   _ofToastWrap();
 })();
+// ver.20261225.03: AIの自動作成のときは <html> に ss-ai を付け、書類の外のもの（ログイン切れの帯・
+//   直接編集版の帯・黄色や紫のお知らせなど）を画面からも消す（決まりは ofusa_common.css）。
+function _ofAiMark(){
+  try{ if(window.ofusaToastOff && window.ofusaToastOff()) document.documentElement.classList.add('ss-ai'); }catch(_m){}
+}
 window._ofToast=function(msg,ms){
   try{ if(window.ofusaToastOff&&window.ofusaToastOff()) return; }catch(_t){}
   try{ if(typeof showToast==='function') showToast(msg,ms); }catch(_t2){}
@@ -2363,6 +2374,7 @@ window.ofusaToastOff=function(){
   }catch(_e){}
   return false;
 };
+_ofAiMark();   // 読み込んだ時点で印を付ける（load を待たない）
 function showToast(msg,ms){const t=document.createElement('div');t.className='__toast';t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;color:white;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.3);font-family:sans-serif;';t.textContent=msg;if(window.ofusaToastOff&&window.ofusaToastOff())return t;document.body.appendChild(t);var d=(ms===undefined?3000:ms);if(d>0)setTimeout(function(){t.remove();},d);return t;}
 /* トーストは印刷・PDFに出さない（全書類共通） */
 (function(){try{if(!document.getElementById('__toast-print-hide')){var s=document.createElement('style');s.id='__toast-print-hide';s.textContent='@media print{.__toast,#__combinedProgress{display:none !important;}}';document.head.appendChild(s);}}catch(e){}})();
