@@ -1,5 +1,10 @@
 /**
  * ofusa_common.js - OFUSA書類作成システム 共通モジュール
+ * ver.20261226.01
+ * - feat: 案シス（ansys.gyosei-cambo.com）から開かれたときの「橋」（ファイルの最後）。12/21 に案シスの住所が変わってから、
+ *   案シスは Saysay の画面の中を読めず、電子署名のPDF作成・署名用HTML・直接編集版のプレビューが止まっていた。
+ *   Saysay の中で作って postMessage で返す（受け取る・返すのは案シスの住所だけ。ログインの鍵は保存しない）。
+ * - fix: 案シスから渡されたログインの鍵（window.__OFUSA_SB_TOKEN）も、ログイン待ちのときに見る。
  * ver.20261225.03
  * - fix: 書類の外の案内・バーが、紙・PDF・AIが作る書類に写り込んでいたのをまとめて直す（ofusa_common.css）。
  *   「🔑 ログインが切れています」「✏️ この書類は直接編集版です」「♻️ 編集版を破棄しました」
@@ -323,7 +328,7 @@ function _sbWaitUserToken(){
     var done=false;
     var fin=function(tk){ if(done) return; done=true; clearInterval(iv); _sbNeedLoginNotice(false); res(tk); };
     var iv=setInterval(function(){
-      var t2=_sbTokenFromLS(); if(_sbUserTokOk(t2)){ fin(t2); return; }
+      var t2=_sbToken(); if(!_sbUserTokOk(t2)) t2=_sbTokenFromLS(); if(_sbUserTokOk(t2)){ fin(t2); return; }   // ver.20261226.01: 案シスから渡された鍵（window.__OFUSA_SB_TOKEN）も見る
       _sbTryRefresh().then(function(t3){ if(_sbUserTokOk(t3)) fin(t3); });
     }, 1500);
     _sbTryRefresh().then(function(t3){
@@ -11653,4 +11658,152 @@ window.addEventListener('message', function(e){ try{ if(e.data && e.data.type===
   }
   build(); setInterval(sync, 800);
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', build);
+})();
+// ver.20261226.01: 案シス（https://ansys.gyosei-cambo.com）から開かれたときの「橋」。
+//   2026/12/21 に案シスの住所が変わってから、Saysay（ofusa2026.github.io/docs）は案シスから見て別のサイトになり、
+//   案シスは Saysay の画面の中（contentDocument）を読めなくなった。電子署名のPDF作成・署名用HTML・直接編集版のプレビューが止まっていた。
+//   そこで、中を読む仕事を Saysay の中でして、できたものを postMessage で案シスに返す。
+//   ・受け取るのは案シスの住所から来た知らせだけ。返すのも、その住所あてだけ（ほかのサイトには渡さない）。
+//   ・OFUSA_AUTH：案シスのログインの鍵を、この画面の中だけで使う（保存しない。別のサイトの枠の中では Saysay のログインが共有されないため）。
+//   ・OFUSA_RENDER：案件を読み込み、描画が落ち着いて書体が届いてから、PDF（mode:'pdf'）か画面のHTML（mode:'html'）を返す。
+//   ・OFUSA_SSED_PREVIEW：直接編集版のHTMLを用紙に入れて見せる（?ssed_preview=1 で開いたときだけ）。
+//   PDFの作り方は案シスの _saysayRenderPdfB64 と同じ：同じ書類をもう1つ枠で開いて案件を読み込み、外から html2canvas＋jsPDF で撮る
+//   （未入力の目印を消す・チェック欄の置き換え・近くの文字の位置も同じ）。言語版（document.write で作る画面）の中で撮ると
+//   「Unable to find element in cloned iframe」になるため、前の案シスと同じく外から撮る。
+(function(){
+  if(window.__ofusaBridge || window.parent===window) return; window.__ofusaBridge=true;   // 枠の中で開かれたときだけ
+  var ALLOW=['https://ansys.gyosei-cambo.com'];
+  function loadJs(u){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=u; s.onload=res; s.onerror=function(){ rej(new Error('読み込めません: '+u)); }; document.head.appendChild(s); }); }
+  // 子の枠（同じ書類をもう1つ開いたもの）が案件を読み終えて、画面の書き換えが落ち着くまで待つ（案シスの _saysayWaitReady と同じ決まり）
+  async function waitReady(fr, send){
+    var w=fr.contentWindow, d=fr.contentDocument, t0=Date.now();
+    var st={pend:0, saw:false, lastNet:t0, lastMut:t0};
+    try{
+      var of=w.fetch;
+      if(of && !w.__ofusaFetchWrapped){
+        w.__ofusaFetchWrapped=true;
+        w.fetch=function(){
+          st.pend++; st.saw=true; st.lastNet=Date.now();
+          var pr; try{ pr=of.apply(this, arguments); }catch(e){ st.pend--; throw e; }
+          return pr.then(function(x){ st.pend--; st.lastNet=Date.now(); return x; }, function(e){ st.pend--; st.lastNet=Date.now(); throw e; });
+        };
+      }
+    }catch(e){}
+    var mo=null;
+    try{ mo=new (w.MutationObserver||MutationObserver)(function(){ st.lastMut=Date.now(); }); mo.observe(d.body||d.documentElement,{childList:true,subtree:true,characterData:true,attributes:true}); }catch(e){}
+    send();
+    var resent=false;
+    await new Promise(function(res){
+      var iv=setInterval(function(){
+        var now=Date.now(), el=now-t0;
+        if(!resent && el>=400 && !st.saw){ resent=true; send(); }
+        var quiet=(now-st.lastMut>=300) && (now-st.lastNet>=250);
+        if(el>=6000 || (el>=500 && st.pend===0 && quiet && (st.saw || el>=1500))){ clearInterval(iv); res(); }
+      }, 80);
+    });
+    try{ if(mo) mo.disconnect(); }catch(e){}
+  }
+  function anchorList(pages){   // 案シスの _signAnchorList と同じ数え方（変えるときは両方）
+    var out=[], cnt={};
+    pages.forEach(function(pg,pi){
+      var R=pg.getBoundingClientRect();
+      Array.prototype.forEach.call(pg.querySelectorAll('*'), function(el){
+        if(/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName)) return;
+        if(el.closest('.ss-ov,[data-bind],.sign-field-placeholder')) return;
+        var t=''; for(var c=el.firstChild;c;c=c.nextSibling){ if(c.nodeType===3) t+=c.nodeValue; }
+        t=t.replace(/\s+/g,' ').trim();
+        if(t.length<2 || t.length>80) return;
+        var n=cnt[t]||0; cnt[t]=n+1;
+        var r=el.getBoundingClientRect(); if(r.width<=0 || r.height<=0) return;
+        out.push({t:t, n:n, pi:pi, x:r.left-R.left, y:r.top-R.top, pw:R.width, ph:R.height});
+      });
+    });
+    return out;
+  }
+  async function makePdf(idoc, ori){
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if(typeof html2canvas!=='function' || !window.jspdf) throw new Error('PDF生成ライブラリの読み込みに失敗しました');
+    try{
+      var _st=idoc.createElement('style');
+      _st.textContent='span.f[data-bind][style*="monospace"]{visibility:hidden !important;}'
+        +'.sign-field-placeholder{display:none !important;}'
+        +'.fp,.fp-inner,.fp-case,.pn,.page-nav,.pn-btn,.doc-toolbar,.toolbar,.btns,.btn-row{display:none !important;}'
+        +'body{margin:0 !important;padding:0 !important;background:#fff !important;}'
+        +'.pp,#pageArea{margin:0 !important;padding:0 !important;}'
+        +'.page-num-label{display:none !important;}';
+      idoc.head.appendChild(_st);
+    }catch(e){}
+    try{
+      Array.prototype.forEach.call(idoc.querySelectorAll('input[type=checkbox],input[type=radio]'), function(ip){
+        var sp=idoc.createElement('span'), rd=(ip.type==='radio');
+        sp.style.cssText='display:inline-block;width:1.1em;height:1.1em;border:1px solid #000;vertical-align:middle;margin-right:4px;'
+          +'background:#fff;box-sizing:border-box;position:relative;text-align:center;line-height:1em;font-size:1em;font-weight:700;'+(rd?'border-radius:50%;':'');
+        if(ip.checked) sp.textContent=rd?'●':'✓';
+        ip.parentNode.replaceChild(sp, ip);
+      });
+    }catch(e){}
+    var getPages=function(){ return Array.prototype.filter.call(idoc.querySelectorAll('.doc'), function(d){ return !d.querySelector('.doc'); }); };
+    var pages=getPages();
+    if(!pages.length) throw new Error('用紙(.doc)が見つかりません');
+    var anchors=[]; try{ anchors=anchorList(pages); }catch(e){}
+    var jsPDF=window.jspdf.jsPDF, pdf=null, place=[], MM2PT=72/25.4;
+    for(var i=0;i<pages.length;i++){
+      // 書類は案件を読んだあとも訳の入れ直し（5.5秒）・自動入力（7秒）で書き直されることがある。撮っている途中で用紙が入れ替わったら、
+      //   少し待って用紙を探し直し、同じ枚目を撮り直す（3回まで）
+      var cv=null, _lastErr=null;
+      for(var _k=0;_k<3 && !cv;_k++){
+        if(_k || !pages[i].isConnected){ await new Promise(function(r){ setTimeout(r,600); }); pages=getPages(); if(i>=pages.length) break; }
+        try{ cv=await html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,allowTaint:true,logging:false}); }catch(_c){ _lastErr=_c; }
+      }
+      if(!cv) throw new Error((i+1)+'枚目を撮れませんでした：'+((_lastErr&&_lastErr.message)||_lastErr||'用紙がありません'));
+      var o=ori || ((cv.width>cv.height)?'landscape':'portrait');
+      if(!pdf) pdf=new jsPDF({orientation:o,unit:'mm',format:'a4'}); else pdf.addPage('a4', o);
+      var W=pdf.internal.pageSize.getWidth(), H=pdf.internal.pageSize.getHeight();
+      var iw=W, ih=cv.height*iw/cv.width; if(ih>H){ ih=H; iw=cv.width*ih/cv.height; }
+      var ox=(W-iw)/2, oy=(H-ih)/2;
+      pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',ox,oy,iw,ih,undefined,'FAST');
+      place.push({W:W*MM2PT, H:H*MM2PT, ox:ox*MM2PT, oy:oy*MM2PT, iw:iw*MM2PT, ih:ih*MM2PT});
+    }
+    return { b64: pdf.output('datauristring').split(',')[1], pages: pages.length, place: place, anchors: anchors };
+  }
+  var busy=false;
+  window.addEventListener('message', async function(e){
+    var d=e.data; if(!d || typeof d!=='object' || ALLOW.indexOf(e.origin)<0) return;
+    if(window.parent===window || e.source!==window.parent) return;   // 案シスの画面の中の枠として開かれたときだけ
+    var reply=function(o){ try{ e.source.postMessage(Object.assign({type:'OFUSA_RENDER_RES', id:d.id}, o), e.origin); }catch(_e){} };
+    if(d.type==='OFUSA_AUTH'){
+      var t=String(d.token||'');
+      if(/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t) && _jwtExpMs(t)>Date.now()){ try{ window.__OFUSA_SB_TOKEN=t; _sbLearnSkew(t); }catch(_e){} }
+      return;
+    }
+    if(d.type==='OFUSA_SSED_PREVIEW'){
+      if(!/[?&]ssed_preview=1/.test(location.search)) return;
+      var pa=document.getElementById('pageArea'), html=String(d.html||'');
+      if(pa) pa.innerHTML=html;
+      else document.body.innerHTML='<div style="padding:20px;font-family:sans-serif;">書類ページに pageArea が見つからないため、HTMLだけを表示します。</div><div>'+html+'</div>';
+      if(d.fontSize){ try{ window._fontSize=+d.fontSize; if(typeof window._applyFontSize==='function') window._applyFontSize(); }catch(_e){} }
+      return;
+    }
+    if(d.type!=='OFUSA_RENDER') return;
+    if(busy){ reply({ok:false, error:'この枠は作成中です'}); return; }
+    busy=true;
+    var fr=null;
+    try{
+      var info=d.info||{};
+      var u=new URL(location.href); u.hash=''; u.searchParams.set('_brc','1');
+      fr=document.createElement('iframe');
+      fr.style.cssText='position:fixed;left:-99999px;top:0;width:900px;height:1600px;border:none;';
+      await new Promise(function(res){ fr.onload=function(){ res(); }; setTimeout(res, 15000); fr.src=u.toString(); document.body.appendChild(fr); });
+      try{ fr.contentWindow.__OFUSA_SB_TOKEN=window.__OFUSA_SB_TOKEN; }catch(_t){}
+      await waitReady(fr, function(){ try{ fr.contentWindow.postMessage({type:'SELECT_CASE', info:info}, '*'); }catch(_e){} });
+      try{ var fw=fr.contentWindow; if(typeof fw.saysayFontsReady==='function') await fw.saysayFontsReady(20000); else if(fr.contentDocument.fonts) await Promise.race([fr.contentDocument.fonts.ready, new Promise(function(r){ setTimeout(r,8000); })]); }catch(_f){}
+      if(d.mode==='html'){ reply({ok:true, html:fr.contentDocument.documentElement.outerHTML}); return; }
+      var r=await makePdf(fr.contentDocument, d.ori||'');
+      reply({ok:true, b64:r.b64, pages:r.pages, place:r.place, anchors:r.anchors});
+    }catch(err){ reply({ok:false, error:String((err&&err.message)||err)}); }
+    finally{ busy=false; try{ if(fr) fr.remove(); }catch(_r){} }
+  });
+  // 用意ができたことを案シスに知らせる（案シスは onload のあとこれを待ってから頼む）
+  try{ if(window.parent!==window) ALLOW.forEach(function(o){ try{ window.parent.postMessage({type:'OFUSA_BRIDGE_READY'}, o); }catch(_e){} }); }catch(_e){}
 })();
